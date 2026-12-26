@@ -1,7 +1,10 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using WrAssistent.App.AnsichtModelle;
 
 namespace WrAssistent.App.Ansichten;
@@ -11,7 +14,34 @@ public partial class HauptAnsicht : UserControl
     private HauptModell? _haupt;
     private IInputElement? _vorDerFrage;
 
-    public HauptAnsicht() => InitializeComponent();
+    public HauptAnsicht()
+    {
+        InitializeComponent();
+        AddHandler(LostFocusEvent, (_, e) =>
+        {
+            if (e.Source is TextBox)
+            {
+                _haupt?.UebernimmEingaben();
+            }
+        });
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e is { Key: Key.Enter, Source: TextBox { AcceptsReturn: false } })
+            {
+                _haupt?.UebernimmEingaben();
+            }
+        });
+
+        // Ein Klick auf eine leere Stelle nimmt dem Feld den Fokus nicht, gemeint ist trotzdem «fertig».
+        AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox feld
+                && e.Source is Visual ziel && ziel != feld && !feld.IsVisualAncestorOf(ziel))
+            {
+                _haupt?.UebernimmEingaben();
+            }
+        }, RoutingStrategies.Tunnel);
+    }
 
     protected override void OnDataContextChanged(EventArgs e)
     {

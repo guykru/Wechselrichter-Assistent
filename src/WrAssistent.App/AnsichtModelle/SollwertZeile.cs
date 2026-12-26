@@ -16,6 +16,9 @@ public sealed partial class SollwertZeile : ObservableObject
     // Der zuletzt gespeicherte Wert, oder null.
     private string? _gespeichert;
 
+    // Der zuletzt übernommene Text.
+    private string _uebernommen;
+
     /// <param name="speichere">Bekommt Sollwert-Id und Zahl, liefert eine Fehlermeldung oder null.</param>
     public SollwertZeile(Sollwertinhalt inhalt, Istwert? ist, int hoechstensA, Func<string, string, string?> speichere)
     {
@@ -23,7 +26,7 @@ public sealed partial class SollwertZeile : ObservableObject
         HoechstensA = hoechstensA;
         _speichere = speichere;
         _gespeichert = ist?.Wert;
-        Eingabe = ist?.Wert ?? "";
+        Eingabe = _uebernommen = ist?.Wert ?? "";
         Zustand = ist is null ? "" : $"Gespeichert am {ist.Zeit.ToLocalTime():dd.MM.yyyy, HH:mm}";
         _bereit = true;
     }
@@ -61,20 +64,43 @@ public sealed partial class SollwertZeile : ObservableObject
     [ObservableProperty]
     public partial string Zustand { get; private set; }
 
+    /// <summary>Getippt, aber noch nicht übernommen.</summary>
+    public bool IstGetippt => Eingabe != _uebernommen;
+
     partial void OnEingabeChanged(string value)
     {
-        if (!_bereit || Inhalt.Offen is not { } offen)
+        if (_bereit && Inhalt.Offen is { } offen)
+        {
+            Fehler = Pruefe(value ?? "", offen).Fehler;
+            Zustand = "";
+        }
+    }
+
+    /// <summary>Speichert den getippten Wert. Ist er ungültig, bleibt der bisherige.</summary>
+    public void Uebernimm()
+    {
+        if (!IstGetippt || Inhalt.Offen is not { } offen)
         {
             return;
         }
 
-        var (zahl, fehler) = Pruefe(value, offen);
+        var (zahl, fehler) = Pruefe(Eingabe ?? "", offen);
+        if (fehler is null)
+        {
+            _uebernommen = Eingabe ?? "";
+        }
+
         if (zahl is not null && zahl != _gespeichert)
         {
             fehler = _speichere(offen.Id, zahl);
             if (fehler is null)
             {
                 _gespeichert = zahl;
+            }
+            else
+            {
+                // Bleibt offen, der nächste Versuch speichert nochmals.
+                _uebernommen = _gespeichert ?? "";
             }
         }
 

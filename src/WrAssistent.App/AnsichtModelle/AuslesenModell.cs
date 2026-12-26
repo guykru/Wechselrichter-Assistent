@@ -274,6 +274,7 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
             _anlage.Firmware = geraet.Firmware;
         }
 
+        _anlage.UebernimmEingaben();
         _anlage.Aktualisiere();
         Uebernommen = gewaehlt.Count == 1 ? "1 Wert übernommen." : $"{gewaehlt.Count} Werte übernommen.";
     }

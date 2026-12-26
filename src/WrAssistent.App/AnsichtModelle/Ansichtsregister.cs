@@ -37,6 +37,16 @@ public interface IUngespeichert
     string? Ungespeichert { get; }
 }
 
+/// <summary>
+/// Ein Ansichtsmodell mit Textfeldern. Beim Tippen prüft es nur, gespeichert wird erst hier: Der Rahmen ruft
+/// das auf, wenn ein Textfeld den Fokus verliert, bei Enter und vor jedem Verlassen und Schliessen. Sonst
+/// bliebe von «108» die «10» stehen.
+/// </summary>
+public interface IMitEingaben
+{
+    void UebernimmEingaben();
+}
+
 /// <summary>Bereiche und Reiter der App, je mit Name, Modell und Ansicht.</summary>
 public sealed class Ansichtsregister
 {

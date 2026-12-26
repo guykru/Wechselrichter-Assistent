@@ -24,7 +24,7 @@ public sealed class BilderTests
                      "einrichtung", "einrichtung-offen", "einrichtung-abweichung", "einrichtung-sicherheit",
                      "einrichtung-erledigt", "einrichtung-nachpruefen", "einrichtung-hochvolt", "protokoll",
                      "protokoll-fertig",
-                     "pruefung", "pruefung-leer", "pruefung-ordnung",
+                     "pruefung", "pruefung-leer", "pruefung-ordnung", "pruefung-nochmals",
                      "backup-leer", "backup-gesichert", "backup-fehler", "backup-passwort", "backup-rueckfrage",
                  })
         {
@@ -82,12 +82,14 @@ public sealed class BilderTests
                 var m = t.Oeffne(t.Lege(new("lv-15", "lv-16", 3, 15000, 0.9m, true, true)));
                 m.Sollwerte.First(z => z.Feld == "Max A Charge").Eingabe = "180";
                 m.Sollwerte.First(z => z.Feld == "Max A Discharge").Eingabe = "400";
+                t.Haupt.UebernimmEingaben();
                 break;
             case "anlage-warnung":
                 var w = t.Oeffne(t.Lege(erledigt: 5));
                 w.WenigerModuleCommand.Execute(null);
                 w.WenigerModuleCommand.Execute(null);
                 w.WpText = "9.6";
+                w.UebernimmEingaben();
                 break;
             case "neu":
                 t.Haupt.NeueAnlage();
@@ -160,7 +162,7 @@ public sealed class BilderTests
             case "protokoll" or "protokoll-fertig":
                 Protokoll(t, fertig: name == "protokoll-fertig");
                 break;
-            case "pruefung" or "pruefung-leer" or "pruefung-ordnung":
+            case "pruefung" or "pruefung-leer" or "pruefung-ordnung" or "pruefung-nochmals":
                 PruefungTests.Bereite(t, name);
                 break;
             case "startfehler":

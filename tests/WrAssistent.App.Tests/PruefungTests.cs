@@ -2,6 +2,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using WrAssistent.App.AnsichtModelle;
 using WrAssistent.Daten;
 using WrAssistent.Kern;
@@ -35,6 +36,7 @@ public sealed class PruefungTests : IDisposable
         else
         {
             feld.Eingabe = wert;
+            feld.Uebernimm();
         }
     }
 
@@ -59,6 +61,17 @@ public sealed class PruefungTests : IDisposable
             FuelleRichtig(m);
             Gib(m, "signalinsel", "aus");
             m.Vorschlaege.Single().AnnehmenCommand.Execute(null);
+        }
+
+        if (name == "pruefung-nochmals")
+        {
+            t.Speicher.SpeichereIstwert(new Istwert(anlage.Id, "netzladung.strom.inbetriebnahme", "40",
+                t.Haupt.Dienste.Jetzt, Herkunft.Abgetippt));
+            FuelleRichtig(m);
+            var a = t.Oeffne(anlage);
+            a.Modelle.Single(w => w.Id == "lv-15").Gewaehlt = true;
+            t.Haupt.OeffneReiter(ReiterId.Pruefung);
+            Feld((PruefungModell)t.Haupt.Inhalt!, "batterie.schwach").Eingabe = "108";
         }
 
         if (name != "pruefung")
@@ -99,6 +112,8 @@ public sealed class PruefungTests : IDisposable
 
         feld.Focus();
         fenster.KeyTextInput("43,6");
+        Assert.Empty(_t.Speicher.Istwerte(anlage.Id));
+        fenster.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         Assert.Equal("43.6", _t.Speicher.Istwerte(anlage.Id).Single().Wert);
         Assert.Null(Feld(m, "qu.q1").Fehler);
         Assert.DoesNotContain("qu.q1", m.NichtGeprueft);
@@ -165,6 +180,7 @@ public sealed class PruefungTests : IDisposable
             else
             {
                 feld.Eingabe = "";
+                feld.Uebernimm();
             }
 
             Assert.Equal([feld.Ziel.Id], m.NichtGeprueft);
@@ -289,6 +305,7 @@ public sealed class PruefungTests : IDisposable
         FuelleRichtig(m);
 
         Feld(m, "batterie.ladestrom").Eingabe = "24o";
+        m.UebernimmEingaben();
 
         Assert.Equal(["batterie.ladestrom"], m.NichtGeprueft);
         Assert.Equal("Noch nicht alles geprüft", m.Titel);

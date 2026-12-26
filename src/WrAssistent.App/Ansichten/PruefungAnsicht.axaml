@@ -29,6 +29,14 @@
         <TextBlock Classes="fehler" Text="{Binding Fehler}" IsVisible="{Binding HatFehler}"
                    AutomationProperties.LiveSetting="Polite" />
         <TextBlock Classes="neben klein" Text="{Binding Herkunft}" IsVisible="{Binding HatHerkunft}" />
+        <TextBlock Classes="neben klein" Text="{Binding Hinweis}" IsVisible="{Binding HatHinweis}" />
+        <Border Classes="hinweis" Padding="12,2" IsVisible="{Binding Nochmals}">
+          <DockPanel>
+            <Button Classes="link" DockPanel.Dock="Right" Content="Stimmt noch" Command="{Binding StimmtNochCommand}"
+                    AutomationProperties.Name="{Binding StimmtName}" />
+            <TextBlock Classes="text" VerticalAlignment="Center" Text="Nochmals prüfen" />
+          </DockPanel>
+        </Border>
       </StackPanel>
     </DataTemplate>
   </UserControl.Resources>

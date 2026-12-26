@@ -1,5 +1,6 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using WrAssistent.Daten;
 using WrAssistent.Kern;
 
@@ -18,8 +19,8 @@ public sealed record Pruefziel(string Id, string Name, string Ort, string? Einhe
 public sealed record Pruefgruppe(string Titel, string Untertitel, IReadOnlyList<Pruefwert> Felder);
 
 /// <summary>
-/// Die Eingabe zu einem <see cref="Pruefziel"/>. Gültiges ist sofort gespeichert, Leeres sofort gelöscht.
-/// Solange etwas Ungültiges im Feld steht, gilt der Wert als nicht geprüft.
+/// Die Eingabe zu einem <see cref="Pruefziel"/>. Eine Auswahl ist sofort gespeichert, ein getippter Wert erst mit
+/// <see cref="Uebernimm"/>. Ungültiges löscht den gespeicherten Wert: Dann gilt er als nicht geprüft.
 /// </summary>
 public sealed partial class Pruefwert : ObservableObject
 {
@@ -29,11 +30,18 @@ public sealed partial class Pruefwert : ObservableObject
     private readonly Action _pruefe;
     private readonly bool _bereit;
 
+    // Der zuletzt übernommene Text. Wurde seither getippt, zählt auch derselbe Text als neue Eingabe.
+    private string _uebernommen;
+    private bool _getippt;
+
+    /// <param name="hinweis">Was sonst zu diesem Feld gespeichert ist, leer wenn nichts.</param>
     /// <param name="speichere">Bekommt den Wert oder null zum Löschen, liefert eine Fehlermeldung oder null.</param>
-    /// <param name="pruefe">Rechnet neu, nachdem gespeichert ist oder ein Fehler im Feld steht.</param>
-    public Pruefwert(Pruefziel ziel, Istwert? ist, Func<Pruefziel, string?, string?> speichere, Action pruefe)
+    /// <param name="pruefe">Rechnet neu, nachdem sich etwas am Feld geändert hat.</param>
+    public Pruefwert(Pruefziel ziel, Istwert? ist, string hinweis, Func<Pruefziel, string?, string?> speichere,
+        Action pruefe)
     {
         Ziel = ziel;
+        Hinweis = hinweis;
         _speichere = speichere;
         _pruefe = pruefe;
 
@@ -42,7 +50,7 @@ public sealed partial class Pruefwert : ObservableObject
             : ist is null || ziel.Auswahl.Contains(ist.Wert) ? [NichtAbgelesen, .. ziel.Auswahl]
             : [NichtAbgelesen, .. ziel.Auswahl, ist.Wert];
         Wahl = ist?.Wert ?? NichtAbgelesen;
-        Eingabe = ist?.Wert ?? "";
+        Eingabe = _uebernommen = ist?.Wert ?? "";
         Herkunft = ist?.Herkunft == Daten.Herkunft.Ausgelesen
             ? $"Vom Gerät gelesen, {ist.Zeit.ToLocalTime().ToString("dd.MM.yyyy, HH:mm", CultureInfo.InvariantCulture)}"
             : "";
@@ -61,6 +69,10 @@ public sealed partial class Pruefwert : ObservableObject
     public string EingabeName => NameNenntEinheit ? Name : $"{Name} in {Ziel.Einheit}";
 
     public string Beschriftung => NameNenntEinheit ? Name : $"{Name} ({Ziel.Einheit})";
+
+    public string Hinweis { get; }
+
+    public bool HatHinweis => Hinweis.Length > 0;
 
     public IReadOnlyList<string> Auswahl { get; }
 
@@ -81,6 +93,9 @@ public sealed partial class Pruefwert : ObservableObject
 
     public bool HatFehler => Fehler is not null;
 
+    /// <summary>Im Feld steht etwas anderes als in der Datenbank, oder etwas Ungültiges.</summary>
+    public bool Unklar => HatFehler || Eingabe != _uebernommen;
+
     /// <summary>Nennt einen ausgelesenen Wert als solchen, sonst leer.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HatHerkunft))]
@@ -88,34 +103,72 @@ public sealed partial class Pruefwert : ObservableObject
 
     public bool HatHerkunft => Herkunft.Length > 0;
 
+    /// <summary>Getippt, bevor sich die Eckdaten änderten. Der Wert zählt erst wieder, wenn er bestätigt ist.</summary>
+    [ObservableProperty]
+    public partial bool Nochmals { get; set; }
+
+    public string StimmtName => $"{Name}, Wert stimmt noch";
+
+    /// <summary>Speichert den getippten Wert. Ohne neue Eingabe geschieht nichts.</summary>
+    public void Uebernimm()
+    {
+        if (!_getippt)
+        {
+            return;
+        }
+
+        var (wert, fehler) = Werteingabe.Lies(Eingabe ?? "", Ziel.Id, Ziel.Einheit, Ziel.Art);
+        Speichere(fehler is null ? wert : null, fehler);
+    }
+
+    [RelayCommand]
+    private void StimmtNoch()
+    {
+        if (HatAuswahl)
+        {
+            Speichere(Wahl == NichtAbgelesen ? null : Wahl, null);
+        }
+        else
+        {
+            _getippt = true;
+            Uebernimm();
+        }
+    }
+
     partial void OnWahlChanged(string? value)
     {
         // Null setzt nur die Auswahlliste selbst, während sie auf- oder abgebaut wird.
         if (_bereit && value is not null)
         {
-            Uebernimm(value == NichtAbgelesen ? null : value, null);
+            Speichere(value == NichtAbgelesen ? null : value, null);
         }
     }
 
     partial void OnEingabeChanged(string value)
     {
-        if (_bereit)
+        if (!_bereit)
         {
-            var (wert, fehler) = Werteingabe.Lies(value ?? "", Ziel.Id, Ziel.Einheit, Ziel.Art);
-            Uebernimm(wert, fehler);
+            return;
         }
+
+        _getippt = true;
+        var fehler = Werteingabe.Lies(value ?? "", Ziel.Id, Ziel.Einheit, Ziel.Art).Fehler;
+        Fehler = fehler;
+        _pruefe();
     }
 
-    private void Uebernimm(string? wert, string? fehler)
+    private void Speichere(string? wert, string? eingabefehler)
     {
-        fehler ??= _speichere(Ziel, wert);
-        if (fehler is null)
+        var speicherfehler = _speichere(Ziel, wert);
+        if (speicherfehler is null)
         {
+            _uebernommen = Eingabe;
+            _getippt = false;
             Herkunft = "";
         }
 
-        // Erst mit dem Fehler im Feld neu rechnen, sonst zählte noch der alte Wert.
-        Fehler = fehler;
+        // Erst mit dem Fehler im Feld neu rechnen, sonst zählte der Wert kurz als geprüft.
+        Fehler = string.Join(" ", new[] { eingabefehler, speicherfehler }.OfType<string>()) is { Length: > 0 } text ? text : null;
         _pruefe();
     }
 }

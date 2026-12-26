@@ -52,6 +52,8 @@ public partial class Hauptfenster : Window
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {
+        (DataContext as HauptModell)?.UebernimmEingaben();
+
         // Fährt Windows herunter, hält die App nichts auf. Ein unterbrochener Tausch läuft beim nächsten Start fertig.
         if (_stelltWiederHer && e.CloseReason != WindowCloseReason.OSShutdown)
         {
