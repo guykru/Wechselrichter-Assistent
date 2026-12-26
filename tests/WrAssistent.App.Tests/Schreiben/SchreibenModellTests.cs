@@ -138,6 +138,7 @@ public sealed class SchreibenModellTests : IAsyncDisposable
         Assert.True(Zeile(m, "batterie.schwach").Stimmt);
         Assert.True(Zeile(m, "solarverkauf").KannSchreiben);
         Assert.NotNull(Backup.Stand.Zeit);
+        Assert.Equal(a.Id, Assert.Single(Protokollablage.Einrichtung(_t.Haupt.Dienste, Id).Aenderungen).Id);
         Assert.Null(_t.Haupt.Rueckfrage);
     }
 

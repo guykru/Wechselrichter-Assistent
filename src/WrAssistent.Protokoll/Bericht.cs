@@ -100,6 +100,7 @@ internal sealed class Bericht
             Pruefvorschlaege();
         else
             Abgelehnte();
+        Aenderungen();
         Bemerkung();
         Fotos();
         return _dokument;
@@ -237,6 +238,10 @@ internal sealed class Bericht
         if (_daten.NichtGeprueft.Count > 0)
             punkte.Add("Nicht geprüft: " +
                 string.Join(", ", _daten.NichtGeprueft.Select(Name).Distinct(StringComparer.Ordinal)) + ".");
+
+        punkte.AddRange(_daten.Aenderungen.Where(a => a.Stand is Schreibstand.Begonnen or Schreibstand.Ungewiss)
+            .OrderBy(a => a.Begonnen)
+            .Select(a => $"Ergebnis einer Änderung am Gerät unbekannt: {a.Bezeichnung}, {Zeitpunkt(a.Begonnen)}. Am Display prüfen."));
 
         punkte.AddRange(_fotos.Where(f => f.Bild.Fehler is not null)
             .Select(f => $"Foto nicht darstellbar, {Fotoname(f.Foto)}: {f.Bild.Fehler}"));
@@ -514,6 +519,61 @@ internal sealed class Bericht
             Block(Name(e.SollwertId), zeilen);
         }
     }
+
+    // Was die App am Gerät geschrieben hat, in der Reihenfolge, in der es geschah.
+    private void Aenderungen()
+    {
+        if (_daten.Aenderungen.Count == 0)
+            return;
+
+        Ueberschrift("Änderungen am Gerät");
+        var tabelle = _seite.AddTable();
+        tabelle.TopPadding = tabelle.BottomPadding = Unit.FromPoint(2.5);
+        foreach (var breite in new[] { 4.6, 2.4, 3.7, 2.7, 4.0 })
+            tabelle.AddColumn(Unit.FromCentimeter(breite));
+
+        var kopf = tabelle.AddRow();
+        kopf.HeadingFormat = true;
+        kopf.Format.Font.Bold = true;
+        kopf.Borders.Bottom.Width = 1.2;
+        kopf.Borders.Bottom.Color = Blau;
+        string[] titel = ["Einstellung", "Vorher", "Neu", "Zurückgelesen", "Ergebnis"];
+        for (var i = 0; i < titel.Length; i++)
+            Absatz(kopf.Cells[i].AddParagraph(), titel[i]);
+
+        foreach (var a in _daten.Aenderungen.OrderBy(a => a.Begonnen))
+        {
+            var zeile = tabelle.AddRow();
+            zeile.Borders.Bottom.Width = 0.4;
+            zeile.Borders.Bottom.Color = Linie;
+            Absatz(zeile.Cells[0].AddParagraph(), a.Bezeichnung).Format.Font.Bold = true;
+            Klein(zeile.Cells[0], Zeitpunkt(a.Begonnen));
+            if (a.MachtRueckgaengig is not null)
+                Klein(zeile.Cells[0], "alter Wert zurückgeschrieben");
+            Absatz(zeile.Cells[1].AddParagraph(), a.VorherText);
+            Absatz(zeile.Cells[2].AddParagraph(), a.NachherText);
+            if (a.WertStatus == RegelStatus.Offen && a.MachtRueckgaengig is null)
+                Klein(zeile.Cells[2], "offen, vom Installateur");
+            Absatz(zeile.Cells[3].AddParagraph(), a.GelesenText.Length > 0 ? a.GelesenText : "–");
+            var ergebnis = Absatz(zeile.Cells[4].AddParagraph(), a.Stand switch
+            {
+                Schreibstand.Bestaetigt => "geschrieben und zurückgelesen",
+                Schreibstand.NichtUebernommen => "nicht übernommen",
+                Schreibstand.Abgelehnt => "abgelehnt, nichts geändert",
+                _ => "Ergebnis unbekannt",
+            });
+            if (a.Hinweis.Length > 0)
+                Klein(zeile.Cells[4], a.Hinweis);
+            if (a.Stand != Schreibstand.Bestaetigt)
+            {
+                ergebnis.Format.Font.Bold = true;
+                zeile.Cells[4].Shading.Color = Warnflaeche;
+            }
+        }
+    }
+
+    private static string Zeitpunkt(DateTimeOffset zeit) =>
+        zeit.ToString("dd.MM.yyyy, HH:mm", CultureInfo.InvariantCulture);
 
     private void Block(string titel, IEnumerable<string> zeilen)
     {

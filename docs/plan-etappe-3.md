@@ -132,17 +132,27 @@ Es gilt der kleinere Wert: `GeraeteMaxA` des Wechselrichters (15 kW: 280 A) oder
 
 | Datei | Aufgabe |
 | --- | --- |
-| `src/WrAssistent.Verbindung/Schreibrahmen.cs` | Baut und prüft Befehl 0x10 |
-| `src/WrAssistent.Verbindung/Registerschreiber.cs` | Sendet, nur für erlaubte Register |
+| `src/WrAssistent.DeyeSchreiben/Schreibrahmen.cs` | Baut und prüft Befehl 0x10 |
+| `src/WrAssistent.DeyeSchreiben/Registerschreiber.cs` | Sendet, nur für erlaubte Register |
 | `src/WrAssistent.DeyeSchreiben/register/deye-schreiben.json` | Schreibkarte und Modellfreigaben mit Quelle |
 | `src/WrAssistent.DeyeSchreiben/Schreibkarte.cs` | Liest und prüft die JSON-Datei |
 | `src/WrAssistent.DeyeSchreiben/Schreibschranke.cs` | Feste Registerliste im Code, unabhängig vom JSON |
 | `src/WrAssistent.DeyeSchreiben/Schreibplan.cs` | Entscheidet, was schreibbar ist |
 | `src/WrAssistent.DeyeSchreiben/Schreibablauf.cs` | Führt eine Änderung aus |
 | `src/WrAssistent.Daten/Migrationen/006_aenderungen.sql`, `Aenderungsbuch.cs` | Gerätestand und Änderungen |
-| `src/WrAssistent.App/AnsichtModelle/SchreibenModell.cs`, `Ansichten/SchreibenAnsicht.axaml` | Reiter «Werte schreiben» |
+| `src/WrAssistent.App/Schreiben/` mit `SchreibenModell.cs` und `SchreibenAnsicht.axaml` | Reiter «Werte schreiben» |
 
 Die Migrationen 001 bis 004 bleiben unverändert. 005 ist für die Kundenverwaltung reserviert. Ist diese beim Baubeginn noch nicht drin, wird die Nummer mit ihr abgestimmt, denn die Nummern müssen lückenlos sein.
+
+## Beim Bau entschieden
+
+- Guy hat den Bau am 26.12.2026 mit «baue» ausgelöst. Das ist nicht die Abnahme von Etappe 1 und 2.
+- Aller Schreibcode liegt in `WrAssistent.DeyeSchreiben`, auch Rahmen und Schreiber. `WrAssistent.Verbindung` kann weiterhin nur lesen.
+- Die Testversion entsteht mit `-p:Schreibtest=true`. Die normale App enthält weder den Ordner `Schreiben` noch `WrAssistent.DeyeSchreiben.dll`, ein Test und `installer/baue.ps1` prüfen das. Die Testversion heisst «Wechselrichter-Assistent Schreibtest» und hat eigene Daten, eine eigene Kennung im Setup und einen eigenen GitHub-Lauf (Branch `bau/schreibtest`).
+- Solange das Modell «im Test» steht, ist die Protokollversion der Freigabe leer, weil der Testbericht fehlt. «Frei» verlangt sie.
+- Eine Änderung speichert neben den Rohwerten auch die lesbaren Werte, damit Protokoll und normale App sie ohne Schreibkarte zeigen.
+- Jede Änderung verbindet neu. Das Backup läuft einmal je geöffnetem Reiter, der Gerätestand wird vor jeder Änderung gespeichert.
+- Lässt sich das Ergebnis nicht speichern, erfährt der Installateur trotzdem, was am Gerät geschah.
 
 ## Aufgabe 1: Schreibbefehl als Rahmen
 

@@ -102,6 +102,9 @@ public static class Protokollablage
             dienste.Anlagen.Bemerkung(anlage.Id), nichtGeprueft, vorschlaege,
             dienste.Modul.Modelle.FirstOrDefault(m => m.Id == e.ModellId),
             dienste.Modul.Batterien.FirstOrDefault(b => b.Id == e.BatterieId),
-            [.. fotos.Select(f => new FotoDatei(f.Id, dienste.Fotos.Pfad(f)))]);
+            [.. fotos.Select(f => new FotoDatei(f.Id, dienste.Fotos.Pfad(f)))])
+        {
+            Aenderungen = dienste.Aenderungen.Alle(anlage.Id),
+        };
     }
 }

@@ -116,6 +116,66 @@ public sealed class ProtokollTests : IDisposable
             s => Typenschild.Name(s.Id) is not null);
     }
 
+    private static Aenderung Aenderung(ProtokollDaten d, string name, Schreibstand stand, string gelesen = "",
+        int minute = 0, RegelStatus status = RegelStatus.Bestaetigt, string hinweis = "") => new(Guid.NewGuid(),
+        d.Anlage.Id, Guid.NewGuid(), "batterie.schwach", name, status, 117, [9], [10], null, "9 %", "10 %", gelesen, stand,
+        hinweis, Zeit.AddMinutes(minute), stand == Schreibstand.Begonnen ? null : Zeit, null);
+
+    [Theory]
+    [InlineData(Berichtsart.Einrichtung)]
+    [InlineData(Berichtsart.Pruefung)]
+    public void Aenderungen_im_Bericht(Berichtsart art)
+    {
+        var d = Daten(art: art);
+        d = d with
+        {
+            // Aus dem Änderungsbuch kommt das Neuste zuerst.
+            Aenderungen =
+            [
+                Aenderung(d, "Unterbrochen", Schreibstand.Begonnen, minute: 5),
+                Aenderung(d, "Verloren", Schreibstand.Ungewiss, minute: 4),
+                Aenderung(d, "Verweigert", Schreibstand.Abgelehnt, "9 %", 3, hinweis: "Fehler 4"),
+                Aenderung(d, "Ignoriert", Schreibstand.NichtUebernommen, "8 %", 2),
+                Aenderung(d, "Gelungen", Schreibstand.Bestaetigt, "10 %", 1),
+            ],
+        };
+
+        var text = Text(d);
+
+        Assert.Contains("Änderungen am Gerät", text);
+        var abschnitt = text[text.IndexOf("Änderungen am Gerät", StringComparison.Ordinal)..];
+        Assert.Contains("Einstellung Vorher Neu Zurückgelesen Ergebnis", abschnitt);
+        Assert.Contains("Gelungen 9 % 10 % 10 % geschrieben und", abschnitt);
+        Assert.Contains("26.12.2026, 14:06", abschnitt);
+        Assert.Contains("nicht übernommen", abschnitt);
+        Assert.Contains("8 %", abschnitt);
+        Assert.Contains("abgelehnt, nichts", abschnitt);
+        Assert.Contains("Fehler 4", abschnitt);
+        Assert.Equal(2, Anzahl(abschnitt, "Ergebnis unbekannt"));
+        Assert.True(abschnitt.IndexOf("Gelungen", StringComparison.Ordinal)
+            < abschnitt.IndexOf("Unterbrochen", StringComparison.Ordinal));
+        // Was niemand kennt, ist ein offener Punkt.
+        Assert.Contains("Ergebnis einer Änderung am Gerät unbekannt: Unterbrochen", text);
+        Assert.Contains("Ergebnis einer Änderung am Gerät unbekannt: Verloren", text);
+    }
+
+    [Fact]
+    public void Ohne_Aenderungen_kein_Abschnitt() => Assert.DoesNotContain("Änderungen am Gerät", Text(Daten()));
+
+    [Fact]
+    public void Offener_Wert_einer_Aenderung_ist_gekennzeichnet()
+    {
+        var d = Daten();
+        Assert.Contains("offen, vom Installateur", Text(d with
+        {
+            Aenderungen = [Aenderung(d, "Strom", Schreibstand.Bestaetigt, "10 %", status: RegelStatus.Offen)],
+        }));
+        Assert.DoesNotContain("offen, vom Installateur", Text(d with
+        {
+            Aenderungen = [Aenderung(d, "Strom", Schreibstand.Bestaetigt, "10 %")],
+        }));
+    }
+
     [Fact]
     public void Offener_Wert()
     {

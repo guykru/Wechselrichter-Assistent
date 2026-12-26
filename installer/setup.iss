@@ -1,5 +1,17 @@
 ; Installer für Windows, pro Benutzer und ohne Administratorrechte. Gebaut wird er mit installer/baue.ps1.
 
+; Mit ISCC /DSchreibtest entsteht die Testversion, die auf ein Gerät schreiben kann. Sie steht neben der normalen App,
+; mit eigenem Namen, eigenem Ordner und eigenen Daten.
+#ifdef Schreibtest
+  #define Name "Wechselrichter-Assistent Schreibtest"
+  #define Datei "Wechselrichter-Assistent-Schreibtest-Setup"
+  #define Kennung "{{7F1B0C3E-6A52-4D19-9C84-1E0D5A7B36F4}"
+#else
+  #define Name "Wechselrichter-Assistent"
+  #define Datei "Wechselrichter-Assistent-Setup"
+  #define Kennung "{{2A6E7C54-93D1-4C0B-8E3F-5B7D1F90C2A8}"
+#endif
+
 #define Quelle AddBackslash(SourcePath) + "..\publish"
 #define Exe "WrAssistent.App.exe"
 ; Die Version steht nur in WrAssistent.App.csproj. Im Programm hat sie vier Stellen, hier genügen drei.
@@ -7,15 +19,15 @@
 #define Version Copy(Dateiversion, 1, RPos(".", Dateiversion) - 1)
 
 [Setup]
-; Nie ändern: Daran erkennt der Installer, dass die App schon da ist.
-AppId={{2A6E7C54-93D1-4C0B-8E3F-5B7D1F90C2A8}
-AppName=Wechselrichter-Assistent
+; Die Kennungen oben nie ändern: Daran erkennt der Installer, dass die App schon da ist.
+AppId={#Kennung}
+AppName={#Name}
 AppVersion={#Version}
-AppVerName=Wechselrichter-Assistent {#Version}
+AppVerName={#Name} {#Version}
 VersionInfoVersion={#Dateiversion}
 PrivilegesRequired=lowest
-; Die Daten liegen anderswo, unter %LOCALAPPDATA%\Wechselrichter-Assistent.
-DefaultDirName={localappdata}\Programs\Wechselrichter-Assistent
+; Die Daten liegen anderswo, unter %LOCALAPPDATA% im Ordner mit demselben Namen.
+DefaultDirName={localappdata}\Programs\{#Name}
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
@@ -30,15 +42,15 @@ WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
 OutputDir=Output
-OutputBaseFilename=Wechselrichter-Assistent-Setup-{#Version}
+OutputBaseFilename={#Datei}-{#Version}
 
 [Languages]
 ; Die deutsche Sprachdatei von Inno Setup mit «ss» statt «ß», baue.ps1 legt sie an.
 Name: "de"; MessagesFile: "Output\Deutsch.isl"
 
 [Messages]
-ConfirmUninstall=%1 entfernen?%n%nDeine Anlagen, Fotos und Backups bleiben erhalten. Die Daten liegen hier:%n%LOCALAPPDATA%\Wechselrichter-Assistent%n%nBackups bleiben im Ordner, den du dafür gewählt hast.
-UninstalledAll=%1 ist entfernt.%n%nDeine Anlagen, Fotos und Backups sind noch da. Die Daten liegen hier:%n%LOCALAPPDATA%\Wechselrichter-Assistent%n%nInstallierst du die App wieder, sind die Anlagen wieder da.
+ConfirmUninstall=%1 entfernen?%n%nDeine Anlagen, Fotos und Backups bleiben erhalten. Die Daten liegen hier:%n%LOCALAPPDATA%\{#Name}%n%nBackups bleiben im Ordner, den du dafür gewählt hast.
+UninstalledAll=%1 ist entfernt.%n%nDeine Anlagen, Fotos und Backups sind noch da. Die Daten liegen hier:%n%LOCALAPPDATA%\{#Name}%n%nInstallierst du die App wieder, sind die Anlagen wieder da.
 
 [Tasks]
 Name: "desktopsymbol"; Description: "Symbol auf dem Desktop anlegen"; Flags: unchecked
@@ -47,18 +59,18 @@ Name: "desktopsymbol"; Description: "Symbol auf dem Desktop anlegen"; Flags: unc
 Source: "{#Quelle}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
-Name: "{autoprograms}\Wechselrichter-Assistent"; Filename: "{app}\{#Exe}"
-Name: "{autodesktop}\Wechselrichter-Assistent"; Filename: "{app}\{#Exe}"; Tasks: desktopsymbol
+Name: "{autoprograms}\{#Name}"; Filename: "{app}\{#Exe}"
+Name: "{autodesktop}\{#Name}"; Filename: "{app}\{#Exe}"; Tasks: desktopsymbol
 
 [Run]
-Filename: "{app}\{#Exe}"; Description: "Wechselrichter-Assistent starten"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\{#Exe}"; Description: "{#Name} starten"; Flags: postinstall nowait skipifsilent
 
 [Code]
 // Beim Deinstallieren schliesst Inno Setup nichts selbst. Der Name ist der aus Program.cs.
 function InitializeUninstall(): Boolean;
 begin
   Result := True;
-  while Result and CheckForMutexes('Local\Wechselrichter-Assistent') do
-    Result := SuppressibleMsgBox('Der Wechselrichter-Assistent ist noch offen. Schliesse ihn und klicke auf OK.',
+  while Result and CheckForMutexes('Local\{#Name}') do
+    Result := SuppressibleMsgBox('Der {#Name} ist noch offen. Schliesse ihn und klicke auf OK.',
       mbError, MB_OKCANCEL, IDCANCEL) = IDOK;
 end;

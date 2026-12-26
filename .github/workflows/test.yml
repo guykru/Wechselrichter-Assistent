@@ -14,9 +14,14 @@ env:
 jobs:
   test:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Die normale App und die getrennte Testversion, die auf ein Gerät schreiben kann.
+        schreibtest: ["false", "true"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - run: dotnet test WrAssistent.sln --configuration Release
+      - run: dotnet test WrAssistent.sln --configuration Release -p:Schreibtest=${{ matrix.schreibtest }}

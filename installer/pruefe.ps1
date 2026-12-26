@@ -4,7 +4,10 @@ param(
     [Parameter(Mandatory)] [string] $Alt,
     [Parameter(Mandatory)] [string] $Neu,
     # Hierhin kommen die Bildschirmfotos.
-    [Parameter(Mandatory)] [string] $Bilder
+    [Parameter(Mandatory)] [string] $Bilder,
+    [string] $Version = '1.1.0',
+    # Prüft die getrennte Testversion statt der normalen App.
+    [switch] $Schreibtest
 )
 
 $ErrorActionPreference = 'Stop'
@@ -13,12 +16,15 @@ if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Nur im GitHub-Lauf.' }
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
 
-$programm = Join-Path $env:LOCALAPPDATA 'Programs\Wechselrichter-Assistent'
+$name = if ($Schreibtest) { 'Wechselrichter-Assistent Schreibtest' } else { 'Wechselrichter-Assistent' }
+$setup = if ($Schreibtest) { 'Wechselrichter-Assistent-Schreibtest-Setup*' } else { 'Wechselrichter-Assistent-Setup*' }
+$kennung = if ($Schreibtest) { '7F1B0C3E-6A52-4D19-9C84-1E0D5A7B36F4' } else { '2A6E7C54-93D1-4C0B-8E3F-5B7D1F90C2A8' }
+$programm = Join-Path $env:LOCALAPPDATA "Programs\$name"
 $exe = Join-Path $programm 'WrAssistent.App.exe'
-$daten = Join-Path $env:LOCALAPPDATA 'Wechselrichter-Assistent'
-$startmenue = Join-Path ([Environment]::GetFolderPath('Programs')) 'Wechselrichter-Assistent.lnk'
-$desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Wechselrichter-Assistent.lnk'
-$eintrag = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{2A6E7C54-93D1-4C0B-8E3F-5B7D1F90C2A8}_is1'
+$daten = Join-Path $env:LOCALAPPDATA $name
+$startmenue = Join-Path ([Environment]::GetFolderPath('Programs')) "$name.lnk"
+$desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) "$name.lnk"
+$eintrag = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{$kennung}_is1"
 $still = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
 New-Item $Bilder -ItemType Directory -Force | Out-Null
 
@@ -70,6 +76,8 @@ function Installiere([string] $setup, [string] $version) {
     Verlange ((Get-Item $exe).VersionInfo.FileVersion -eq "$version.0") "Das Programm hat die Version $version"
     Verlange (Test-Path $startmenue) 'Der Eintrag im Startmenü ist da'
     Verlange (-not (Test-Path $desktop)) 'Ohne Auswahl entsteht kein Symbol auf dem Desktop'
+    Verlange ((Test-Path (Join-Path $programm 'WrAssistent.DeyeSchreiben.dll')) -eq [bool]$Schreibtest) `
+        'Schreiben kann nur die Testversion'
     Verlange (Test-Path (Join-Path $programm 'Lizenzen\Lizenzen-Dritter.txt')) 'Die Lizenzen sind dabei'
 }
 
@@ -113,16 +121,17 @@ function Schliesse-App($app) {
 }
 
 function Probiere([string] $was) {
-    dotnet run (Join-Path $PSScriptRoot 'Updateprobe.cs') -- $was
+    $eigenschaften = @(if ($Schreibtest) { '-p:Schreibtest=true' })
+    dotnet run (Join-Path $PSScriptRoot 'Updateprobe.cs') @eigenschaften -- $was
 }
 
 Verlange (-not (Test-Path $daten)) 'Der Testrechner ist frisch'
 
 Write-Host '== Assistent von Hand geöffnet'
 Start-Process $Neu
-Lies-Dialog 'Wechselrichter-Assistent-Setup*' 'Symbol auf dem Desktop'
+Lies-Dialog $setup 'Symbol auf dem Desktop'
 Fotografiere '1-setup'
-Beende 'Wechselrichter-Assistent-Setup*'
+Beende $setup
 Verlange (-not (Test-Path $programm)) 'Ohne Klick wird nichts installiert'
 
 Installiere $Alt '0.9.0'
@@ -137,7 +146,7 @@ Probiere anlegen
 
 Write-Host '== Update bei offener App'
 $app = Starte-App 'Haus Beispiel'
-Installiere $Neu '1.1.0'
+Installiere $Neu $Version
 Verlange $app.HasExited 'Der Installer hat die offene App geschlossen'
 Teste-Selbst
 Probiere pruefen
