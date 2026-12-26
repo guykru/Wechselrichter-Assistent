@@ -2,6 +2,19 @@
 
   <ItemGroup>
     <ProjectReference Include="../WrAssistent.Kern/WrAssistent.Kern.csproj" />
+    <ProjectReference Include="../WrAssistent.Daten/WrAssistent.Daten.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="PDFsharp-MigraDoc" />
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Schrift/*.ttf" LogicalName="%(Filename).ttf" />
+    <!-- Die OFL verlangt, dass die Lizenz mit der Schrift weitergegeben wird. -->
+    <None Include="Schrift/OFL.txt" Link="Lizenzen/NotoSans-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

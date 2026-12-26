@@ -2,6 +2,11 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/WrAssistent.Protokoll/WrAssistent.Protokoll.csproj" />
+    <ProjectReference Include="../../src/WrAssistent.Deye/WrAssistent.Deye.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="PdfPig" />
   </ItemGroup>
 
 </Project>
