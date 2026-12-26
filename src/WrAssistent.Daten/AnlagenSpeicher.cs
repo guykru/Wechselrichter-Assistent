@@ -65,8 +65,8 @@ public class AnlagenSpeicher(Datenbank db)
     // Eigene Methoden, nicht Teil von «Anlage»: So kann Speichere die Bemerkung nicht überschreiben.
     public void SetzeBemerkung(Guid anlageId, string text)
     {
-        var geaendert = db.Transaktion(t => t.Befehl("UPDATE anlagen SET bemerkung = $text WHERE id = $id",
-            ("$text", text), ("$id", Text(anlageId))).ExecuteNonQuery());
+        var geaendert = db.Transaktion(t => t.Fuehre("UPDATE anlagen SET bemerkung = $text WHERE id = $id",
+            ("$text", text), ("$id", Text(anlageId))));
         if (geaendert == 0)
             throw new AnlageUnbekannt($"Die Anlage {anlageId} gibt es nicht. Es wurde nichts gespeichert.");
     }
@@ -163,7 +163,7 @@ public class AnlagenSpeicher(Datenbank db)
         DateTimeOffset.ParseExact(text, "O", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
 
     private void Schreibe(string sql, params (string, object?)[] werte) =>
-        db.Transaktion(t => t.Befehl(sql, werte).ExecuteNonQuery());
+        db.Transaktion(t => t.Fuehre(sql, werte));
 
     private void SchreibeZurAnlage(Guid anlageId, string sql, params (string, object?)[] werte)
     {
@@ -179,12 +179,5 @@ public class AnlagenSpeicher(Datenbank db)
     }
 
     private List<T> Lies<T>(Func<SqliteDataReader, T> zeile, string sql, params (string, object?)[] werte) =>
-        db.Transaktion(t =>
-        {
-            using var leser = t.Befehl(sql, werte).ExecuteReader();
-            var liste = new List<T>();
-            while (leser.Read())
-                liste.Add(zeile(leser));
-            return liste;
-        });
+        db.Transaktion(t => t.Lies(zeile, sql, werte));
 }

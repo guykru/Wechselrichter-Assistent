@@ -185,10 +185,10 @@ public partial class Wiederherstellung(TimeProvider uhr)
     }
 
     private static bool IstHeil(SqliteConnection verbindung) =>
-        Sicherung.Abfrage(verbindung, "PRAGMA integrity_check").ExecuteScalar() as string == "ok";
+        verbindung.Wert("PRAGMA integrity_check") as string == "ok";
 
     private static long Zahl(SqliteConnection verbindung, string sql) =>
-        Convert.ToInt64(Sicherung.Abfrage(verbindung, sql).ExecuteScalar(), CultureInfo.InvariantCulture);
+        Convert.ToInt64(verbindung.Wert(sql), CultureInfo.InvariantCulture);
 
     // ---- Wiederherstellen ----
 
@@ -256,7 +256,7 @@ public partial class Wiederherstellung(TimeProvider uhr)
             if (File.Exists(datenbank + "-wal"))
                 raw.sqlite3_db_config(verbindung.Handle!, KeinCheckpointBeimSchliessen, 1, out _);
             // Auch eine offene Verbindung, die gerade nichts tut, verhindert die alleinige Sperre.
-            Sicherung.Abfrage(verbindung, "PRAGMA locking_mode = EXCLUSIVE").ExecuteNonQuery();
+            verbindung.Fuehre("PRAGMA locking_mode = EXCLUSIVE");
             Zahl(verbindung, "SELECT count(*) FROM sqlite_master");
             return false;
         }
@@ -338,7 +338,7 @@ public partial class Wiederherstellung(TimeProvider uhr)
                 File.WriteAllBytes(ziel, []);
                 using var kopie = Verbinde(ziel);
                 verbindung.BackupDatabase(kopie);
-                Sicherung.Abfrage(kopie, "PRAGMA journal_mode = DELETE").ExecuteNonQuery();
+                kopie.Fuehre("PRAGMA journal_mode = DELETE");
                 if (IstHeil(kopie))
                     return true;
             }
@@ -355,10 +355,8 @@ public partial class Wiederherstellung(TimeProvider uhr)
     {
         try
         {
-            using var befehl = Sicherung.Abfrage(verbindung,
-                "SELECT wert FROM einstellungen WHERE schluessel = $schluessel");
-            befehl.Parameters.AddWithValue("$schluessel", schluessel);
-            return befehl.ExecuteScalar() as string;
+            return verbindung.Wert("SELECT wert FROM einstellungen WHERE schluessel = $schluessel",
+                ("$schluessel", schluessel)) as string;
         }
         catch (SqliteException)
         {
@@ -411,8 +409,8 @@ public partial class Wiederherstellung(TimeProvider uhr)
             if (letzteSicherung is not null)
                 einstellungen.Setze(Sicherung.SchluesselLetzteSicherung, letzteSicherung);
             else
-                db.Transaktion(t => t.Befehl("DELETE FROM einstellungen WHERE schluessel = $schluessel",
-                    ("$schluessel", Sicherung.SchluesselLetzteSicherung)).ExecuteNonQuery());
+                db.Transaktion(t => t.Fuehre("DELETE FROM einstellungen WHERE schluessel = $schluessel",
+                    ("$schluessel", Sicherung.SchluesselLetzteSicherung)));
         }
 
         // Mit Schreibrecht: Nur so räumt SQLite beim Schliessen das WAL wieder weg.

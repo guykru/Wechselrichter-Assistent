@@ -91,11 +91,11 @@ public sealed class Datenbank : IDisposable
         using var quelle = Verbinde();
         // Nur lesend: Zählung und Kopie sehen denselben Stand, andere dürfen weiter schreiben.
         using var lesen = quelle.BeginTransaction(deferred: true);
-        var anlagen = Convert.ToInt32(lesen.Befehl("SELECT count(*) FROM anlagen").ExecuteScalar());
+        var anlagen = Convert.ToInt32(lesen.Wert("SELECT count(*) FROM anlagen"));
         using var kopie = new SqliteConnection(Verbindungstext(ziel, SqliteOpenMode.ReadWriteCreate, pool: false));
         kopie.Open();
         quelle.BackupDatabase(kopie);
-        Ausfuehren(kopie, "PRAGMA journal_mode = DELETE");
+        kopie.Fuehre("PRAGMA journal_mode = DELETE");
         return anlagen;
     }
 
@@ -117,7 +117,7 @@ public sealed class Datenbank : IDisposable
         {
             verbindung.Open();
             // FULL: Ein bestätigter Schritt übersteht auch einen Stromausfall.
-            Ausfuehren(verbindung, "PRAGMA synchronous = FULL");
+            verbindung.Fuehre("PRAGMA synchronous = FULL");
             return verbindung;
         }
         catch
@@ -142,8 +142,8 @@ public sealed class Datenbank : IDisposable
                 PruefeVersion(version, migrationen.Count);
                 if (version == migrationen.Count)
                     return false;
-                t.Befehl(migrationen[version]).ExecuteNonQuery();
-                t.Befehl($"PRAGMA user_version = {version + 1}").ExecuteNonQuery();
+                t.Fuehre(migrationen[version]);
+                t.Fuehre($"PRAGMA user_version = {version + 1}");
                 return true;
             });
         }
@@ -153,9 +153,7 @@ public sealed class Datenbank : IDisposable
     internal static void SchalteWalEin(SqliteConnection verbindung)
     {
         // Lehnt SQLite ab, kommt keine Ausnahme, sondern der bisherige Modus zurück.
-        using var befehl = verbindung.CreateCommand();
-        befehl.CommandText = "PRAGMA journal_mode = WAL";
-        var modus = befehl.ExecuteScalar() as string;
+        var modus = verbindung.Wert("PRAGMA journal_mode = WAL") as string;
         if (!string.Equals(modus, "wal", StringComparison.OrdinalIgnoreCase))
             throw new DatenbankOhneWal(
                 $"Die Datenbank lässt sich nicht in den WAL-Modus schalten (Modus «{modus}»). " +
@@ -219,13 +217,11 @@ public sealed class Datenbank : IDisposable
     {
         using var verbindung = new SqliteConnection(Verbindungstext(pfad, modus, pool: false));
         verbindung.Open();
-        using var befehl = verbindung.CreateCommand();
-        befehl.CommandText = "PRAGMA user_version";
-        return Convert.ToInt32(befehl.ExecuteScalar());
+        return Convert.ToInt32(verbindung.Wert("PRAGMA user_version"));
     }
 
     private static int LiesVersion(SqliteTransaction t) =>
-        Convert.ToInt32(t.Befehl("PRAGMA user_version").ExecuteScalar());
+        Convert.ToInt32(t.Wert("PRAGMA user_version"));
 
     private static void PruefeVersion(int version, int bekannt)
     {
@@ -248,13 +244,6 @@ public sealed class Datenbank : IDisposable
             ForeignKeys = true,
         }.ToString();
 
-    private static void Ausfuehren(SqliteConnection verbindung, string sql)
-    {
-        using var befehl = verbindung.CreateCommand();
-        befehl.CommandText = sql;
-        befehl.ExecuteNonQuery();
-    }
-
     private static List<string> LiesMigrationen()
     {
         var assembly = typeof(Datenbank).Assembly;
@@ -270,19 +259,5 @@ public sealed class Datenbank : IDisposable
                 return leser.ReadToEnd();
             })
             .ToList();
-    }
-}
-
-internal static class SqlErweiterungen
-{
-    /// <summary>Ein Befehl innerhalb der Transaktion; Werte gehen immer als Parameter hinein.</summary>
-    public static SqliteCommand Befehl(this SqliteTransaction t, string sql, params (string Name, object? Wert)[] werte)
-    {
-        var befehl = t.Connection!.CreateCommand();
-        befehl.Transaction = t;
-        befehl.CommandText = sql;
-        foreach (var (name, wert) in werte)
-            befehl.Parameters.AddWithValue(name, wert ?? DBNull.Value);
-        return befehl;
     }
 }

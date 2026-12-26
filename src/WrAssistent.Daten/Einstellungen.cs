@@ -4,13 +4,12 @@ namespace WrAssistent.Daten;
 public class Einstellungen(Datenbank db)
 {
     public string? Lies(string schluessel) => db.Transaktion(t =>
-        t.Befehl("SELECT wert FROM einstellungen WHERE schluessel = $schluessel", ("$schluessel", schluessel))
-            .ExecuteScalar() as string);
+        t.Wert("SELECT wert FROM einstellungen WHERE schluessel = $schluessel", ("$schluessel", schluessel))
+            as string);
 
     public void Setze(string schluessel, string wert) => db.Transaktion(t =>
-        t.Befehl(
-                "INSERT INTO einstellungen (schluessel, wert) VALUES ($schluessel, $wert) " +
-                "ON CONFLICT (schluessel) DO UPDATE SET wert = excluded.wert",
-                ("$schluessel", schluessel), ("$wert", wert))
-            .ExecuteNonQuery());
+        t.Fuehre(
+            "INSERT INTO einstellungen (schluessel, wert) VALUES ($schluessel, $wert) " +
+            "ON CONFLICT (schluessel) DO UPDATE SET wert = excluded.wert",
+            ("$schluessel", schluessel), ("$wert", wert)));
 }

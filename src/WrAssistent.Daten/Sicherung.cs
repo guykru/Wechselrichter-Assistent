@@ -197,16 +197,14 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
     private (int Schema, List<Eintrag> Fotos) LiesSchnappschuss(string kopie)
     {
         using var verbindung = OeffneNurLesend(kopie);
-        var schema = Convert.ToInt32(Abfrage(verbindung, "PRAGMA user_version").ExecuteScalar());
-        using var zeilen = Abfrage(verbindung,
+        var schema = Convert.ToInt32(verbindung.Wert("PRAGMA user_version"));
+        var fotos = verbindung.Lies(z =>
+            {
+                var name = Path.GetFileName(z.GetString(0));
+                return new Eintrag(name, Path.Combine(fotoOrdner, name), z.GetString(1), z.GetString(2));
+            },
             "SELECT f.dateiname, f.sha256, a.name FROM fotos f JOIN anlagen a ON a.id = f.anlage_id " +
-            "ORDER BY f.rowid").ExecuteReader();
-        var fotos = new List<Eintrag>();
-        while (zeilen.Read())
-        {
-            var name = Path.GetFileName(zeilen.GetString(0));
-            fotos.Add(new(name, Path.Combine(fotoOrdner, name), zeilen.GetString(1), zeilen.GetString(2)));
-        }
+            "ORDER BY f.rowid");
         return (schema, fotos.DistinctBy(f => f.Dateiname).ToList());
     }
 
@@ -224,9 +222,9 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
             zip.GetEntry(SicherungsFormat.DatenbankName)!.ExtractToFile(datenbank);
 
             using var verbindung = OeffneNurLesend(datenbank);
-            if (Abfrage(verbindung, "PRAGMA integrity_check").ExecuteScalar() as string != "ok")
+            if (verbindung.Wert("PRAGMA integrity_check") as string != "ok")
                 throw new SicherungsAbbruch("Die Datenbank in der Sicherung ist beschädigt.");
-            var gezaehlt = Convert.ToInt32(Abfrage(verbindung, "SELECT count(*) FROM anlagen").ExecuteScalar());
+            var gezaehlt = Convert.ToInt32(verbindung.Wert("SELECT count(*) FROM anlagen"));
             if (gezaehlt != anlagen || inhalt.Anlagen != anlagen)
                 throw new SicherungsAbbruch("Die Anzahl der Anlagen in der Sicherung stimmt nicht.");
         }
@@ -304,13 +302,6 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
         }.ToString());
         verbindung.Open();
         return verbindung;
-    }
-
-    internal static SqliteCommand Abfrage(SqliteConnection verbindung, string sql)
-    {
-        var befehl = verbindung.CreateCommand();
-        befehl.CommandText = sql;
-        return befehl;
     }
 
     // Ein Rest beim Aufräumen darf weder den Erfolg noch den eigentlichen Fehler verdecken.

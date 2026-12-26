@@ -46,7 +46,7 @@ public sealed class DatenbankTests : IDisposable
 
         Assert.Throws<InvalidOperationException>(() => db.Transaktion<int>(t =>
         {
-            t.Befehl("INSERT INTO einstellungen VALUES ('k', 'v')").ExecuteNonQuery();
+            t.Fuehre("INSERT INTO einstellungen VALUES ('k', 'v')");
             throw new InvalidOperationException();
         }));
 
@@ -118,7 +118,7 @@ public sealed class DatenbankTests : IDisposable
     {
         var pfad = _ordner.Datei();
         using var db = Datenbank.Oeffne(pfad);
-        db.Transaktion(t => t.Befehl("PRAGMA user_version = 99").ExecuteNonQuery());
+        db.Transaktion(t => t.Fuehre("PRAGMA user_version = 99"));
         var kopie = _ordner.Stromausfall(pfad);
         var datenbank = File.ReadAllBytes(kopie);
         var wal = File.ReadAllBytes(kopie + "-wal");
@@ -220,6 +220,44 @@ public sealed class DatenbankTests : IDisposable
         Assert.Equal(Datenbank.Migrationen.Count, db.SchemaVersion);
     }
 
+    // Ein nicht geschlossener Befehl hält die Datei offen, wenn die Speicherbereinigung ihn vor der Verbindung
+    // erwischt. Das trifft nur manchmal, daher viele Runden und eine Bereinigung nach der anderen.
+    [Fact]
+    public void Dateien_sind_nach_dem_Schliessen_frei_auch_waehrend_der_Speicherbereinigung()
+    {
+        using var ende = new CancellationTokenSource();
+        var bereinigung = new Thread(() =>
+        {
+            while (!ende.IsCancellationRequested)
+            {
+                GC.Collect(0);
+                Thread.Sleep(1); // sonst kommt der Test selbst nicht mehr zum Zug
+            }
+        });
+        bereinigung.Start();
+        try
+        {
+            var dauer = System.Diagnostics.Stopwatch.StartNew();
+            for (var i = 0; i < 300 && dauer.Elapsed < TimeSpan.FromSeconds(8); i++)
+            {
+                var pfad = _ordner.Datei($"{i}.db");
+                using (var db = Datenbank.Oeffne(pfad))
+                {
+                    var einstellungen = new Einstellungen(db);
+                    einstellungen.Setze("k", "v");
+                    Assert.Equal("v", einstellungen.Lies("k"));
+                    Assert.Empty(new AnlagenSpeicher(db).Alle());
+                }
+                Assert.False(File.Exists(pfad + "-wal"), $"Runde {i}");
+            }
+        }
+        finally
+        {
+            ende.Cancel();
+            bereinigung.Join();
+        }
+    }
+
     // So sieht es aus, wenn beim allerersten Start der Strom ausfällt.
     [Theory]
     [InlineData(false)]
@@ -242,5 +280,5 @@ public sealed class DatenbankTests : IDisposable
     }
 
     private static object? Pragma(Datenbank db, string name) =>
-        db.Transaktion(t => t.Befehl($"PRAGMA {name}").ExecuteScalar());
+        db.Transaktion(t => t.Wert($"PRAGMA {name}"));
 }
