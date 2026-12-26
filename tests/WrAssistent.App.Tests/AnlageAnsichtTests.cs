@@ -92,7 +92,7 @@ public sealed class AnlageAnsichtTests : IDisposable
         Assert.DoesNotContain("Berechnete Sollwerte", fenster.Texte());
         Assert.DoesNotContain(fenster.Sichtbar<RadioButton>(), r => r.IsChecked == true);
 
-        fenster.Sichtbar<RadioButton>().Single(r => AutomationProperties.GetName(r) == "12 kW Niedervolt").IsChecked = true;
+        fenster.Sichtbar<RadioButton>().Single(r => AutomationProperties.GetName(r) == "12\u00a0kW Niedervolt").IsChecked = true;
         Testumgebung.Ruhe();
         fenster.Sichtbar<RadioButton>().Single(r => r.Content as string == "5.1\u00a0kWh").IsChecked = true;
         Testumgebung.Ruhe();

@@ -11,8 +11,8 @@ public class RegelleserTests
     {
         var werk = Regelleser.LadeEingebettet();
 
-        Assert.Equal("1.1", werk.Version);
-        Assert.Equal(5, werk.Modelle.Count);
+        Assert.Equal("1.2", werk.Version);
+        Assert.Equal(6, werk.Modelle.Count);
         Assert.Equal(3, werk.Batterien.Count);
     }
 
@@ -32,9 +32,10 @@ public class RegelleserTests
         const RegelStatus ok = RegelStatus.Bestaetigt;
         Assert.Equal(
             [
-                ("lv-12", 12, nv, 240, nv12, ok),
+                ("lv-12", 12m, nv, 240, nv12, ok),
                 ("lv-15", 15, nv, 280, nv15, ok),
                 ("hv-20", 20, hv, 50, hv20, ok),
+                ("hv-29.9", 29.9m, hv, 50, hv3050, ok),
                 ("hv-30", 30, hv, 50, hv3050, ok),
                 ("hv-50", 50, hv, 50, hv3050, ok),
             ],
@@ -313,13 +314,24 @@ public class RegelleserTests
 
     [Theory]
     [InlineData("modelle", "m-nv", "geraeteMaxA")]
-    [InlineData("modelle", "m-nv", "leistungKw")]
     [InlineData("batterien", "b-nv", "kapazitaetAh")]
     public void Zahl_muss_positiv_und_ganz_sein(string liste, string id, string feld)
     {
         Abgelehnt(id, w => Zeile(w, liste, id)[feld] = 0);
         Abgelehnt(id, w => Zeile(w, liste, id)[feld] = "12");
         Abgelehnt(id, w => Zeile(w, liste, id)[feld] = 1.5);
+    }
+
+    [Fact]
+    public void Leistung_ist_positiv_und_darf_Nachkommastellen_haben()
+    {
+        Abgelehnt("m-nv", w => Zeile(w, "modelle", "m-nv")["leistungKw"] = 0);
+        Abgelehnt("m-nv", w => Zeile(w, "modelle", "m-nv")["leistungKw"] = -1.5);
+        Abgelehnt("m-nv", w => Zeile(w, "modelle", "m-nv")["leistungKw"] = "12");
+
+        var werk = Minimal();
+        Zeile(werk, "modelle", "m-nv")["leistungKw"] = 29.9;
+        Assert.Equal(29.9m, Lade(werk.ToJsonString()).Modelle.Single(m => m.Id == "m-nv").LeistungKw);
     }
 
     [Fact]

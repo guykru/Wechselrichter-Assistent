@@ -37,14 +37,14 @@ jobs:
         run: >
           installer/pruefe.ps1
           -Alt installer/Output/Wechselrichter-Assistent-Setup-0.9.0.exe
-          -Neu installer/Output/Wechselrichter-Assistent-Setup-1.0.0.exe
+          -Neu installer/Output/Wechselrichter-Assistent-Setup-1.0.1.exe
           -Bilder bilder
 
       - name: Installer ablegen
         uses: actions/upload-artifact@v7
         with:
-          name: Wechselrichter-Assistent-Setup-1.0.0
-          path: installer/Output/Wechselrichter-Assistent-Setup-1.0.0.exe
+          name: Wechselrichter-Assistent-Setup-1.0.1
+          path: installer/Output/Wechselrichter-Assistent-Setup-1.0.1.exe
           if-no-files-found: error
 
       # Bilder der leeren App und einer erfundenen Anlage.

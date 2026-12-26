@@ -137,7 +137,7 @@ Probiere anlegen
 
 Write-Host '== Update bei offener App'
 $app = Starte-App 'Haus Beispiel'
-Installiere $Neu '1.0.0'
+Installiere $Neu '1.0.1'
 Verlange $app.HasExited 'Der Installer hat die offene App geschlossen'
 Teste-Selbst
 Probiere pruefen

@@ -8,7 +8,7 @@ public enum Stufe { Sicherheit, Fehler, Optimierung }
 
 public record Quelle(string Dokument, string Stelle);
 
-public record Modell(string Id, string Name, int LeistungKw, Batterieart Art, int GeraeteMaxA);
+public record Modell(string Id, string Name, decimal LeistungKw, Batterieart Art, int GeraeteMaxA);
 
 public record Batterietyp(string Id, string Name, Batterieart Art, int KapazitaetAh);
 

@@ -6,7 +6,7 @@ public sealed record Regelwerk(string Version, IReadOnlyList<DeyeModell> Modelle
     IReadOnlyList<DeyeBatterie> Batterien, IReadOnlyList<Regel> Regeln);
 
 // GeraeteMaxA ist eine Gerätegrenze, kein Sollwert.
-public sealed record DeyeModell(string Id, string Name, int LeistungKw, Batterieart Art,
+public sealed record DeyeModell(string Id, string Name, decimal LeistungKw, Batterieart Art,
     int GeraeteMaxA, Quelle Quelle, RegelStatus Status)
     : Modell(Id, Name, LeistungKw, Art, GeraeteMaxA);
 

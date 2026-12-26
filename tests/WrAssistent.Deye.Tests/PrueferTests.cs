@@ -411,7 +411,7 @@ public class PrueferTests
     }
 
     [Theory]
-    [InlineData("\"version\": \"1.1\"", "\"version\": \"0.9\"", "pruefung", "0.9")]
+    [InlineData("\"version\": \"1.2\"", "\"version\": \"0.9\"", "pruefung", "0.9")]
     [InlineData("\"id\": \"wochentage\"", "\"id\": \"gibtsnicht\"", "gibtsnicht", "Regel")]
     [InlineData("\"vergleich\": \"alle-ein\"", "\"vergleich\": \"raten\"", "nutzungszeiten.netz", "raten")]
     [InlineData("\"stufe\": \"fehler\"", "\"stufe\": \"egal\"", "batterie.kapazitaet", "egal")]

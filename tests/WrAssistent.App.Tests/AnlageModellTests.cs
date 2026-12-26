@@ -1,7 +1,9 @@
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 using WrAssistent.App.AnsichtModelle;
 using WrAssistent.Daten;
 using WrAssistent.Deye;
+using WrAssistent.Kern;
 
 namespace WrAssistent.App.Tests;
 
@@ -104,6 +106,30 @@ public sealed class AnlageModellTests : IDisposable
 
         Assert.Equal("", m.Eckdaten.BatterieId);
         Assert.DoesNotContain(m.Batterien, w => w.Gewaehlt);
+    }
+
+    // Die 37 A der Anleitung gelten für 30 kW. Beim SUN-29.9K fragt die App.
+    [Theory]
+    [InlineData("de-CH")]
+    [InlineData("de-DE")]
+    public void Modell_29_9_kW_steht_mit_Punkt_da_und_fragt_nach_dem_Strom(string kultur)
+    {
+        var bisher = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo(kultur);
+            var m = _t.Oeffne(_t.Lege(new Eckdaten("hv-29.9", "hv-5", 8, 28000, 0.92m, false, false)));
+
+            Assert.Equal("29.9\u00a0kW", m.Modelle.Single(w => w.Gewaehlt).Titel);
+            Assert.Equal("29.9\u00a0kW", m.SchemaLeistung);
+            Assert.True(m.EinrichtungMoeglich);
+            var satz = new DeyeModul().Berechne(m.Eckdaten);
+            Assert.Equal(RegelStatus.Offen, satz.Werte.Single(w => w.Id == "batterie.ladestrom").Status);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = bisher;
+        }
     }
 
     [Fact]

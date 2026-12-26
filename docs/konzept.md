@@ -14,7 +14,7 @@ Die App führt einen Solarinstallateur Schritt für Schritt durch die Konfigurat
 - Anlagenprüfung: Etappe 1 mit abgetippten, Etappe 2 mit ausgelesenen Werten
 - Umsetzung in einem eigenen Projekt
 - Die Fragen 1 bis 15 sind beantwortet, Stand 26.12.2026
-- Wechselrichter: 12 und 15 kW Niedervolt, 20, 30 und 50 kW Hochvolt (Antwort 2)
+- Wechselrichter: 12 und 15 kW Niedervolt, 20, 30 und 50 kW Hochvolt (Antwort 2), dazu 29.9 kW Hochvolt (26.12.2026)
 - Batteriemodule: 5.1 und 16 kWh Niedervolt, 5.1 kWh Hochvolt (Antwort 2)
 - Reihenfolge der 11 Schritte (Antwort 3)
 - Rechner für den Ladestrom mit sichtbarer Formel (Antwort 5)
@@ -49,10 +49,10 @@ Ein reiner Lesetest an einem Gerät läuft parallel zu Etappe 1. Er zeigt früh,
 
 Die Regeln stammen aus «Einstellungen am Deye hybrid Wechselrichter», Version 8 vom 12.02.2025. Sie liegen in der App als versionierte Daten vor, damit sie ohne Umbau angepasst werden können.
 
-| Einstellung | Niedervolt (50 V, 12 und 15 kW) | Hochvolt (20, 30 und 50 kW) |
+| Einstellung | Niedervolt (50 V, 12 und 15 kW) | Hochvolt (20, 29.9, 30 und 50 kW) |
 | --- | --- | --- |
 | Batteriekapazität | Anzahl Module × 100 Ah bei 5.1 kWh; bei 16 kWh × 314 Ah (Datenblatt SE-F16, Typ offen) | Immer 100 Ah |
-| Lade- und Entladestrom | 12 kW: 100 A bei 2 Modulen (PDF S. 2), 240 A bei 4 Modulen zu 5.1 kWh (Antwort 4). 15 kW, andere Modulzahlen und 16-kWh-Module per Rechner, Formel **offen** | 37 A bei 30 kW, 50 A bei 50 kW; 20 kW offen |
+| Lade- und Entladestrom | 12 kW: 100 A bei 2 Modulen (PDF S. 2), 240 A bei 4 Modulen zu 5.1 kWh (Antwort 4). 15 kW, andere Modulzahlen und 16-kWh-Module per Rechner, Formel **offen** | 37 A bei 30 kW, 50 A bei 50 kW; 20 und 29.9 kW offen |
 | Netzladung bei Inbetriebnahme | Wie im Betrieb | 10 A, danach auf den Betriebswert erhöhen |
 | Nutzungszeiten | 12 %, das ganze Jahr gleich (Antwort 6) | Gleich |
 | Batterie schwach | 10 %, mindestens 2 % unter den Nutzungszeiten | Gleich |

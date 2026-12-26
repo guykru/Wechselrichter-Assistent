@@ -133,7 +133,7 @@ public sealed class BilderTests
                 t.Haupt.Gewaehlt!.Modelle[0].Gewaehlt = true;
                 break;
             case "hochvolt":
-                t.Oeffne(t.Lege(new("hv-30", "hv-5", 8, 28000, 0.95m, false, false), "Werkstatt Muster"));
+                t.Oeffne(t.Lege(new("hv-29.9", "hv-5", 8, 28000, 0.95m, false, false), "Werkstatt Muster"));
                 break;
             case "unbekannt":
                 t.Oeffne(t.Lege(Testumgebung.Zwoelf with { ModellId = AnlageModell.AnderesModell }, "Neue Anlage", ort: ""));

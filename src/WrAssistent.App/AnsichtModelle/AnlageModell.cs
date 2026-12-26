@@ -86,7 +86,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
 
         Modelle =
         [
-            .. Modul.Modelle.Select(m => new Wahl(m.Id, $"{m.LeistungKw} kW", Anzeige.Art(m.Art), WaehleModell)),
+            .. Modul.Modelle.Select(m => new Wahl(m.Id, Anzeige.Leistung(m), Anzeige.Art(m.Art), WaehleModell)),
             new Wahl(AnderesModell, "Anderes", "Modell", WaehleModell),
         ];
         FotosWechselrichter = Fotos(Typenschild.Wechselrichter);
@@ -234,7 +234,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
 
     // Schema
 
-    public string SchemaLeistung => Modell is { } m ? $"{m.LeistungKw} kW" : "";
+    public string SchemaLeistung => Modell is { } m ? Anzeige.Leistung(m) : "";
 
     public string SchemaArt => Modell is { } m ? $"Deye {Anzeige.Art(m.Art)}" : "";
 

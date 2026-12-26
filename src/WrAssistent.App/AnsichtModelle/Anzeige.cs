@@ -20,6 +20,10 @@ public static class Anzeige
     public static string Quelle(Quelle q) =>
         q.Dokument == "PDF" ? $"Anleitung V8, {q.Stelle}" : $"{q.Dokument} {q.Stelle}";
 
+    /// <summary>«29.9 kW», auch wenn Windows Zahlen mit Komma schreibt.</summary>
+    public static string Leistung(Modell m) =>
+        $"{m.LeistungKw.ToString("0.#", CultureInfo.InvariantCulture)}\u00a0kW";
+
     public static string Art(Batterieart art) => art == Batterieart.Niedervolt ? "Niedervolt" : "Hochvolt";
 
     /// <summary>«5.1 kWh Niedervolt» wird «5.1 kWh», die Art steht schon beim Gerät.</summary>

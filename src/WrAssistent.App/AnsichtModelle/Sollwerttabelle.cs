@@ -95,8 +95,8 @@ public static class Sollwerttabelle
         return w.Id switch
         {
             "batterie.kapazitaet" when w.Formel is null => "Hochvolt: fester Wert",
-            Ladestrom when hochvolt => $"Fester Wert für {modell.LeistungKw}\u00a0kW",
-            Ladestrom => $"Fester Wert für {modell.LeistungKw}\u00a0kW mit {Module(e)}",
+            Ladestrom when hochvolt => $"Fester Wert für {Anzeige.Leistung(modell)}",
+            Ladestrom => $"Fester Wert für {Anzeige.Leistung(modell)} mit {Module(e)}",
             "netzladung.strom.inbetriebnahme" when hochvolt => "Nur für die Inbetriebnahme, danach erhöhen",
             "netzladung.strom.inbetriebnahme" or "netzladung.strom.betrieb" => "Gleich wie Max A Charge",
             "nutzungszeiten.soc" => "Fester Wert, auch im Winter",
@@ -130,11 +130,11 @@ public static class Sollwerttabelle
         var modell = modul.Modelle.First(m => m.Id == e.ModellId);
         if (modell.Art == Batterieart.Hochvolt)
         {
-            return $"{modell.LeistungKw}\u00a0kW";
+            return Anzeige.Leistung(modell);
         }
 
         var batterie = modul.Batterien.First(b => b.Id == e.BatterieId);
-        return $"{modell.LeistungKw}\u00a0kW mit {Module(e)} zu {Anzeige.Batterie(batterie)}";
+        return $"{Anzeige.Leistung(modell)} mit {Module(e)} zu {Anzeige.Batterie(batterie)}";
     }
 
     private static string Module(Eckdaten e) => e.Module == 1 ? "1\u00a0Modul" : $"{e.Module}\u00a0Modulen";

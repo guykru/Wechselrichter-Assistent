@@ -12,6 +12,8 @@ public class GeraeteerkennungTests
     [InlineData(0x0500, 15000, Batterieart.Niedervolt, "lv-15")]
     [InlineData(0x0006, 20000, Batterieart.Hochvolt, "hv-20")]
     [InlineData(0x0007, 20000, Batterieart.Hochvolt, "hv-20")]
+    [InlineData(0x0600, 29900, Batterieart.Hochvolt, "hv-29.9")]
+    [InlineData(0x0600, 29950, Batterieart.Hochvolt, null)]   // weder 29.9 noch 30
     [InlineData(0x0600, 30000, Batterieart.Hochvolt, "hv-30")]
     [InlineData(0x0008, 30000, Batterieart.Hochvolt, "hv-30")]
     [InlineData(0x0601, 50000, Batterieart.Hochvolt, "hv-50")]

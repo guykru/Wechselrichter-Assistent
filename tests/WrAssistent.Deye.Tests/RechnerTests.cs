@@ -14,6 +14,7 @@ public class RechnerTests
     [InlineData("lv-12", "lv-16", 1, "314", null, RegelStatus.Offen)]
     [InlineData("lv-15", "lv-5", 4, "400", null, RegelStatus.Offen)]
     [InlineData("hv-20", "hv-5", 8, "100", null, RegelStatus.Offen)]
+    [InlineData("hv-29.9", "hv-5", 8, "100", null, RegelStatus.Offen)] // 37 A gelten laut PDF für 30 kW
     [InlineData("hv-30", "hv-5", 8, "100", "37", RegelStatus.Bestaetigt)]
     [InlineData("hv-50", "hv-5", 12, "100", "50", RegelStatus.Bestaetigt)]
     public void Ladestrom_aus_Tabelle(string modell, string batterie, int module,
@@ -111,7 +112,7 @@ public class RechnerTests
 
         Assert.Empty(satz.Werte);
         Assert.Equal(code, Assert.Single(satz.Hinweise).Code);
-        Assert.Equal("1.1", satz.Regelversion);
+        Assert.Equal("1.2", satz.Regelversion);
     }
 
     [Fact]
@@ -262,8 +263,8 @@ public class RechnerTests
     {
         IHerstellerModul modul = Modul;
 
-        Assert.Equal("1.1", modul.Regelversion);
-        Assert.Equal(5, modul.Modelle.Count);
+        Assert.Equal("1.2", modul.Regelversion);
+        Assert.Equal(6, modul.Modelle.Count);
         Assert.Equal(3, modul.Batterien.Count);
     }
 

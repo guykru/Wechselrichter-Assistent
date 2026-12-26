@@ -84,7 +84,7 @@ public static class Regelleser
     private static DeyeModell LiesModell(Objekt o, string id)
     {
         o.NurErlaubt("id", "name", "leistungKw", "art", "geraeteMaxA", "quelle", "status");
-        return new DeyeModell(id, o.Text("name"), o.Zahl("leistungKw"), LiesBatterieart(o),
+        return new DeyeModell(id, o.Text("name"), o.Leistung("leistungKw"), LiesBatterieart(o),
             o.Zahl("geraeteMaxA"), LiesQuelle(o), LiesStatus(o));
     }
 
@@ -342,6 +342,14 @@ public static class Regelleser
             && zahl > 0
                 ? zahl
                 : throw Fehler($"«{name}» fehlt oder ist keine positive ganze Zahl.");
+
+        public decimal Leistung(string name) =>
+            _element.TryGetProperty(name, out var wert)
+            && wert.ValueKind == JsonValueKind.Number
+            && wert.TryGetDecimal(out var zahl)
+            && zahl > 0
+                ? zahl
+                : throw Fehler($"«{name}» fehlt oder ist keine positive Zahl.");
 
         public Objekt Kind(string name) =>
             _element.TryGetProperty(name, out var wert) && wert.ValueKind == JsonValueKind.Object

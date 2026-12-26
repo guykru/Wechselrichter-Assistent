@@ -76,7 +76,7 @@ public sealed class ProtokollTests : IDisposable
         Assert.Contains("240 A", text);
         Assert.Contains("Antwort 4", text);
         Assert.Contains("Deye empfiehlt 0.5 C", text);
-        Assert.Contains("Regelversion 1.1", text);
+        Assert.Contains("Regelversion 1.2", text);
         Assert.Contains("26.12.2026, 14:05", text);
         Assert.Contains("SN-0000-TEST", text);
         Assert.Contains("SUN-12K", text);

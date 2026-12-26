@@ -1,9 +1,10 @@
 {
-  "version": "1.1",
+  "version": "1.2",
   "modelle": [
     { "id": "lv-12", "name": "Deye 12 kW Niedervolt", "leistungKw": 12, "art": "niedervolt", "geraeteMaxA": 240, "quelle": { "dokument": "Handbuch SUN-(3-12)K-SG05LP3-EU-SM2, englisch", "stelle": "maximaler Lade- und Entladestrom" }, "status": "bestätigt" },
     { "id": "lv-15", "name": "Deye 15 kW Niedervolt", "leistungKw": 15, "art": "niedervolt", "geraeteMaxA": 280, "quelle": { "dokument": "Handbuch der Niedervoltreihe 14 bis 20 kW, englisch", "stelle": "maximaler Lade- und Entladestrom" }, "status": "bestätigt" },
     { "id": "hv-20", "name": "Deye 20 kW Hochvolt", "leistungKw": 20, "art": "hochvolt", "geraeteMaxA": 50, "quelle": { "dokument": "Datenblatt der Hochvoltreihe, 20 kW", "stelle": "maximaler Lade- und Entladestrom" }, "status": "bestätigt" },
+    { "id": "hv-29.9", "name": "Deye 29.9 kW Hochvolt", "leistungKw": 29.9, "art": "hochvolt", "geraeteMaxA": 50, "quelle": { "dokument": "Handbuch SUN-29.9-50K-SG01HP3-EU-BM4, englisch", "stelle": "maximaler Lade- und Entladestrom" }, "status": "bestätigt" },
     { "id": "hv-30", "name": "Deye 30 kW Hochvolt", "leistungKw": 30, "art": "hochvolt", "geraeteMaxA": 50, "quelle": { "dokument": "Handbuch SUN-29.9-50K-SG01HP3-EU-BM4, englisch", "stelle": "maximaler Lade- und Entladestrom" }, "status": "bestätigt" },
     { "id": "hv-50", "name": "Deye 50 kW Hochvolt", "leistungKw": 50, "art": "hochvolt", "geraeteMaxA": 50, "quelle": { "dokument": "Handbuch SUN-29.9-50K-SG01HP3-EU-BM4, englisch", "stelle": "maximaler Lade- und Entladestrom" }, "status": "bestätigt" }
   ],
