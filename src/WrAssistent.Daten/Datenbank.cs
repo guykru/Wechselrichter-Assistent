@@ -38,6 +38,10 @@ public sealed class Datenbank : IDisposable
     internal static Datenbank Oeffne(string pfad, IReadOnlyList<string> migrationen)
     {
         pfad = Path.GetFullPath(pfad);
+        // Sonst entstünde hier eine leere Datenbank, während die richtige noch im Arbeitsordner liegt.
+        if (Datentausch.IstUnterbrochen(Path.GetDirectoryName(pfad)!))
+            throw new WiederherstellungFehler("Eine Wiederherstellung wurde unterbrochen und ist noch nicht " +
+                "abgeschlossen. Bitte die App neu starten. Es wurde nichts verändert.");
         Directory.CreateDirectory(Path.GetDirectoryName(pfad)!);
         var db = new Datenbank(pfad);
         try
