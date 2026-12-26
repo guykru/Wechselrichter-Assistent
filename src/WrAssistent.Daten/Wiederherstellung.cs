@@ -9,7 +9,8 @@ using SQLitePCL;
 namespace WrAssistent.Daten;
 
 /// <summary>Was in einer Sicherung steckt, zur Anzeige vor dem Wiederherstellen.</summary>
-public record SicherungsInhalt(DateTimeOffset Zeit, int Anlagen, int SchemaVersion);
+/// <param name="FehlendeFotos">Fotos, die beim Sichern schon nicht mehr da waren und es auch danach nicht sind.</param>
+public record SicherungsInhalt(DateTimeOffset Zeit, int Anlagen, int SchemaVersion, int FehlendeFotos = 0);
 
 /// <summary>Das Passwort stimmt nicht, oder die Datei ist beschädigt oder keine Sicherung dieser App. Falsches
 /// Passwort und veränderte Datei lassen sich nicht unterscheiden.</summary>
@@ -31,6 +32,7 @@ public partial class Wiederherstellung(TimeProvider uhr)
     private const string SperreName = "wiederherstellung.sperre";
     private const string Zeitmuster = "yyyy-MM-dd_HHmmss";
     private const int Behalten = 3;
+    private const string VomRechner = "substr(schluessel, 1, 10) = 'sicherung.'";
     private const long Reserve = 50 * 1024 * 1024;
 
     /// <summary>Nur für Tests: wird nach jedem Schritt aufgerufen, der den Datenordner verändert.</summary>
@@ -46,12 +48,15 @@ public partial class Wiederherstellung(TimeProvider uhr)
     public SicherungsInhalt Pruefe(string datei, string passwort)
     {
         using var zip = LiesGeprueft(datei, passwort, out var inhalt);
-        return new(inhalt.Zeit, inhalt.Anlagen, inhalt.SchemaVersion);
+        return new(inhalt.Zeit, inhalt.Anlagen, inhalt.SchemaVersion, inhalt.Fehlend.Count);
     }
 
     /// <summary>
     /// Ersetzt Datenbank und Fotos im Datenordner. Der Aufrufer muss die Datenbank vorher schliessen
-    /// (<see cref="Datenbank.Dispose"/>) und danach neu öffnen. Bei jeder Ausnahme gelten die bisherigen Daten.
+    /// (<see cref="Datenbank.Dispose"/>) und danach neu öffnen. Nach einer Ausnahme gelten die bisherigen Daten.
+    /// Einzige Ausnahme davon: Der Tausch bleibt stehen und lässt sich auch nicht zurücknehmen. Dann verweigert
+    /// <see cref="Datenbank.Oeffne(string)"/>, die Meldung bittet um einen Neustart und sagt, welcher Stand danach
+    /// gilt; das kann auch der wiederhergestellte sein.
     /// </summary>
     /// <exception cref="PasswortFalschOderBeschaedigt"/>
     /// <exception cref="SicherungZuNeu"/>
@@ -65,7 +70,11 @@ public partial class Wiederherstellung(TimeProvider uhr)
             Directory.CreateDirectory(ordner);
             using var sperre = Sperre(ordner);
             var tausch = new Datentausch(ordner, Haltepunkt);
-            tausch.SetzeFort(); // Reste eines früheren Laufs
+            SetzeFort(tausch); // Reste eines früheren Laufs
+            if (Directory.Exists(tausch.Arbeit))
+                throw new WiederherstellungFehler($"Im Ordner «{tausch.Arbeit}» liegen noch Reste einer früheren " +
+                    "Wiederherstellung, die sich nicht löschen lassen. Bitte Programme schliessen, die Fotos " +
+                    "anzeigen, oder den Laptop neu starten und nochmals versuchen. Es wurde nichts verändert.");
             try
             {
                 Ersetze(zip, inhalt, ordner, tausch);
@@ -95,16 +104,36 @@ public partial class Wiederherstellung(TimeProvider uhr)
         var ordner = Path.GetFullPath(datenordner);
         if (!Datentausch.IstUnterbrochen(ordner) && !Directory.Exists(Path.Combine(ordner, Datentausch.ArbeitName)))
             return;
+        using var sperre = Sperre(ordner);
+        SetzeFort(new Datentausch(ordner, haltepunkt));
+    }
+
+    private static void SetzeFort(Datentausch tausch)
+    {
         try
         {
-            using var sperre = Sperre(ordner);
-            new Datentausch(ordner, haltepunkt).SetzeFort();
+            tausch.SetzeFort();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             throw new WiederherstellungFehler("Eine unterbrochene Wiederherstellung liess sich nicht abschliessen: " +
                 $"{Sicherung.Grund(e)} Die Daten sind noch da. Bitte die App neu starten.", e);
         }
+    }
+
+    /// <summary>
+    /// Nach <see cref="SetzeFort(string)"/> und nach <see cref="StelleWiederHer"/> aufzurufen: eine Meldung zur
+    /// Anzeige, wenn sich entschlüsselte Reste nicht löschen liessen, sonst null. Die App läuft trotzdem; jeder
+    /// weitere Start versucht das Löschen wieder.
+    /// </summary>
+    public static string? Aufraeumrest(string datenordner)
+    {
+        var arbeit = Path.Combine(Path.GetFullPath(datenordner), Datentausch.ArbeitName);
+        return Directory.Exists(arbeit)
+            ? $"Im Ordner «{arbeit}» liegen noch unverschlüsselte Reste einer Wiederherstellung, die sich nicht " +
+              "löschen liessen. Der nächste Start der App versucht es wieder. Bis dahin geht kein weiteres " +
+              "Wiederherstellen."
+            : null;
     }
 
     // Damit eine zweite gestartete App nicht mitten im Lauf aufräumt.
@@ -198,9 +227,9 @@ public partial class Wiederherstellung(TimeProvider uhr)
         PruefePlatz(zip, ordner);
 
         Directory.CreateDirectory(tausch.Arbeit);
-        var vorher = SichereAktuellenStand(ordner, tausch.Arbeit, out var zielordner, out var letzteSicherung);
+        var vorher = SichereAktuellenStand(ordner, tausch.Arbeit, out var vomRechner);
         Packe(zip, tausch.Neu);
-        BereiteVor(Path.Combine(tausch.Neu, SicherungsFormat.DatenbankName), inhalt, zielordner, letzteSicherung);
+        BereiteVor(Path.Combine(tausch.Neu, SicherungsFormat.DatenbankName), inhalt, vomRechner);
 
         var abgelegt = vorher is null ? null : LegeAb(vorher, ordner);
         try
@@ -212,11 +241,11 @@ public partial class Wiederherstellung(TimeProvider uhr)
         {
             // Der alte Stand gilt wieder, die Kopie davon wäre nur doppelt. Ist der Tausch noch offen, bleibt sie.
             if (abgelegt is not null && !Datentausch.IstUnterbrochen(ordner))
-                Sicherung.LoescheWennMoeglich(() => Directory.Delete(abgelegt, recursive: true));
+                tausch.Verwirf(abgelegt);
             throw;
         }
         if (abgelegt is not null)
-            RaeumeVorherigeAuf(abgelegt);
+            RaeumeVorherigeAuf(abgelegt, tausch);
     }
 
     private static void PruefeObFrei(string ordner)
@@ -296,10 +325,10 @@ public partial class Wiederherstellung(TimeProvider uhr)
     }
 
     /// <summary>Legt den aktuellen Stand lesbar in den Arbeitsordner. null, wenn es noch keinen gibt.</summary>
-    private string? SichereAktuellenStand(string ordner, string arbeit, out string? zielordner,
-        out string? letzteSicherung)
+    private string? SichereAktuellenStand(string ordner, string arbeit,
+        out List<(string Schluessel, string Wert)> vomRechner)
     {
-        zielordner = letzteSicherung = null;
+        vomRechner = [];
         var dateien = Datentausch.DatenbankDateien.Where(n => File.Exists(Path.Combine(ordner, n))).ToList();
         var fotos = AlleDateien(Path.Combine(ordner, Datentausch.FotoOrdnerName))
             .Select(p => Path.GetRelativePath(ordner, p)).ToList();
@@ -312,7 +341,7 @@ public partial class Wiederherstellung(TimeProvider uhr)
             // Gelesen wird aus einer Kopie: SQLite würde beim Öffnen ein WAL in die Originale einarbeiten.
             var roh = Directory.CreateDirectory(Path.Combine(arbeit, "roh")).FullName;
             Kopiere(ordner, roh, dateien);
-            if (!KopiereLesbar(roh, vorher, out zielordner, out letzteSicherung))
+            if (!KopiereLesbar(roh, vorher, out vomRechner))
                 Kopiere(ordner, vorher, dateien);
         }
         Kopiere(ordner, vorher, fotos);
@@ -321,9 +350,10 @@ public partial class Wiederherstellung(TimeProvider uhr)
     }
 
     /// <summary>false, wenn die Datenbank beschädigt oder leer ist; dann liegt nichts Halbes am Ziel.</summary>
-    private static bool KopiereLesbar(string von, string nach, out string? zielordner, out string? letzteSicherung)
+    private static bool KopiereLesbar(string von, string nach,
+        out List<(string Schluessel, string Wert)> vomRechner)
     {
-        zielordner = letzteSicherung = null;
+        vomRechner = [];
         var quelle = Path.Combine(von, SicherungsFormat.DatenbankName);
         var ziel = Path.Combine(nach, SicherungsFormat.DatenbankName);
         // Eine leere Datei gälte für SQLite als heile Datenbank, und ein WAL daneben würde verworfen.
@@ -333,8 +363,7 @@ public partial class Wiederherstellung(TimeProvider uhr)
         {
             using (var verbindung = Verbinde(quelle))
             {
-                zielordner = LiesEinstellung(verbindung, Sicherung.SchluesselZielordner);
-                letzteSicherung = LiesEinstellung(verbindung, Sicherung.SchluesselLetzteSicherung);
+                vomRechner = LiesEinstellungenDesRechners(verbindung);
                 File.WriteAllBytes(ziel, []);
                 using var kopie = Verbinde(ziel);
                 verbindung.BackupDatabase(kopie);
@@ -351,16 +380,18 @@ public partial class Wiederherstellung(TimeProvider uhr)
         return false;
     }
 
-    private static string? LiesEinstellung(SqliteConnection verbindung, string schluessel)
+    // Alles unter «sicherung.» beschreibt diesen Rechner: Zielordner, letztes Backup und dessen Ergebnis, ob das
+    // Passwort im Tresor gilt, ob täglich gesichert wird.
+    private static List<(string Schluessel, string Wert)> LiesEinstellungenDesRechners(SqliteConnection verbindung)
     {
         try
         {
-            return verbindung.Wert("SELECT wert FROM einstellungen WHERE schluessel = $schluessel",
-                ("$schluessel", schluessel)) as string;
+            return verbindung.Lies(z => (z.GetString(0), z.GetString(1)),
+                "SELECT schluessel, wert FROM einstellungen WHERE " + VomRechner);
         }
         catch (SqliteException)
         {
-            return null;
+            return [];
         }
     }
 
@@ -399,18 +430,21 @@ public partial class Wiederherstellung(TimeProvider uhr)
     }
 
     /// <summary>Hebt das Schema an und setzt, was zu diesem Rechner gehört und nicht zur Sicherung.</summary>
-    private static void BereiteVor(string pfad, SicherungsManifest inhalt, string? zielordner, string? letzteSicherung)
+    private static void BereiteVor(string pfad, SicherungsManifest inhalt,
+        List<(string Schluessel, string Wert)> vomRechner)
     {
         using (var db = Datenbank.Oeffne(pfad))
         {
-            var einstellungen = new Einstellungen(db);
-            if (zielordner is not null)
-                einstellungen.Setze(Sicherung.SchluesselZielordner, zielordner);
-            if (letzteSicherung is not null)
-                einstellungen.Setze(Sicherung.SchluesselLetzteSicherung, letzteSicherung);
-            else
-                db.Transaktion(t => t.Fuehre("DELETE FROM einstellungen WHERE schluessel = $schluessel",
-                    ("$schluessel", Sicherung.SchluesselLetzteSicherung)));
+            db.Transaktion(t =>
+            {
+                // Ohne eigenen Zielordner bleibt der aus der Sicherung als Vorschlag stehen.
+                t.Fuehre($"DELETE FROM einstellungen WHERE {VomRechner} AND schluessel <> $zielordner",
+                    ("$zielordner", Sicherung.SchluesselZielordner));
+                foreach (var (schluessel, wert) in vomRechner)
+                    t.Fuehre("INSERT OR REPLACE INTO einstellungen (schluessel, wert) VALUES ($schluessel, $wert)",
+                        ("$schluessel", schluessel), ("$wert", wert));
+                return true;
+            });
         }
 
         // Mit Schreibrecht: Nur so räumt SQLite beim Schliessen das WAL wieder weg.
@@ -444,15 +478,17 @@ public partial class Wiederherstellung(TimeProvider uhr)
     }
 
     // Der eben abgelegte Stand bleibt immer, auch wenn die Uhr des Laptops falsch geht.
-    private static void RaeumeVorherigeAuf(string neu) => Sicherung.LoescheWennMoeglich(() =>
+    private static void RaeumeVorherigeAuf(string neu, Datentausch tausch) => Sicherung.LoescheWennMoeglich(() =>
     {
         var zuViel = Directory.GetDirectories(Path.GetDirectoryName(neu)!)
-            .Where(p => p != neu && Standmuster().IsMatch(Path.GetFileName(p)))
+            .Where(p => p != neu && IstStand(Path.GetFileName(p)))
             .OrderByDescending(p => Path.GetFileName(p), StringComparer.Ordinal)
             .Skip(Behalten - 1);
         foreach (var pfad in zuViel)
-            Directory.Delete(pfad, recursive: true);
+            tausch.Verwirf(pfad);
     });
+
+    internal static bool IstStand(string name) => Standmuster().IsMatch(name);
 
     [GeneratedRegex(@"\A[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{6}\z")]
     private static partial Regex Standmuster();

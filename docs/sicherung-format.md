@@ -58,13 +58,14 @@ Im Datenordner entstehen dabei:
 | Name | Inhalt |
 | --- | --- |
 | `vor-wiederherstellung/JJJJ-MM-TT_HHMMSS/` | der Stand davor: `daten.db` und `fotos`. Die neuesten 3 bleiben. War die Datenbank beschädigt, liegen ihre Dateien unverändert da. |
-| `wiederherstellung-arbeit/` | Arbeitskopie, verschwindet am Ende |
+| `vor-wiederherstellung/doppelt-1/` | nur nach einer Störung: Dateien, die doppelt waren oder nicht zum Stand gehörten. Die App löscht sie nie. |
+| `wiederherstellung-arbeit/` | Arbeitskopie, verschwindet am Ende. Lässt sie sich nicht löschen, versucht es jeder Start wieder, und bis dahin beginnt kein neues Wiederherstellen. |
 | `wiederherstellung-zurueck.marke` | Tausch läuft. Nach einem Stromausfall holt der nächste Start den alten Stand zurück. |
 | `wiederherstellung-fertigstellen.marke` | Tausch läuft. Der nächste Start stellt den neuen Stand fertig. |
 
-Liegt eine Marke da, weder sie noch den Arbeitsordner löschen: Darin sind Daten. Die App neu starten genügt.
+Liegt eine Marke da, weder sie noch den Arbeitsordner löschen: Darin sind Daten. Die App neu starten genügt. In der Marke steht nach `Vorhanden: `, was es vor dem Tausch gab, getrennt mit `|`. Fehlt davon etwas, weil jemand den Arbeitsordner gelöscht hat, startet die App nicht leer, sondern nennt den Ordner in `vor-wiederherstellung`, aus dem es zurückzukopieren ist.
 
-Zielordner und Zeit der letzten Sicherung bleiben die des Rechners. Hat er noch keinen Zielordner, gilt der aus der Sicherung; die Zeit wird nie übernommen.
+Alle Einstellungen, deren Schlüssel mit `sicherung.` beginnt, bleiben die des Rechners: Zielordner, letztes Backup und sein Ergebnis, ob das Passwort im Tresor gilt, ob täglich gesichert wird. Aus der Sicherung kommt höchstens der Zielordner, wenn der Rechner noch keinen hat.
 
 ## Von Hand entschlüsseln
 

@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace WrAssistent.Daten;
 
 /// <summary>
@@ -11,12 +13,15 @@ namespace WrAssistent.Daten;
 /// <item>Marke «zurueck» liegt da: Der alte Stand wandert nach «alt». Abbruch: Er kommt zurück.</item>
 /// <item>Marke «fertigstellen» liegt da: Der neue Stand wandert aus «neu». Abbruch: Er wird fertig geholt.</item>
 /// </list>
+/// In der Marke steht, was es vor dem Tausch gab. Fehlt davon beim Zurückholen etwas, hält die App an, statt leer
+/// zu beginnen.
 /// </remarks>
 internal sealed class Datentausch(string ordner, Action<string>? haltepunkt = null)
 {
     public const string ArbeitName = "wiederherstellung-arbeit";
     public const string FotoOrdnerName = "fotos";
     private const string MarkeZurueckName = "wiederherstellung-zurueck.marke";
+    private const string VorhandenZeile = "Vorhanden: ";
     private const string MarkeFertigName = "wiederherstellung-fertigstellen.marke";
 
     /// <summary>Die Datenbank mit allem, was SQLite daneben legt. Ein liegen gebliebenes WAL würde die neue
@@ -35,16 +40,24 @@ internal sealed class Datentausch(string ordner, Action<string>? haltepunkt = nu
     public string Arbeit { get; } = Path.Combine(ordner, ArbeitName);
     public string Neu => Path.Combine(Arbeit, "neu");
     private string Alt => Path.Combine(Arbeit, "alt");
+    private string Vorherige => Path.Combine(ordner, Wiederherstellung.VorherName);
 
     public static bool IstUnterbrochen(string ordner) =>
         File.Exists(Path.Combine(ordner, MarkeZurueckName)) || File.Exists(Path.Combine(ordner, MarkeFertigName));
 
-    /// <summary>«Neu» muss vollständig und auf dem Datenträger sein. Bei einer Ausnahme gilt der alte Stand.</summary>
+    /// <summary>
+    /// «Neu» muss vollständig und auf dem Datenträger sein. Nach einer Ausnahme gilt der alte Stand, ausser
+    /// <see cref="IstUnterbrochen"/> ist wahr: Dann liess er sich nicht zurückholen, und erst
+    /// <see cref="SetzeFort"/> ergibt den ganzen alten oder den ganzen neuen Stand, je nach Marke.
+    /// </summary>
     public void Tausche()
     {
+        // Reste in «alt» kämen beim Zurückholen für den bisherigen Stand daher.
+        if (Directory.Exists(Alt) && Directory.EnumerateFileSystemEntries(Alt).Any())
+            throw new WiederherstellungFehler($"Im Ordner «{Alt}» liegen noch Reste. Es wurde nichts verändert.");
+        Directory.CreateDirectory(Alt);
         try
         {
-            Directory.CreateDirectory(Alt);
             LegeMarkeAn();
             Halt("Marke zurueck");
             Verschiebe(ordner, Alt);
@@ -61,8 +74,10 @@ internal sealed class Datentausch(string ordner, Action<string>? haltepunkt = nu
             catch (Exception f)
             {
                 throw new WiederherstellungFehler(
-                    "Das Wiederherstellen ist gescheitert, und die bisherigen Daten liessen sich noch nicht " +
-                    "zurückholen. Sie sind noch da. Bitte die App beenden und neu starten.",
+                    "Das Wiederherstellen ist mittendrin stehen geblieben. Verloren ist nichts. Bitte die App " +
+                    "beenden und neu starten. " + (File.Exists(_markeFertig)
+                        ? $"Danach gilt der wiederhergestellte Stand, der bisherige liegt unter «{Vorherige}»."
+                        : "Danach gilt der bisherige Stand."),
                     new AggregateException(e, f));
             }
             throw;
@@ -83,15 +98,46 @@ internal sealed class Datentausch(string ordner, Action<string>? haltepunkt = nu
     public void RaeumeAuf()
     {
         if (!IstUnterbrochen(ordner) && Directory.Exists(Arbeit))
-            Sicherung.LoescheWennMoeglich(() => Versuche(() => Directory.Delete(Arbeit, recursive: true)));
+            Sicherung.LoescheWennMoeglich(() =>
+            {
+                Halt("Aufraeumen");
+                Loesche(Arbeit);
+            });
+    }
+
+    /// <summary>
+    /// Nimmt einen abgelegten Stand zuerst aus der Sammlung und löscht erst dann: Unter einem gültigen Namen
+    /// liegt so nie etwas Halbes. Gelöscht wird er mit dem Arbeitsordner.
+    /// </summary>
+    public void Verwirf(string stand) => Sicherung.LoescheWennMoeglich(() =>
+    {
+        Directory.CreateDirectory(Arbeit);
+        Versuche(() => Directory.Move(stand, Path.Combine(Arbeit, "weg-" + Path.GetFileName(stand))));
+    });
+
+    // So viel wie möglich, auch wenn eine Datei klemmt: Es sind entschlüsselte Daten.
+    private static void Loesche(string pfad)
+    {
+        var alles = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        foreach (var eintrag in new DirectoryInfo(pfad).GetFileSystemInfos("*", alles))
+        {
+            Sicherung.LoescheWennMoeglich(() =>
+            {
+                // Windows löscht nichts Schreibgeschütztes.
+                if (eintrag.Attributes.HasFlag(FileAttributes.ReadOnly))
+                    eintrag.Attributes &= ~FileAttributes.ReadOnly;
+                if (eintrag is FileInfo)
+                    eintrag.Delete();
+            });
+        }
+        Versuche(() => Directory.Delete(pfad, recursive: true));
     }
 
     private void StelleFertig()
     {
         Verschiebe(Neu, ordner);
-        if (!File.Exists(Path.Combine(ordner, SicherungsFormat.DatenbankName)))
-            throw new WiederherstellungFehler("Die wiederhergestellte Datenbank fehlt. Der vorherige Stand liegt " +
-                $"im Ordner «{Path.Combine(ordner, Wiederherstellung.VorherName)}».");
+        // «neu» enthält immer beides, siehe Wiederherstellung.
+        PruefeVollstaendig([SicherungsFormat.DatenbankName, FotoOrdnerName]);
         Versuche(() => File.Delete(_markeFertig));
         Halt("Marke geloescht");
     }
@@ -115,9 +161,51 @@ internal sealed class Datentausch(string ordner, Action<string>? haltepunkt = nu
 
     private void HoleAltenStandZurueck()
     {
-        Verschiebe(Alt, ordner);
+        var vorhanden = LiesMarke();
+        // Solange diese Marke gilt, liegt am Ziel nie etwas vom neuen Stand. Ist etwas doppelt, stammt das in «alt»
+        // also von früher. Die erste Fassung der App konnte so stecken bleiben; ihre Marke nennt keine Namen.
+        var reste = Namen.Any(n => Path.Exists(Path.Combine(Alt, n)) && Path.Exists(Path.Combine(ordner, n)));
+        var hatDatenbank = File.Exists(Path.Combine(ordner, SicherungsFormat.DatenbankName));
+        string? beiseite = null;
+        foreach (var name in Namen.Where(n => Path.Exists(Path.Combine(Alt, n))))
+        {
+            var fremd = Path.Exists(Path.Combine(ordner, name)) || (vorhanden is not null
+                ? !vorhanden.Contains(name)
+                : reste && hatDatenbank && name != FotoOrdnerName);
+            Verschiebe(name, Alt, fremd ? beiseite ??= LegeBeiseiteOrdnerAn() : ordner);
+        }
+
+        PruefeVollstaendig(vorhanden is not null
+            ? vorhanden.Where(n => n is SicherungsFormat.DatenbankName or FotoOrdnerName)
+            : NeusterStand() is null ? [] : [SicherungsFormat.DatenbankName]);
         Versuche(() => File.Delete(_markeZurueck));
         Halt("Marke geloescht");
+    }
+
+    // Unklares wird weder gelöscht noch neben die Datenbank gelegt.
+    private string LegeBeiseiteOrdnerAn()
+    {
+        var nummer = 1;
+        while (Path.Exists(Path.Combine(Vorherige, $"doppelt-{nummer}")))
+            nummer++;
+        return Directory.CreateDirectory(Path.Combine(Vorherige, $"doppelt-{nummer}")).FullName;
+    }
+
+    private string? NeusterStand() => Directory.Exists(Vorherige)
+        ? Directory.GetDirectories(Vorherige).Where(p => Wiederherstellung.IstStand(Path.GetFileName(p)))
+            .MaxBy(p => Path.GetFileName(p), StringComparer.Ordinal)
+        : null;
+
+    // Fehlt etwas, etwa weil jemand den Arbeitsordner gelöscht hat, darf die App nicht leer beginnen.
+    private void PruefeVollstaendig(IEnumerable<string> namen)
+    {
+        var fehlt = namen.Where(n => !Path.Exists(Path.Combine(ordner, n))).ToList();
+        if (fehlt.Count > 0)
+            throw new WiederherstellungFehler(
+                "Eine Wiederherstellung wurde unterbrochen, und seither fehlt: " + string.Join(", ", fehlt) +
+                $". Eine Kopie des früheren Stands liegt unter «{NeusterStand() ?? Vorherige}». Bitte die App " +
+                $"schliessen, «daten.db» und den Ordner «fotos» von dort nach «{ordner}» kopieren (fehlt «fotos», " +
+                "einen leeren Ordner anlegen) und die App neu starten.");
     }
 
     private void Verschiebe(string von, string nach)
@@ -145,11 +233,29 @@ internal sealed class Datentausch(string ordner, Action<string>? haltepunkt = nu
         Halt($"{name} nach {Path.GetFileName(nach)}");
     }
 
+    // Erst fertig geschrieben unter dem gültigen Namen, damit nie eine halbe Marke gilt.
     private void LegeMarkeAn()
     {
-        using var strom = new FileStream(_markeZurueck, FileMode.Create, FileAccess.Write);
-        strom.Write("Eine Wiederherstellung läuft. Diese Datei nicht löschen, die App braucht sie."u8);
-        strom.Flush(flushToDisk: true);
+        var fotos = Path.Combine(ordner, FotoOrdnerName);
+        // Ein leerer Fotoordner zählt nicht: Fehlt er später, ist nichts verloren.
+        var vorhanden = Namen.Where(n => Path.Exists(Path.Combine(ordner, n)))
+            .Where(n => n != FotoOrdnerName || Directory.EnumerateFileSystemEntries(fotos).Any());
+        var entwurf = Path.Combine(Arbeit, "marke");
+        using (var strom = new FileStream(entwurf, FileMode.Create, FileAccess.Write))
+        {
+            strom.Write(Encoding.UTF8.GetBytes(
+                "Eine Wiederherstellung läuft. Diese Datei nicht löschen, die App braucht sie.\n" +
+                VorhandenZeile + string.Join('|', vorhanden) + "\n"));
+            strom.Flush(flushToDisk: true);
+        }
+        Versuche(() => File.Move(entwurf, _markeZurueck));
+    }
+
+    /// <summary>Was es vor dem Tausch gab. null bei einer Marke der ersten Fassung, die das nicht nennt.</summary>
+    private HashSet<string>? LiesMarke()
+    {
+        var zeile = File.ReadLines(_markeZurueck).FirstOrDefault(z => z.StartsWith(VorhandenZeile, StringComparison.Ordinal));
+        return zeile?[VorhandenZeile.Length..].Split('|', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
     }
 
     private void Halt(string stelle) => haltepunkt?.Invoke(stelle);

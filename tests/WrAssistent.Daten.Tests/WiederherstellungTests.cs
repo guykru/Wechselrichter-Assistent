@@ -432,6 +432,22 @@ public sealed class WiederherstellungTests : IDisposable
             Staende().Select(p => Path.GetFileName(p)));
     }
 
+    [Fact]
+    public void Fehlende_Fotos_werden_vorher_genannt()
+    {
+        string sicherung;
+        using (var db = Datenbank.Oeffne(Db(_ordner.Datei("anderer"))))
+        {
+            Fuelle(db, "gesichert", fotos: 3);
+            foreach (var foto in Directory.GetFiles(_ordner.Datei(Path.Combine("anderer", "fotos"))).Take(2))
+                File.Delete(foto);
+            sicherung = new Sicherung(db, _ordner.Datei(Path.Combine("anderer", "fotos")), _uhr)
+                .Erstelle(_ziel, Passwort).Pfad!;
+        }
+
+        Assert.Equal(2, _wiederherstellung.Pruefe(sicherung, Passwort).FehlendeFotos);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -443,12 +459,16 @@ public sealed class WiederherstellungTests : IDisposable
         {
             Fuelle(db, "gesichert");
             new Einstellungen(db).Setze("sonst", "gesichert");
+            foreach (var schluessel in VomRechner)
+                new Einstellungen(db).Setze(schluessel, "vom anderen");
             Sichere(db); // merkt Ordner und Zeit
             sicherung = Sichere(db);
         }
         if (vorhanden)
         {
             using var db = Datenbank.Oeffne(Db(_daten));
+            foreach (var schluessel in VomRechner)
+                new Einstellungen(db).Setze(schluessel, "von hier");
             new Einstellungen(db).Setze(Sicherung.SchluesselZielordner, "D:\\Hier");
             new Einstellungen(db).Setze(Sicherung.SchluesselLetzteSicherung, "2026-01-01T00:00:00.0000000+01:00");
         }
@@ -461,7 +481,12 @@ public sealed class WiederherstellungTests : IDisposable
         Assert.Equal(vorhanden ? "D:\\Hier" : _ziel, einstellungen.Lies(Sicherung.SchluesselZielordner));
         Assert.Equal(vorhanden ? "2026-01-01T00:00:00.0000000+01:00" : null,
             einstellungen.Lies(Sicherung.SchluesselLetzteSicherung));
+        Assert.All(VomRechner, s => Assert.Equal(vorhanden ? "von hier" : null, einstellungen.Lies(s)));
     }
+
+    // Schlüssel der App, siehe Backupdienst.
+    private static readonly string[] VomRechner =
+        ["sicherung.tresor-gilt", "sicherung.automatisch", "sicherung.stand"];
 
     [Fact]
     public void Beschaedigte_aktuelle_Datenbank_wird_roh_gesichert()
@@ -648,7 +673,7 @@ public sealed class WiederherstellungTests : IDisposable
         [
             "Stand kopiert", "ausgepackt", "Stand abgelegt", "Marke zurueck", "daten.db nach alt",
             "daten.db-journal nach alt", "fotos nach alt", "Marke fertigstellen", "daten.db nach daten",
-            "fotos nach daten", "Marke geloescht",
+            "fotos nach daten", "Marke geloescht", "Aufraeumen",
         ], ausfaelle.Select(a => a.Stelle));
 
         var ergebnis = new List<bool>();
@@ -667,7 +692,7 @@ public sealed class WiederherstellungTests : IDisposable
             ergebnis.Add(istNeu);
         }
         // Ab der zweiten Marke gilt der neue Stand, vorher der alte.
-        Assert.Equal([.. Enumerable.Repeat(false, 7), .. Enumerable.Repeat(true, 4)], ergebnis);
+        Assert.Equal([.. Enumerable.Repeat(false, 7), .. Enumerable.Repeat(true, 5)], ergebnis);
     }
 
     [Theory]
@@ -727,10 +752,235 @@ public sealed class WiederherstellungTests : IDisposable
             _wiederherstellung.StelleWiederHer(FremdeSicherung(), Passwort, _daten));
 
         Assert.Contains("neu starten", fehler.Message);
+        Assert.Contains("gilt der bisherige Stand", fehler.Message);
         Assert.Throws<WiederherstellungFehler>(() => Datenbank.Oeffne(Db(_daten)));
         Assert.Single(Staende());
         Wiederherstellung.SetzeFort(_daten);
         Assert.Equal(alt, Abbild(_daten, mitVorher: false));
+    }
+
+    // ---- Reste im Arbeitsordner ----
+
+    private static void NichtLoeschbar(string stelle)
+    {
+        if (stelle == "Aufraeumen")
+            throw new IOException("Testfehler");
+    }
+
+    [Fact]
+    public void Nicht_loeschbare_Reste_sperren_die_App_nicht_aus()
+    {
+        AktuellerStand();
+        var sicherung = FremdeSicherung();
+        _wiederherstellung.Haltepunkt = NichtLoeschbar;
+        _wiederherstellung.StelleWiederHer(sicherung, Passwort, _daten);
+        Assert.Equal("gesichert", Anlagenname(_daten));
+        Assert.NotEmpty(Directory.GetFiles(Path.Combine(_daten, "wiederherstellung-arbeit"), "*",
+            SearchOption.AllDirectories));
+        var vorher = Abbild(_daten);
+
+        // Ein zweiter Lauf fängt gar nicht erst an.
+        var fehler = Assert.Throws<WiederherstellungFehler>(() =>
+            _wiederherstellung.StelleWiederHer(sicherung, Passwort, _daten));
+        Assert.Contains("Reste", fehler.Message);
+        Assert.Equal(vorher, Abbild(_daten));
+
+        // Der Start versucht es wieder, meldet den Rest und lässt die App trotzdem auf.
+        Wiederherstellung.SetzeFort(_daten, NichtLoeschbar);
+        Assert.Contains("wiederherstellung-arbeit", Wiederherstellung.Aufraeumrest(_daten));
+        using (Datenbank.Oeffne(Db(_daten))) { }
+
+        Wiederherstellung.SetzeFort(_daten);
+        Assert.Null(Wiederherstellung.Aufraeumrest(_daten));
+        KeineReste(_daten);
+        _wiederherstellung.Haltepunkt = null;
+        _wiederherstellung.StelleWiederHer(sicherung, Passwort, _daten);
+        Assert.Equal("gesichert", Anlagenname(_daten));
+    }
+
+    // Mit einer wirklich offenen Datei. Nur Windows lässt sie dann nicht löschen.
+    [Fact]
+    public void Offenes_altes_Foto_wird_beim_naechsten_Start_geloescht()
+    {
+        AktuellerStand();
+        FileStream? offen = null;
+        _wiederherstellung.Haltepunkt = stelle =>
+        {
+            if (stelle == "Marke geloescht")
+                offen = File.OpenRead(Directory.GetFiles(
+                    Path.Combine(_daten, "wiederherstellung-arbeit", "alt", "fotos"))[0]);
+        };
+
+        _wiederherstellung.StelleWiederHer(FremdeSicherung(), Passwort, _daten);
+
+        Assert.Equal("gesichert", Anlagenname(_daten));
+        using (offen)
+            Assert.Equal(OperatingSystem.IsWindows(), Wiederherstellung.Aufraeumrest(_daten) is not null);
+        Wiederherstellung.SetzeFort(_daten);
+        Assert.Null(Wiederherstellung.Aufraeumrest(_daten));
+        KeineReste(_daten);
+    }
+
+    [Theory]
+    [InlineData("daten.db")]
+    [InlineData("daten.db-wal")]
+    [InlineData("fotos")]
+    public void Tausch_beginnt_nie_mit_Resten(string rest)
+    {
+        AktuellerStand();
+        var tausch = new Datentausch(_daten);
+        Directory.CreateDirectory(Path.Combine(tausch.Neu, "fotos"));
+        File.WriteAllText(Path.Combine(tausch.Neu, "daten.db"), "neu");
+        Directory.CreateDirectory(Path.Combine(tausch.Arbeit, "alt"));
+        File.WriteAllText(Path.Combine(tausch.Arbeit, "alt", rest), "Rest");
+        var vorher = Abbild(_daten);
+
+        Assert.Throws<WiederherstellungFehler>(tausch.Tausche);
+
+        Assert.Equal(vorher, Abbild(_daten));
+        Assert.False(Datentausch.IstUnterbrochen(_daten));
+    }
+
+    [Fact]
+    public void Fremdes_WAL_im_Arbeitsordner_kommt_nie_neben_die_Datenbank()
+    {
+        AktuellerStand();
+        var alt = Abbild(_daten);
+        var gescheitert = false;
+        _wiederherstellung.Haltepunkt = stelle =>
+        {
+            if (stelle != "fotos nach alt" || gescheitert)
+                return;
+            gescheitert = true;
+            File.WriteAllText(Path.Combine(_daten, "wiederherstellung-arbeit", "alt", "daten.db-wal"), "fremd");
+            throw new IOException("Testfehler");
+        };
+
+        Assert.Throws<WiederherstellungFehler>(() =>
+            _wiederherstellung.StelleWiederHer(FremdeSicherung(), Passwort, _daten));
+
+        Assert.True(gescheitert);
+        Assert.Equal(alt, Abbild(_daten, mitVorher: false));
+        Assert.Equal("fremd", File.ReadAllText(
+            Path.Combine(_daten, "vor-wiederherstellung", "doppelt-1", "daten.db-wal")));
+    }
+
+    [Fact]
+    public void Festgefahrener_Stand_der_ersten_Fassung_kommt_wieder_frei()
+    {
+        AktuellerStand();
+        var aktuell = Abbild(_daten);
+        var rest = Path.Combine(_daten, "wiederherstellung-arbeit", "alt");
+        Directory.CreateDirectory(Path.Combine(rest, "fotos"));
+        File.WriteAllText(Path.Combine(rest, "fotos", "x.jpg"), "Foto von früher");
+        File.WriteAllText(Path.Combine(rest, "daten.db-wal"), "WAL von früher");
+        File.WriteAllText(Path.Combine(_daten, "wiederherstellung-zurueck.marke"),
+            "Eine Wiederherstellung läuft. Diese Datei nicht löschen, die App braucht sie.");
+
+        Wiederherstellung.SetzeFort(_daten);
+
+        Assert.Equal(aktuell, Abbild(_daten, mitVorher: false));
+        Assert.Equal(["daten.db-wal", "fotos/x.jpg"],
+            Abbild(Path.Combine(_daten, "vor-wiederherstellung", "doppelt-1")).Keys);
+        using (Datenbank.Oeffne(Db(_daten))) { }
+    }
+
+    [Theory]
+    [InlineData("fotos nach alt")]
+    [InlineData("daten.db nach daten")]
+    public void Fehlt_der_Arbeitsordner_startet_die_App_nicht_leer(string stelle)
+    {
+        AktuellerStand();
+        var ausfall = "";
+        _wiederherstellung.Haltepunkt = s => ausfall = s == stelle ? Kopie(_daten) : ausfall;
+        _wiederherstellung.StelleWiederHer(FremdeSicherung(), Passwort, _daten);
+        Directory.Delete(Path.Combine(ausfall, "wiederherstellung-arbeit"), recursive: true);
+        var vorher = Abbild(ausfall);
+
+        for (var i = 0; i < 2; i++)
+        {
+            var fehler = Assert.Throws<WiederherstellungFehler>(() => Wiederherstellung.SetzeFort(ausfall));
+            Assert.Contains(Path.Combine("vor-wiederherstellung", "2026-06-15_120000"), fehler.Message);
+            Assert.Equal(vorher, Abbild(ausfall));
+        }
+
+        // So, wie es die Meldung sagt.
+        var stand = Path.Combine(ausfall, "vor-wiederherstellung", "2026-06-15_120000");
+        File.Copy(Db(stand), Db(ausfall), overwrite: true);
+        Directory.CreateDirectory(Path.Combine(ausfall, "fotos"));
+        foreach (var foto in Directory.GetFiles(Path.Combine(stand, "fotos")))
+            File.Copy(foto, Path.Combine(ausfall, "fotos", Path.GetFileName(foto)));
+        Wiederherstellung.SetzeFort(ausfall);
+        Assert.Equal("aktuell", Anlagenname(ausfall));
+    }
+
+    [Fact]
+    public void Ohne_frueheren_Stand_haelt_ein_Abbruch_niemanden_auf()
+    {
+        var ausfall = "";
+        _wiederherstellung.Haltepunkt = s => ausfall = s == "Marke zurueck" ? Kopie(_daten) : ausfall;
+        _wiederherstellung.StelleWiederHer(FremdeSicherung(), Passwort, _daten);
+
+        Wiederherstellung.SetzeFort(ausfall);
+
+        Assert.Empty(Directory.GetFileSystemEntries(ausfall));
+    }
+
+    [Fact]
+    public void Schreibgeschuetzte_Fotos_werden_mitgenommen_und_weggeraeumt()
+    {
+        AktuellerStand();
+        foreach (var foto in Directory.GetFiles(Path.Combine(_daten, "fotos")))
+            File.SetAttributes(foto, FileAttributes.ReadOnly);
+
+        _wiederherstellung.StelleWiederHer(FremdeSicherung(), Passwort, _daten);
+
+        KeineReste(_daten);
+        Assert.Null(Wiederherstellung.Aufraeumrest(_daten));
+    }
+
+    [Fact]
+    public void Scheitert_das_Zurueckholen_nach_der_zweiten_Marke_gilt_der_neue_Stand()
+    {
+        AktuellerStand();
+        _wiederherstellung.Haltepunkt = stelle =>
+        {
+            if (stelle is "fotos nach daten" or "fotos nach neu" or "daten.db nach neu")
+                throw new IOException("Testfehler");
+        };
+
+        var fehler = Assert.Throws<WiederherstellungFehler>(() =>
+            _wiederherstellung.StelleWiederHer(FremdeSicherung(), Passwort, _daten));
+
+        Assert.Contains("gilt der wiederhergestellte Stand", fehler.Message);
+        Wiederherstellung.SetzeFort(_daten);
+        Assert.Equal("gesichert", Anlagenname(_daten));
+        Assert.Equal("aktuell", Anlagenname(Assert.Single(Staende())));
+    }
+
+    [Fact]
+    public void Verworfene_Kopie_liegt_nie_halb_unter_gueltigem_Namen()
+    {
+        AktuellerStand();
+        string[]? staende = null, verworfen = null;
+        _wiederherstellung.Haltepunkt = stelle =>
+        {
+            if (stelle == "Marke zurueck")
+                throw new IOException("Testfehler");
+            if (stelle == "Aufraeumen")
+            {
+                // Hier wird erst gelöscht: Unter dem gültigen Namen ist da schon nichts mehr.
+                staende = Staende();
+                verworfen = Directory.GetDirectories(Path.Combine(_daten, "wiederherstellung-arbeit"), "weg-*");
+                throw new IOException("Testfehler");
+            }
+        };
+
+        Assert.Throws<WiederherstellungFehler>(() =>
+            _wiederherstellung.StelleWiederHer(FremdeSicherung(), Passwort, _daten));
+
+        Assert.Empty(staende!);
+        Assert.Single(verworfen!);
     }
 
     [Fact]
