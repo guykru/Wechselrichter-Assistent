@@ -106,13 +106,13 @@ Höchstens 16 Register pro Anfrage, weil ein Deye-Gerät bei mehr nicht mehr ant
 ```csharp
 record Geraet(Batterieart? Art, decimal? LeistungKw, string? ModellId, string Seriennummer, string Firmware);
 enum Lesestand { Gelesen, Uneinheitlich, NichtDeutbar, NichtGelesen }
-record Istwert(string SollwertId, string? Wert, string? Einheit, Lesestand Stand, string Hinweis,
+record Lesewert(string SollwertId, string? Wert, string? Einheit, Lesestand Stand, string Hinweis,
     RegelStatus Status, string Roh, Quelle Quelle);
 static class Geraeteerkennung { static Geraet Erkenne(IReadOnlyDictionary<ushort, ushort> register, IReadOnlyList<Modell> modelle); }
 class Istwertleser {
-    IReadOnlyList<Istwert> Deute(Geraet geraet, IReadOnlyDictionary<ushort, ushort> register);
+    IReadOnlyList<Lesewert> Deute(Geraet geraet, IReadOnlyDictionary<ushort, ushort> register);
     IReadOnlyList<string> VonHand { get; }
-    static IReadOnlyDictionary<string, string> FuerPruefung(IEnumerable<Istwert> werte);
+    static IReadOnlyDictionary<string, string> FuerPruefung(IEnumerable<Lesewert> werte);
 }
 ```
 
@@ -153,7 +153,7 @@ record Fund(IPAddress Ip, uint? LoggerSerie, bool Port8899, bool Port502);
 static class Netze { static IReadOnlyList<Netz> Eigene(); static IEnumerable<IPAddress> Adressen(IPAddress ip, int praefix); static IPAddress Rundruf(IPAddress ip, int praefix); }
 class LoggerSuche { Task<IReadOnlyList<Fund>> SucheAsync(CancellationToken ct); Task<Fund> PruefeAsync(IPAddress ip, CancellationToken ct); static bool LiesAntwort(string text, out IPAddress ip, out uint? serie); }
 class Ausleser { static Task<Auslesung> LiesAsync(IRegisterLeser leser, IReadOnlyList<Modell> modelle, CancellationToken ct); }
-record Auslesung(Geraet Geraet, IReadOnlyDictionary<ushort, ushort> Register, IReadOnlyList<Istwert> Werte, IReadOnlyList<string> Fehler);
+record Auslesung(Geraet Geraet, IReadOnlyDictionary<ushort, ushort> Register, IReadOnlyList<Lesewert> Werte, IReadOnlyList<string> Fehler);
 ```
 
 Rundruf `WIFIKIT-214028-READ` an UDP 48899, Antwort `IP,MAC,Seriennummer`. Danach die Ports 8899 und 502 auf höchstens 254 Adressen pro Netz, grössere Netze werden auf das /24 des Laptops begrenzt.

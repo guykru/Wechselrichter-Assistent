@@ -8,10 +8,10 @@ public class IstwertleserTests
     private static readonly Regelwerk Regeln = Regelleser.LadeEingebettet();
     private static readonly Istwertleser Leser = new(Registerkarte.Eingebettet);
 
-    private static IReadOnlyList<Istwert> Deute(Dictionary<ushort, ushort> r) =>
+    private static IReadOnlyList<Lesewert> Deute(Dictionary<ushort, ushort> r) =>
         Leser.Deute(Geraeteerkennung.Erkenne(r, Regeln.Modelle), r);
 
-    private static Istwert Einer(Dictionary<ushort, ushort> r, string id) => Deute(r).Single(w => w.SollwertId == id);
+    private static Lesewert Einer(Dictionary<ushort, ushort> r, string id) => Deute(r).Single(w => w.SollwertId == id);
 
     [Fact]
     public void Deutet_alle_Werte()

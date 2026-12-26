@@ -6,7 +6,7 @@ namespace WrAssistent.DeyeLesen;
 
 public enum Deutung { Zahl, Auswahl, Bits, Adresse }
 
-// Woher ein Istwert kommt. Anzahl über 1: gleiche Einstellung mehrfach, z. B. sechs Nutzungszeiten.
+// Woher ein Lesewert kommt. Anzahl über 1: gleiche Einstellung mehrfach, z. B. sechs Nutzungszeiten.
 public sealed record Registereintrag(string Id, ushort Start, ushort Anzahl, Deutung Deutung, Quelle Quelle,
     string Status, string? Einheit = null, ushort Maske = 0xFFFF, int FaktorHochvolt = 1,
     IReadOnlyDictionary<string, string>? Auswahl = null)

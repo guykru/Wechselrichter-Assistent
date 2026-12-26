@@ -4,7 +4,7 @@ using WrAssistent.Verbindung;
 namespace WrAssistent.DeyeLesen;
 
 public sealed record Auslesung(Geraet Geraet, IReadOnlyDictionary<ushort, ushort> Register,
-    IReadOnlyList<Istwert> Werte, IReadOnlyList<string> Fehler);
+    IReadOnlyList<Lesewert> Werte, IReadOnlyList<string> Fehler);
 
 public sealed class Ausleser(Registerkarte karte, IReadOnlyList<Modell> modelle)
 {

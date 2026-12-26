@@ -6,7 +6,7 @@ namespace WrAssistent.DeyeLesen;
 public enum Lesestand { Gelesen, Uneinheitlich, NichtDeutbar, NichtGelesen }
 
 // Wert hat das Format der Regeln: Zahlen mit Punkt, «ein» und «aus». Er fehlt, wenn er nicht eindeutig ist.
-public sealed record Istwert(string SollwertId, string? Wert, string? Einheit, Lesestand Stand, string Hinweis,
+public sealed record Lesewert(string SollwertId, string? Wert, string? Einheit, Lesestand Stand, string Hinweis,
     RegelStatus Status, string Roh, Quelle Quelle);
 
 public sealed class Istwertleser(Registerkarte karte)
@@ -14,17 +14,17 @@ public sealed class Istwertleser(Registerkarte karte)
     private const ushort NichtBelegt = 0xFFFF;
 
     // Leer bei einem unbekannten Modell: Dort ist nicht sicher, was die Register bedeuten.
-    public IReadOnlyList<Istwert> Deute(Geraet geraet, IReadOnlyDictionary<ushort, ushort> register) =>
+    public IReadOnlyList<Lesewert> Deute(Geraet geraet, IReadOnlyDictionary<ushort, ushort> register) =>
         geraet is { ModellId: not null, Art: { } art }
             ? [.. karte.Register.Select(e => Deute(e, art, register))]
             : [];
 
     // Nur eindeutige Werte. Was fehlt, meldet die Prüfung als «nicht geprüft».
-    public static IReadOnlyDictionary<string, string> FuerPruefung(IEnumerable<Istwert> werte) =>
+    public static IReadOnlyDictionary<string, string> FuerPruefung(IEnumerable<Lesewert> werte) =>
         werte.Where(w => w is { Stand: Lesestand.Gelesen, Wert: not null })
             .ToDictionary(w => w.SollwertId, w => w.Wert!, StringComparer.Ordinal);
 
-    private static Istwert Deute(Registereintrag e, Batterieart art, IReadOnlyDictionary<ushort, ushort> register)
+    private static Lesewert Deute(Registereintrag e, Batterieart art, IReadOnlyDictionary<ushort, ushort> register)
     {
         if (!register.Lies(e.Start, e.Anzahl, out var roh))
         {
@@ -52,7 +52,7 @@ public sealed class Istwertleser(Registerkarte karte)
             ? Ergebnis(texte[0], Lesestand.Gelesen, "")
             : Ergebnis(null, Lesestand.Uneinheitlich, $"Verschieden eingestellt: {string.Join(", ", texte)}");
 
-        Istwert Ergebnis(string? wert, Lesestand stand, string hinweis) =>
+        Lesewert Ergebnis(string? wert, Lesestand stand, string hinweis) =>
             new(e.Id, wert, e.Einheit, stand, hinweis, e.Bestaetigung, string.Join(" ", roh), e.Quelle);
     }
 
