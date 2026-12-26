@@ -16,6 +16,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Fest auf 6.2.4 (MIT). Nicht anheben: 6.5.1 steht auf NuGet unter AGPL. -->
+    <PackageVersion Include="PDFsharp-MigraDoc" Version="6.2.4" />
+    <!-- PDFsharp 6.2.4 zieht Pkcs 8.0.1, das bekannte Lücken hat. Deshalb hier angehoben (MIT). -->
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+    <!-- Nur für Tests: liest den Text aus den erzeugten PDF zurück (Apache-2.0). -->
+    <PackageVersion Include="PdfPig" Version="0.1.16" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Avalonia.Headless.XUnit 12.2.2 verlangt xunit.v3 unter 4.0. -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="xunit.v3" Version="3.2.2" />
