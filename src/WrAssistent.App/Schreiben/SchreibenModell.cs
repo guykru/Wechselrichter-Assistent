@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Net.Sockets;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -19,6 +20,11 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
 {
     private const string Betriebsstrom = "netzladung.strom.betrieb";
     private const string Inbetriebnahme = "netzladung.strom.inbetriebnahme";
+    private const string Wartet = "Eine Änderung am Wechselrichter läuft noch";
+    private const string NochNichts =
+        "Die Änderung ist noch nicht gesendet. Gehst du jetzt weg, bricht die App sie ab und schreibt nichts.";
+    private const string Gesendet =
+        "Die App ändert gerade eine Einstellung am Wechselrichter. Warte auf das Ergebnis, sonst bleibt es vielleicht unbekannt.";
 
     private readonly HauptModell _haupt;
     private readonly AnlageModell _anlage;
@@ -28,7 +34,7 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
     private readonly CancellationTokenSource _ende = new();
     private Auslesung? _auslesung;
     private bool _backupErledigt;
-    private bool _schreibt;
+    private Vorgang? _eigener;
 
     public SchreibenModell(HauptModell haupt, AnlageModell anlage, Geraetezugang zugang)
     {
@@ -39,9 +45,8 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
             Anwendung.KannSchreiben);
         BrauchtVerbindung = haupt.Dienste.Anlagen.Verbindungsangaben(anlage.Id)?.Ip is null;
         LiesVerlauf();
-        Unterbrochen = haupt.Dienste.Aenderungen.Alle(anlage.Id).Any(a => a.Stand == Schreibstand.Begonnen)
-            ? "Eine frühere Änderung wurde unterbrochen, ihr Ergebnis ist unbekannt. Lies das Gerät aus und prüfe den Wert am Display."
-            : null;
+        haupt.PropertyChanged += VorgangGeaendert;
+        FolgeVorgang();
     }
 
     /// <summary>Die laufende oder letzte Änderung.</summary>
@@ -50,11 +55,11 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
     /// <summary>Für diese Anlage ist noch kein Gerät bekannt.</summary>
     public bool BrauchtVerbindung { get; }
 
-    public string? Unterbrochen { get; }
+    /// <summary>Eine frühere Änderung hat kein Ergebnis, und keine spätere hat geklärt, was gilt.</summary>
+    [ObservableProperty]
+    public partial string? Unterbrochen { get; private set; }
 
-    public string? Ungespeichert => _schreibt
-        ? "Die App ändert gerade eine Einstellung am Wechselrichter. Warte auf das Ergebnis, sonst bleibt es vielleicht unbekannt."
-        : null;
+    public string? Ungespeichert => _eigener?.Warnung;
 
     /// <summary>Was gerade läuft, null in Ruhe.</summary>
     [ObservableProperty]
@@ -106,12 +111,45 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
 
     public bool HatVerlauf => Verlauf.Count > 0;
 
-    private bool Bereit => !Laeuft && !MussNeuAuslesen;
+    private bool Bereit => !Laeuft && !MussNeuAuslesen && _haupt.Vorgang is null;
 
     private bool KannAuslesen => !Laeuft && !BrauchtVerbindung;
 
     // Bricht nur ab, was noch nicht gesendet ist. Eine laufende Änderung führt der Schreibablauf zu Ende.
-    public void Dispose() => _ende.Cancel();
+    public void Dispose()
+    {
+        _haupt.PropertyChanged -= VorgangGeaendert;
+        _ende.Cancel();
+    }
+
+    private void VorgangGeaendert(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(HauptModell.Vorgang))
+        {
+            FolgeVorgang();
+        }
+    }
+
+    // Schreibt noch eine schon verlassene Seite, wartet diese hier: Zwei Änderungen zugleich könnten zusammen
+    // ergeben, was jede einzeln nicht darf.
+    private void FolgeVorgang()
+    {
+        if (_eigener is not null)
+        {
+            return;
+        }
+
+        var wartete = Taetigkeit == Wartet;
+        if (_haupt.Vorgang is not null)
+        {
+            Taetigkeit = Wartet;
+        }
+        else if (wartete)
+        {
+            Taetigkeit = null;
+            LiesVerlauf();
+        }
+    }
 
     partial void OnTaetigkeitChanged(string? value) => MeldeKnoepfe();
 
@@ -230,7 +268,8 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
         }
     }
 
-    private static RelayCommand Nie { get; } = new(() => { }, () => false);
+    // Nicht statisch: Ein gemeinsamer Befehl hielte die Knöpfe aller früheren Seiten fest.
+    private RelayCommand Nie { get; } = new(() => { }, () => false);
 
     // Bestätigte Sollwerte, bei offenen die Eingabe des Installateurs für genau diese Kombination.
     private Dictionary<string, Zielwert> Ziele()
@@ -289,13 +328,16 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
 
     private async Task Fuehre(Schreibposten posten, Menueort ort, Guid? machtRueckgaengig)
     {
-        _schreibt = true;
+        var vorgang = _eigener = new Vorgang(NochNichts);
+        _haupt.Vorgang = vorgang;
         Ergebnis = null;
         Hilfe = null;
         Taetigkeit = "Erstellt zuerst ein Backup";
         try
         {
-            if (!_backupErledigt && await Sichere() is { } grund)
+            var grund = _backupErledigt ? null : await Sichere();
+            _ende.Token.ThrowIfCancellationRequested();
+            if (grund is not null)
             {
                 _haupt.Frage("Ohne Backup schreiben?",
                     $"{grund} Die Werte des Geräts vor der Änderung speichert die App trotzdem, aber nur auf diesem Laptop.",
@@ -311,13 +353,13 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
             }
 
             _backupErledigt = true;
-            _ende.Token.ThrowIfCancellationRequested();
             Taetigkeit = $"Schreibt {ort.Feld} und liest zurück";
-            await Schreibe(posten, ort, machtRueckgaengig);
+            await Schreibe(posten, ort, machtRueckgaengig, vorgang);
         }
         catch (OperationCanceledException)
         {
             // Seite verlassen, bevor etwas gesendet war.
+            Melde($"{ort.Seite}, {ort.Feld}: Es wurde nichts geschrieben, weil du die Seite vorher verlassen hast.", gut: false);
         }
         // Der Ablauf wirft nur, solange nichts gesendet ist. Die eine andere Ausnahme fängt Schreibe selbst.
         catch (Exception e)
@@ -332,12 +374,14 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
         }
         finally
         {
-            _schreibt = false;
+            // Zuerst freigeben, sonst bleiben die Knöpfe dieser Seite gesperrt.
+            _haupt.Vorgang = null;
+            _eigener = null;
             Taetigkeit = null;
         }
     }
 
-    private async Task Schreibe(Schreibposten posten, Menueort ort, Guid? machtRueckgaengig)
+    private async Task Schreibe(Schreibposten posten, Menueort ort, Guid? machtRueckgaengig, Vorgang vorgang)
     {
         await using var sitzung = await VerbindeAsync();
         if (sitzung is null)
@@ -347,7 +391,8 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
 
         var eintrag = _karte.Register.First(e => e.Id == posten.Ziel.SollwertId);
         var ablauf = new Schreibablauf(sitzung, _plan,
-            new Aenderungsablage(_haupt.Dienste, _anlage.Id, $"{ort.Seite}, {ort.Feld}", eintrag), _haupt.Dienste.Uhr);
+            new Aenderungsablage(_haupt.Dienste, _anlage.Id, $"{ort.Seite}, {ort.Feld}", eintrag, id =>
+                (vorgang.Eintrag, vorgang.Warnung) = (id, Gesendet)), _haupt.Dienste.Uhr);
         Schreibergebnis ergebnis;
         var zusatz = "";
         try
@@ -358,6 +403,10 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
         {
             ergebnis = e.Ergebnis;
             zusatz = $" Das Ergebnis liess sich nicht speichern: {e.InnerException!.Message}";
+        }
+        finally
+        {
+            vorgang.Eintrag = null;
         }
 
         MerkeIstwert(posten, ergebnis, eintrag);
@@ -469,8 +518,13 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
     {
         var orte = Menueorte.Lies(_anlage.Schritte);
         var gesehen = new HashSet<string>(StringComparer.Ordinal);
-        Verlauf = [.. _haupt.Dienste.Aenderungen.Alle(_anlage.Id).Select(a =>
-            Aenderungszeile.Aus(a, gesehen.Add(a.SollwertId) ? Zurueck(a) : null))];
+        var laufend = _haupt.Vorgang?.Eintrag;
+        var alle = _haupt.Dienste.Aenderungen.Alle(_anlage.Id);
+        Verlauf = [.. alle.Select(a =>
+            Aenderungszeile.Aus(a, gesehen.Add(a.SollwertId) ? Zurueck(a) : null, a.Id == laufend))];
+        Unterbrochen = alle.Any(a => a.Stand == Schreibstand.Begonnen && a.Id != laufend && a.IstUngeklaert(alle))
+            ? "Eine frühere Änderung wurde unterbrochen, ihr Ergebnis ist nicht gespeichert. Lies das Gerät aus und prüfe den Wert am Display."
+            : null;
 
         RelayCommand? Zurueck(Aenderung a)
         {

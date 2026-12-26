@@ -19,7 +19,12 @@ public record Geraetestand(Guid Id, Guid AnlageId, DateTimeOffset Zeit, string M
 public record Aenderung(Guid Id, Guid AnlageId, Guid GeraetestandId, string SollwertId, string Bezeichnung,
     RegelStatus WertStatus, ushort Start, IReadOnlyList<ushort> Vorher, IReadOnlyList<ushort> Nachher,
     IReadOnlyList<ushort>? Gelesen, string VorherText, string NachherText, string GelesenText, Schreibstand Stand,
-    string Hinweis, DateTimeOffset Begonnen, DateTimeOffset? Beendet, Guid? MachtRueckgaengig);
+    string Hinweis, DateTimeOffset Begonnen, DateTimeOffset? Beendet, Guid? MachtRueckgaengig)
+{
+    /// <summary>Das Ergebnis ist unbekannt, und keine spätere bestätigte Änderung derselben Einstellung klärt, was gilt.</summary>
+    public bool IstUngeklaert(IEnumerable<Aenderung> alle) => Stand is Schreibstand.Begonnen or Schreibstand.Ungewiss
+        && !alle.Any(a => a.SollwertId == SollwertId && a.Stand == Schreibstand.Bestaetigt && a.Begonnen > Begonnen);
+}
 
 /// <summary>
 /// Hält jede Änderung am Gerät fest, bevor sie hinausgeht. Einzelne Einträge lassen sich nicht löschen,

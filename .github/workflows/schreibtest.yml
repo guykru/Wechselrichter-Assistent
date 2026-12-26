@@ -38,11 +38,14 @@ jobs:
           -Neu installer/Output/Wechselrichter-Assistent-Schreibtest-Setup-1.1.0.exe
           -Bilder bilder
 
+      # In einem öffentlichen Repository könnte jeder mit GitHub-Konto die Testversion laden. Sie geht nur an Guy.
       - name: Installer ablegen
+        if: github.event.repository.private
         uses: actions/upload-artifact@v7
         with:
           name: Wechselrichter-Assistent-Schreibtest-Setup-1.1.0
           path: installer/Output/Wechselrichter-Assistent-Schreibtest-Setup-1.1.0.exe
+          retention-days: 7
           if-no-files-found: error
 
       - name: Bildschirmfotos ablegen

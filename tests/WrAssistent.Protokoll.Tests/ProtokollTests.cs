@@ -159,6 +159,37 @@ public sealed class ProtokollTests : IDisposable
         Assert.Contains("Ergebnis einer Änderung am Gerät unbekannt: Verloren", text);
     }
 
+    // Eine spätere bestätigte Änderung derselben Einstellung klärt, was gilt.
+    [Theory]
+    [InlineData(Schreibstand.Bestaetigt, 7, false)]
+    [InlineData(Schreibstand.Bestaetigt, 1, true)]
+    [InlineData(Schreibstand.Abgelehnt, 7, true)]
+    public void Unbekanntes_Ergebnis_bleibt_offen_bis_zur_Klaerung(Schreibstand andere, int minute, bool offen)
+    {
+        var d = Daten();
+        d = d with
+        {
+            Aenderungen = [Aenderung(d, "Verloren", Schreibstand.Ungewiss, minute: 4), Aenderung(d, "Andere", andere, "10 %", minute)],
+        };
+
+        Assert.Equal(offen, Text(d).Contains("Ergebnis einer Änderung am Gerät unbekannt", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(Schreibstand.Bestaetigt, true)]
+    [InlineData(Schreibstand.Abgelehnt, false)]
+    public void Zurueckgeschrieben_heisst_es_nur_wenn_es_gelang(Schreibstand stand, bool gelungen)
+    {
+        var d = Daten();
+        var text = Text(d with
+        {
+            Aenderungen = [Aenderung(d, "Zurück", stand, "10 %") with { MachtRueckgaengig = Guid.NewGuid() }],
+        });
+
+        Assert.Equal(gelungen, text.Contains("alter Wert zurückgeschrieben", StringComparison.Ordinal));
+        Assert.Equal(!gelungen, text.Contains("alten Wert zurückschreiben", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void Ohne_Aenderungen_kein_Abschnitt() => Assert.DoesNotContain("Änderungen am Gerät", Text(Daten()));
 

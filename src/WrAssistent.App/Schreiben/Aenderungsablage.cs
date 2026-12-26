@@ -5,7 +5,8 @@ using WrAssistent.DeyeSchreiben;
 namespace WrAssistent.App.Schreiben;
 
 /// <summary>Verbindet den Schreibablauf mit dem Änderungsbuch einer Anlage.</summary>
-internal sealed class Aenderungsablage(Dienste dienste, Guid anlageId, string bezeichnung, Schreibeintrag eintrag)
+internal sealed class Aenderungsablage(Dienste dienste, Guid anlageId, string bezeichnung, Schreibeintrag eintrag,
+    Action<Guid> begonnen)
     : IAenderungsprotokoll
 {
     public Guid Beginne(Auslesung stand, Schreibposten posten, Guid? machtRueckgaengig)
@@ -17,6 +18,7 @@ internal sealed class Aenderungsablage(Dienste dienste, Guid anlageId, string be
             posten.Ziel.Status, posten.Start, posten.Vorher, posten.Nachher, null, eintrag.Text(posten.Vorher),
             eintrag.Text(posten.Nachher), "", Schreibstand.Begonnen, "", jetzt, null, machtRueckgaengig);
         dienste.Aenderungen.Beginne(geraet, aenderung);
+        begonnen(aenderung.Id);
         return aenderung.Id;
     }
 

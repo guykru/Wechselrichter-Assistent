@@ -153,6 +153,9 @@ Die Migrationen 001 bis 004 bleiben unverändert. 005 ist für die Kundenverwalt
 - Eine Änderung speichert neben den Rohwerten auch die lesbaren Werte, damit Protokoll und normale App sie ohne Schreibkarte zeigen.
 - Jede Änderung verbindet neu. Das Backup läuft einmal je geöffnetem Reiter, der Gerätestand wird vor jeder Änderung gespeichert.
 - Lässt sich das Ergebnis nicht speichern, erfährt der Installateur trotzdem, was am Gerät geschah.
+- Nur die Modbus-Fehler 1 bis 3 gelten als Ablehnung. Bei allen anderen liest die App dreimal zurück, meldet nie «nichts geändert» und verlangt neues Auslesen.
+- In der ganzen App läuft höchstens eine Änderung. Wer die Seite verlässt und zurückkommt, sieht, dass sie noch läuft. Wer vor dem Senden geht, bricht sie ab und liest das.
+- Der GitHub-Lauf legt das Setup der Testversion nur ab, wenn das Repository privat ist.
 
 ## Aufgabe 1: Schreibbefehl als Rahmen
 

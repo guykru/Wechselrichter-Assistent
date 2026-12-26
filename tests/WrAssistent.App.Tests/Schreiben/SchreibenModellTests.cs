@@ -194,6 +194,78 @@ public sealed class SchreibenModellTests : IAsyncDisposable
         Assert.Equal("10", _t.Speicher.Istwerte(Id).Single(i => i.SollwertId == "batterie.schwach").Wert);
     }
 
+    // Wer während des Schreibens weggeht und zurückkommt, sieht, dass es noch läuft, und kann nichts dazwischen schieben.
+    [Fact]
+    public async Task Zurueck_waehrend_des_Schreibens()
+    {
+        RichteBackupEin();
+        _geraet.Register[117] = 9;
+        var erste = await Lies();
+        var gesendet = new TaskCompletionSource();
+        using var weiter = new ManualResetEventSlim();
+        _geraet.VorAntwort = _ =>
+        {
+            if (Befehle == 1)
+            {
+                gesendet.TrySetResult();
+                weiter.Wait(TimeSpan.FromSeconds(3));
+            }
+        };
+        Zeile(erste, "batterie.schwach").Schreibe.Execute(null);
+        _t.Haupt.Rueckfrage!.Ja.Execute(null);
+        await gesendet.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+        erste.Dispose();
+
+        using var zweite = new SchreibenModell(_t.Haupt, _t.Haupt.Gewaehlt!, AuslesenModellTests.Zugang(modbus: _geraet));
+
+        Assert.True(zweite.Laeuft);
+        Assert.False(zweite.AuslesenCommand.CanExecute(null));
+        Assert.Null(zweite.Unterbrochen);
+        Assert.Contains("Läuft noch", Assert.Single(zweite.Verlauf).Ergebnis);
+        Assert.Contains("ändert gerade", _t.Haupt.Schliessgrund);
+
+        weiter.Set();
+        await erste.Lauf;
+
+        Assert.False(zweite.Laeuft);
+        Assert.True(zweite.AuslesenCommand.CanExecute(null));
+        Assert.Null(zweite.Unterbrochen);
+        Assert.Contains("Geschrieben", Assert.Single(zweite.Verlauf).Ergebnis);
+        Assert.Null(_t.Haupt.Schliessgrund);
+    }
+
+    // Vor dem Senden bricht Weggehen die Änderung ab. Das muss der Installateur erfahren.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Verlassen_vor_dem_Senden(bool mitBackup)
+    {
+        if (mitBackup)
+        {
+            RichteBackupEin();
+        }
+
+        _geraet.Register[117] = 9;
+        var m = await Lies();
+        string? warnung = null;
+        m.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(m.Taetigkeit) && m.Taetigkeit?.Contains("Backup") == true)
+            {
+                warnung = m.Ungespeichert;
+                m.Dispose();
+            }
+        };
+
+        await Schreibe(m, "batterie.schwach");
+
+        Assert.Contains("noch nicht gesendet", warnung);
+        Assert.Null(_t.Haupt.Rueckfrage);
+        Assert.Contains("Es wurde nichts geschrieben", _t.Haupt.Meldung);
+        Assert.Equal(0, Befehle);
+        Assert.Empty(Buch);
+    }
+
     [Fact]
     public async Task Offener_Strom_ohne_Eingabe()
     {
@@ -409,6 +481,41 @@ public sealed class SchreibenModellTests : IAsyncDisposable
         Assert.Contains("Ergebnis unbekannt", Assert.Single(_modell.Verlauf).Ergebnis);
         Assert.False(_modell.Verlauf[0].KannZurueck);
         Assert.Contains("unterbrochen", _modell.Unterbrochen);
+    }
+
+    // Eine spätere bestätigte Änderung derselben Einstellung klärt, was gilt.
+    [Fact]
+    public async Task Unterbrochene_Aenderung_ist_nach_einer_bestaetigten_erledigt()
+    {
+        RichteBackupEin();
+        _geraet.Register[117] = 9;
+        var anlage = Lege(_t);
+        var stand = new Geraetestand(Guid.NewGuid(), anlage.Id, _uhr.GetUtcNow(), "lv-15", "TEST000001", "",
+            new Dictionary<ushort, ushort> { [117] = 9 });
+        _t.Haupt.Dienste.Aenderungen.Beginne(stand, new Aenderung(Guid.NewGuid(), anlage.Id, stand.Id, "batterie.schwach",
+            "Batt Set3, Low Batt", RegelStatus.Bestaetigt, 117, [9], [10], null, "9 %", "10 %", "", Schreibstand.Begonnen, "",
+            _uhr.GetUtcNow().AddMinutes(-5), null, null));
+        _t.Oeffne(anlage);
+        var m = _modell = new SchreibenModell(_t.Haupt, _t.Haupt.Gewaehlt!, AuslesenModellTests.Zugang(modbus: _geraet));
+        await m.AuslesenCommand.ExecuteAsync(null);
+        Assert.NotNull(m.Unterbrochen);
+
+        await Schreibe(m, "batterie.schwach");
+
+        Assert.True(m.ErgebnisIstGut);
+        Assert.Null(m.Unterbrochen);
+    }
+
+    [Theory]
+    [InlineData(Schreibstand.Bestaetigt, "alter Wert zurückgeschrieben")]
+    [InlineData(Schreibstand.Abgelehnt, "alten Wert zurückschreiben")]
+    [InlineData(Schreibstand.Ungewiss, "alten Wert zurückschreiben")]
+    public void Zurueckgeschrieben_heisst_es_nur_wenn_es_gelang(Schreibstand stand, string text)
+    {
+        var a = new Aenderung(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "batterie.schwach", "Low Batt",
+            RegelStatus.Bestaetigt, 117, [10], [9], null, "10 %", "9 %", "", stand, "", _uhr.GetUtcNow(), null, Guid.NewGuid());
+
+        Assert.Equal($"Low Batt, {text}", Aenderungszeile.Aus(a, null).Titel);
     }
 
     [Fact]

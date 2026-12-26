@@ -27,10 +27,11 @@ public sealed record Aenderungszeile(string Titel, string Text, string Ergebnis,
 
     public string ZurueckName => $"{Titel}: alten Wert zurückschreiben";
 
-    public static Aenderungszeile Aus(Aenderung a, IRelayCommand? zurueck) => new(
-        a.Bezeichnung + (a.MachtRueckgaengig is null ? "" : ", alter Wert zurückgeschrieben"),
+    public static Aenderungszeile Aus(Aenderung a, IRelayCommand? zurueck, bool laeuft = false) => new(
+        a.Bezeichnung + (a.MachtRueckgaengig is null ? ""
+            : a.Stand == Schreibstand.Bestaetigt ? ", alter Wert zurückgeschrieben" : ", alten Wert zurückschreiben"),
         $"{a.Begonnen.ToString("dd.MM.yyyy, HH:mm", CultureInfo.InvariantCulture)}, von {a.VorherText} auf {a.NachherText}",
-        string.Join(" ", new[] { Name(a), a.Hinweis }.Where(t => t.Length > 0)),
+        string.Join(" ", new[] { laeuft ? "Läuft noch." : Name(a), a.Hinweis }.Where(t => t.Length > 0)),
         a.Stand == Schreibstand.Bestaetigt, zurueck);
 
     private static string Name(Aenderung a) => a.Stand switch

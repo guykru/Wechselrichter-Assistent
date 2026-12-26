@@ -239,7 +239,7 @@ internal sealed class Bericht
             punkte.Add("Nicht geprüft: " +
                 string.Join(", ", _daten.NichtGeprueft.Select(Name).Distinct(StringComparer.Ordinal)) + ".");
 
-        punkte.AddRange(_daten.Aenderungen.Where(a => a.Stand is Schreibstand.Begonnen or Schreibstand.Ungewiss)
+        punkte.AddRange(_daten.Aenderungen.Where(a => a.IstUngeklaert(_daten.Aenderungen))
             .OrderBy(a => a.Begonnen)
             .Select(a => $"Ergebnis einer Änderung am Gerät unbekannt: {a.Bezeichnung}, {Zeitpunkt(a.Begonnen)}. Am Display prüfen."));
 
@@ -549,7 +549,7 @@ internal sealed class Bericht
             Absatz(zeile.Cells[0].AddParagraph(), a.Bezeichnung).Format.Font.Bold = true;
             Klein(zeile.Cells[0], Zeitpunkt(a.Begonnen));
             if (a.MachtRueckgaengig is not null)
-                Klein(zeile.Cells[0], "alter Wert zurückgeschrieben");
+                Klein(zeile.Cells[0], a.Stand == Schreibstand.Bestaetigt ? "alter Wert zurückgeschrieben" : "alten Wert zurückschreiben");
             Absatz(zeile.Cells[1].AddParagraph(), a.VorherText);
             Absatz(zeile.Cells[2].AddParagraph(), a.NachherText);
             if (a.WertStatus == RegelStatus.Offen && a.MachtRueckgaengig is null)

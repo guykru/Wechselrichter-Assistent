@@ -131,6 +131,13 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     public string? Ungespeichert =>
         (Inhalt as IUngespeichert)?.Ungespeichert ?? Gewaehlt?.Ungespeichert;
 
+    /// <summary>Was gerade läuft und eine zweite solche Arbeit ausschliesst, null in Ruhe.</summary>
+    [ObservableProperty]
+    public partial Vorgang? Vorgang { get; set; }
+
+    /// <summary>Warum man die App jetzt besser nicht schliesst, sonst null.</summary>
+    public string? Schliessgrund => Vorgang?.Warnung ?? Ungespeichert;
+
     /// <summary>Speichert, was in Textfeldern steht. Siehe <see cref="IMitEingaben"/>.</summary>
     public void UebernimmEingaben()
     {

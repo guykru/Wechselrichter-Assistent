@@ -97,10 +97,13 @@ public sealed class Schreibablauf(Sitzung sitzung, Schreibplan plan, IAenderungs
             await new Registerschreiber(sitzung.Leser, Schreibschranke.Erlaubt)
                 .SchreibeAsync(posten.Start, posten.Nachher, CancellationToken.None);
         }
+        // Nur 1 bis 3 (Befehl, Register oder Wert unzulässig) heissen sicher, dass das Gerät nichts tut. Bei 4 bis 11
+        // ist es gestört, arbeitet noch oder ein Zwischengerät hat keine Antwort bekommen.
         catch (GeraeteFehler e)
         {
-            abgelehnt = true;
-            hinweis = $"Das Gerät hat den Befehl abgelehnt (Fehler {e.Code}).";
+            abgelehnt = e.Code is >= 1 and <= 3;
+            hinweis = abgelehnt ? $"Das Gerät hat den Befehl abgelehnt (Fehler {e.Code})."
+                : $"Das Gerät meldet Fehler {e.Code}, der Befehl kann trotzdem noch wirken.";
         }
         catch (SchreibenUngewiss e)
         {

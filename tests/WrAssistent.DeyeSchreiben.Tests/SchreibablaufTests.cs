@@ -280,10 +280,10 @@ public sealed class SchreibablaufTests
     }
 
     // Lesen geht, nur der Schreibbefehl wird abgelehnt.
-    private void LehntSchreibenAb(DeyeAttrappe geraet)
+    private static void LehntSchreibenAb(DeyeAttrappe geraet, byte code = 3)
     {
         geraet.Ignoriert.Add(Solar);
-        geraet.Sende = antwort => antwort[7] == 0x10 ? [[.. antwort[..5], 3, antwort[6], 0x90, 4]] : [antwort];
+        geraet.Sende = antwort => antwort[7] == 0x10 ? [[.. antwort[..5], 3, antwort[6], 0x90, code]] : [antwort];
     }
 
     [Fact]
@@ -298,7 +298,50 @@ public sealed class SchreibablaufTests
 
         Assert.Equal(Ausgang.Abgelehnt, ergebnis.Ausgang);
         Assert.Equal([14000], ergebnis.Gelesen!);
-        Assert.Contains("4", ergebnis.Hinweis, StringComparison.Ordinal);
+        Assert.Contains("Fehler 3", ergebnis.Hinweis, StringComparison.Ordinal);
+        Assert.Equal(1, Befehle(geraet));
+    }
+
+    // Diese Fehler sagen nicht, dass das Gerät den Befehl verwirft: gestört, arbeitet noch, besetzt, Ziel antwortet nicht.
+    [Theory]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(11)]
+    public async Task Unklarer_Fehler_ist_keine_Ablehnung(byte code)
+    {
+        await using var geraet = Geraet();
+        await using var sitzung = await Oeffne(geraet);
+        var posten = await Freigabe(sitzung);
+        LehntSchreibenAb(geraet, code);
+
+        var ergebnis = await Ablauf(sitzung).FuehreAusAsync(posten, Fall.Anlage, Ct);
+
+        Assert.Equal(Ausgang.NichtUebernommen, ergebnis.Ausgang);
+        Assert.Equal(3, LesungenNachDemSchreiben(geraet));
+        Assert.Contains($"Fehler {code}", ergebnis.Hinweis, StringComparison.Ordinal);
+        Assert.DoesNotContain("abgelehnt", ergebnis.Hinweis, StringComparison.Ordinal);
+        Assert.Equal(1, Befehle(geraet));
+    }
+
+    [Fact]
+    public async Task Unklarer_Fehler_und_spaet_uebernommen()
+    {
+        await using var geraet = Geraet();
+        await using var sitzung = await Oeffne(geraet);
+        var posten = await Freigabe(sitzung);
+        LehntSchreibenAb(geraet, 11);
+        geraet.VorAntwort = _ =>
+        {
+            if (LesungenNachDemSchreiben(geraet) == 2)
+            {
+                geraet.Register[Solar] = 14500;
+            }
+        };
+
+        var ergebnis = await Ablauf(sitzung).FuehreAusAsync(posten, Fall.Anlage, Ct);
+
+        Assert.Equal(Ausgang.Bestaetigt, ergebnis.Ausgang);
         Assert.Equal(1, Befehle(geraet));
     }
 
