@@ -238,6 +238,139 @@ public sealed class AuslesenModellTests : IAsyncDisposable
         Assert.Contains(id, ((PruefungModell)_t.Haupt.Inhalt!).NichtGeprueft);
     }
 
+    // Fehlt danach ein Wert oder weicht er ohne Begründung ab, ist die Einrichtung nicht mehr fertig.
+    [Theory]
+    [InlineData(170, 5, "nutzungszeiten.soc")]
+    [InlineData(142, 9, "arbeitsmodus")]
+    [InlineData(142, 0, "arbeitsmodus")]
+    [InlineData(117, 15, "batterie.schwach")]
+    public async Task Uebernehmen_oeffnet_den_bestaetigten_Schritt(int register, int roh, string id)
+    {
+        _geraet.Register[(ushort)register] = (ushort)roh;
+        var anlage = _t.Lege(Fuenfzehn, erledigt: 99);
+        var m = Oeffne(anlage);
+        Assert.Equal("Fertig", _t.Haupt.Gewaehlt!.Fortschritt.Text);
+
+        await Uebernimm(m);
+
+        var offen = Assert.Single(_t.Speicher.Schritte(anlage.Id), s => s.Value != Schrittstand.Erledigt);
+        Assert.Equal(Schrittstand.Offen, offen.Value);
+        var schritt = _t.Haupt.Gewaehlt.Schritte.Single(s => s.Id == offen.Key);
+        Assert.Contains(schritt.Felder, f => f.SollwertId == id);
+        Assert.Contains($"In der Einrichtung wieder offen: {schritt.Nr} {schritt.Titel}.", m.Uebernommen);
+        Assert.False(_t.Haupt.Gewaehlt.Fortschritt.Fertig);
+        Assert.Equal("Einrichtung fortsetzen", _t.Haupt.Gewaehlt.WeiterText);
+        Assert.Contains(new AbschlussModell(_t.Haupt, _t.Haupt.Gewaehlt).OffenePunkte,
+            p => p.Text.Contains("Noch nicht eingestellt"));
+        _t.Haupt.OeffneBereich(BereichId.Anlagen);
+        Assert.Matches(@"^(\d+) von \d+ Schritten$", _t.Haupt.Anlagen.Single().Stand);
+    }
+
+    [Fact]
+    public async Task Passende_Werte_lassen_die_Einrichtung_fertig()
+    {
+        var m = Oeffne(_t.Lege(Fuenfzehn, erledigt: 99));
+
+        await Uebernimm(m);
+
+        Assert.Equal("15 Werte übernommen.", m.Uebernommen);
+        Assert.Equal("Fertig", _t.Haupt.Gewaehlt!.Fortschritt.Text);
+    }
+
+    // Eine Begründung gilt nur für den Wert, zu dem sie geschrieben ist.
+    [Theory]
+    [InlineData("15", true)]
+    [InlineData("14", false)]
+    public async Task Begruendete_Abweichung_bleibt_erledigt(string begruendet, bool bleibt)
+    {
+        _geraet.Register[117] = 15;
+        var anlage = _t.Lege(Fuenfzehn, erledigt: 99);
+        _t.Haupt.Dienste.Entscheide.BestaetigeSchritt(anlage.Id, "batterie-schwach",
+            Auswahl.Berechne(_t.Haupt.Dienste.Modul, Fuenfzehn).FuerEinrichtung(),
+            [new Istwert(anlage.Id, "batterie.schwach", begruendet, _t.Haupt.Dienste.Jetzt, Herkunft.Abgetippt)],
+            [new Entscheidung(anlage.Id, "batterie.schwach", Entscheid.Abgelehnt, "Wunsch des Kunden")]);
+        var m = Oeffne(anlage);
+        await m.SucheCommand.ExecuteAsync(null);
+        Zeile(m, "batterie.schwach").Uebernehmen = true;
+        m.Verglichen = true;
+        m.UebernehmenCommand.Execute(null);
+
+        Assert.Equal(bleibt ? Schrittstand.Erledigt : Schrittstand.Offen,
+            _t.Speicher.Schritte(anlage.Id)["batterie-schwach"]);
+        Assert.Equal(bleibt ? "Wunsch des Kunden" : "", _t.Speicher.Entscheidungen(anlage.Id).Single().Begruendung);
+    }
+
+    // Umgekehrt fehlte ein Wert, und die Einrichtung hiesse trotzdem «Fertig».
+    [Fact]
+    public async Task Laesst_sich_der_Schritt_nicht_oeffnen_bleibt_der_Wert()
+    {
+        _geraet.Register[170] = 5;
+        var anlage = _t.Lege(Fuenfzehn, erledigt: 99);
+        _t.Speicher.SpeichereIstwert(new Istwert(anlage.Id, "nutzungszeiten.soc", "12", _t.Haupt.Dienste.Jetzt,
+            Herkunft.Abgetippt));
+        var m = Oeffne(anlage);
+        Sql("CREATE TRIGGER zu BEFORE UPDATE ON schritte BEGIN SELECT RAISE(ABORT, 'gesperrt'); END");
+
+        await Uebernimm(m);
+
+        Assert.Equal("12", Assert.Single(_t.Speicher.Istwerte(anlage.Id)).Wert);
+        Assert.Null(m.Uebernommen);
+        Assert.Contains("gesperrt", _t.Haupt.Meldung);
+    }
+
+    // Was am Gerät steht, bestätigt die Eingabe. Wer sie gemacht hat, bleibt sichtbar.
+    [Fact]
+    public async Task Gleicher_Wert_bleibt_von_Hand_erfasst()
+    {
+        var anlage = _t.Lege(Fuenfzehn);
+        var getippt = new Istwert(anlage.Id, "batterie.entladestrom", "210", _t.Haupt.Dienste.Jetzt, Herkunft.Abgetippt);
+        _t.Speicher.SpeichereIstwert(getippt);
+        var m = Oeffne(anlage);
+        await m.SucheCommand.ExecuteAsync(null);
+
+        Assert.True(Zeile(m, "batterie.entladestrom").Uebernehmen);
+        Assert.Equal("Von Hand erfasst, stimmt mit dem Gerät überein.", Zeile(m, "batterie.entladestrom").Hinweis);
+        m.Verglichen = true;
+        m.UebernehmenCommand.Execute(null);
+
+        Assert.Equal(getippt, _t.Speicher.Istwerte(anlage.Id).Single(i => i.SollwertId == "batterie.entladestrom"));
+        Assert.Equal(14, _t.Speicher.Istwerte(anlage.Id).Count(i => i.Herkunft == Herkunft.Ausgelesen));
+        Assert.Equal("15 Werte übernommen.", m.Uebernommen);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Ohne_Speichern_bleibt_das_fremde_Geraet_gesperrt(bool ersetzt)
+    {
+        var anlage = _t.Lege(Fuenfzehn);
+        _t.Speicher.Speichere(anlage with { Seriennummer = "ALT-1", Firmware = "1.0" });
+        var m = Oeffne(anlage);
+        await m.SucheCommand.ExecuteAsync(null);
+        m.Verglichen = true;
+        var bestaetige = ersetzt ? m.GeraetErsetztCommand : m.SeriennummerBerichtigenCommand;
+        Sql("ALTER TABLE anlagen RENAME TO weg");
+
+        bestaetige.Execute(null);
+
+        Assert.True(m.FalschesGeraet);
+        Assert.False(m.UebernehmenCommand.CanExecute(null));
+        Assert.Equal(("ALT-1", "1.0"), (_t.Haupt.Gewaehlt!.Seriennummer, _t.Haupt.Gewaehlt.Firmware));
+        Assert.NotNull(_t.Haupt.Meldung);
+
+        Sql("ALTER TABLE weg RENAME TO anlagen");
+        bestaetige.Execute(null);
+        Assert.False(m.FalschesGeraet);
+        Assert.Equal("TEST000001", Gespeichert().Item1);
+    }
+
+    private static async Task Uebernimm(AuslesenModell m)
+    {
+        await m.SucheCommand.ExecuteAsync(null);
+        m.Verglichen = true;
+        m.UebernehmenCommand.Execute(null);
+    }
+
     [Fact]
     public async Task Nicht_gelesen_behaelt_den_alten_Wert_und_sagt_es()
     {

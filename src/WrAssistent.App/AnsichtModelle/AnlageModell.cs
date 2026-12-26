@@ -589,7 +589,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
     {
         if (wert is null)
         {
-            OeffneSchritt(sollwertId);
+            OeffneSchritte([sollwertId]);
         }
 
         _dienste.Entscheide.SetzeZurueck(Id, sollwertId);
@@ -605,11 +605,16 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
         _dienste.Eckdatenwechsel.Bestaetigt(Id, sollwertId);
     });
 
-    // Ein Schritt, dem ein Wert fehlt, ist nicht mehr eingestellt.
-    private void OeffneSchritt(string sollwertId)
+    /// <summary>
+    /// Öffnet die bestätigten Schritte mit diesen Sollwerten wieder. Ein Schritt, dem ein Wert fehlt oder dessen
+    /// Wert nicht mehr stimmt, ist nicht mehr eingestellt. Vor der Änderung am Wert aufrufen: Scheitert es, bleibt alles.
+    /// </summary>
+    internal IReadOnlyList<Schritt> OeffneSchritte(IReadOnlyCollection<string> sollwertIds)
     {
-        foreach (var schritt in Schritte.Where(s => _staende.GetValueOrDefault(s.Id) == Schrittstand.Erledigt
-                     && s.Felder.Any(f => f.SollwertId == sollwertId)))
+        _staende = _dienste.Anlagen.Schritte(Id);
+        var schritte = Schritte.Where(s => _staende.GetValueOrDefault(s.Id) == Schrittstand.Erledigt
+            && s.Felder.Any(f => sollwertIds.Contains(f.SollwertId))).ToList();
+        foreach (var schritt in schritte)
         {
             _dienste.Anlagen.SetzeSchritt(Id, schritt.Id, Schrittstand.Offen);
         }
@@ -619,6 +624,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
         OnPropertyChanged(nameof(Fortschritt));
         OnPropertyChanged(nameof(WeiterText));
         OnPropertyChanged(nameof(ZeigtWeiter));
+        return schritte;
     }
 
     private static string? Versuche(Action speichern, string was = "Nicht gespeichert")
