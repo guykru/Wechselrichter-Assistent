@@ -12,8 +12,16 @@ internal sealed record Fotobild(byte[]? Daten, int Breite, int Hoehe, string? Fe
 
     public static Fotobild Lade(Foto foto, string? pfad)
     {
+        var (daten, fehler) = Lies(foto, pfad);
+        return daten is null ? Mangel(fehler!)
+            : Verkleinere(daten) ?? Mangel("Die Datei ist beschädigt und lässt sich nicht darstellen.");
+    }
+
+    // Die unveränderte Datei, oder warum es sie nicht mehr gibt.
+    public static (byte[]? Daten, string? Fehler) Lies(Foto foto, string? pfad)
+    {
         if (pfad is null)
-            return Mangel("Die Datei fehlt.");
+            return (null, "Die Datei fehlt.");
 
         byte[] daten;
         try
@@ -22,19 +30,18 @@ internal sealed record Fotobild(byte[]? Daten, int Breite, int Hoehe, string? Fe
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
         {
-            return Mangel("Die Datei fehlt.");
+            return (null, "Die Datei fehlt.");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return Mangel("Die Datei lässt sich nicht lesen.");
+            return (null, "Die Datei lässt sich nicht lesen.");
         }
 
         // Stimmt die Prüfsumme nicht, ist es nicht mehr das aufgenommene Foto.
-        if (!string.Equals(Convert.ToHexStringLower(SHA256.HashData(daten)), foto.Sha256,
-            StringComparison.OrdinalIgnoreCase))
-            return Mangel("Die Datei ist beschädigt oder wurde verändert.");
-
-        return Verkleinere(daten) ?? Mangel("Die Datei ist beschädigt und lässt sich nicht darstellen.");
+        return string.Equals(Convert.ToHexStringLower(SHA256.HashData(daten)), foto.Sha256,
+            StringComparison.OrdinalIgnoreCase)
+            ? (daten, null)
+            : (null, "Die Datei ist beschädigt oder wurde verändert.");
     }
 
     private static Fotobild Mangel(string fehler) => new(null, 0, 0, fehler);

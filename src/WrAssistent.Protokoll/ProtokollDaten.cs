@@ -5,7 +5,8 @@ namespace WrAssistent.Protokoll;
 
 public enum Berichtsart { Einrichtung, Pruefung }
 
-public record SchrittMitStand(Schritt Schritt, Schrittstand Stand);
+/// <param name="Nachpruefen">Seit der Bestätigung haben sich die Eckdaten geändert, sie gilt nicht mehr.</param>
+public record SchrittMitStand(Schritt Schritt, Schrittstand Stand, bool Nachpruefen = false);
 
 /// <summary>Wo die Bilddatei zu einem Foto liegt, siehe <see cref="FotoSpeicher.Pfad"/>.</summary>
 public record FotoDatei(Guid FotoId, string Pfad);

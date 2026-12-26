@@ -14,6 +14,7 @@ internal sealed class Bericht
     private const string Betriebsstrom = "netzladung.strom.betrieb";
     private const string Inbetriebnahmestrom = "netzladung.strom.inbetriebnahme";
     private const string Abweichung = "ABWEICHUNG";
+    private const string Nochmals = "nochmals prüfen";
     private const string Solarleistung = "solar.max";
     private const char Geschuetzt = '\u00A0';
 
@@ -191,6 +192,10 @@ internal sealed class Bericht
         punkte.AddRange(_daten.Schritte.Where(OhneFoto)
             .Select(s => $"Foto fehlt: {Schrittname(s.Schritt)} (sicherheitsrelevant)"));
 
+        if (_daten.Art == Berichtsart.Einrichtung)
+            punkte.AddRange(_daten.Schritte.Where(s => s.Nachpruefen).Select(s =>
+                $"Nochmals prüfen: {Schrittname(s.Schritt)}. Seit der Bestätigung haben sich die Eckdaten geändert."));
+
         // Im Prüfbericht in der Reihenfolge der Stufen, sonst in der Reihenfolge der Tabelle.
         var abweichend = Zeilen().SelectMany(g => g.Werte).Where(Weicht)
             .OrderBy(id => _vorschlaege.TryGetValue(id, out var v) ? (int)v.Stufe : int.MaxValue);
@@ -346,7 +351,7 @@ internal sealed class Bericht
         var s = schritt.Schritt;
         var zusatz = new List<string>();
         if (_daten.Art == Berichtsart.Einrichtung)
-            zusatz.Add(schritt.Stand switch
+            zusatz.Add(schritt.Nachpruefen ? Nochmals : schritt.Stand switch
             {
                 Schrittstand.Erledigt => "erledigt",
                 Schrittstand.Spaeter => "später",
@@ -372,6 +377,7 @@ internal sealed class Bericht
         var soll = _soll.GetValueOrDefault(id);
         var ist = _ist.GetValueOrDefault(id);
         var weicht = Weicht(id);
+        var ueberholt = BestaetigungUeberholt(id);
 
         var feld = _daten.Schritte.SelectMany(s => s.Schritt.Felder).FirstOrDefault(f => f.SollwertId == id);
         // Ohne eigenes Feld ist es beim Betriebsstrom dasselbe wie bei der Inbetriebnahme.
@@ -411,6 +417,7 @@ internal sealed class Bericht
         // Felder wie die Änderungssperre haben nie einen Sollwert, da gibt es nichts zu bestätigen.
         var status = soll is null && feld is not null ? "ohne Sollwert"
             : ist is null ? "nicht bestätigt"
+            : ueberholt ? Nochmals
             : soll is null ? "eingetragen"
             : soll.Wert is null ? "offen"
             : weicht ? Abweichung
@@ -418,14 +425,14 @@ internal sealed class Bericht
             : soll.Status == RegelStatus.Offen ? "Sollwert unbestätigt"
             : "bestätigt";
         var absatz = Absatz(zeile.Cells[4].AddParagraph(), status);
-        if (weicht)
+        if (weicht || ueberholt)
         {
             // Wort und Rahmen, damit es auch im Schwarzweissdruck auffällt.
             absatz.Format.Font.Bold = true;
             zeile.Cells[2].Shading.Color = zeile.Cells[4].Shading.Color = Warnflaeche;
             zeile.Cells[4].Borders.Left.Width = 3;
             zeile.Cells[4].Borders.Left.Color = Colors.Black;
-            if (_entscheidungen.GetValueOrDefault(id) is { Entscheid: Entscheid.Abgelehnt })
+            if (_entscheidungen.GetValueOrDefault(id) is { Entscheid: Entscheid.Abgelehnt } && weicht)
                 Klein(zeile.Cells[4], "begründet");
         }
     }
@@ -438,7 +445,14 @@ internal sealed class Bericht
             : _soll.GetValueOrDefault(id) is { Wert: not null, Status: RegelStatus.Bestaetigt } soll
                 && _ist.TryGetValue(id, out var ist)
                 && !_nichtGeprueft.Contains(id)
+                && !BestaetigungUeberholt(id)
                 && !Vergleich.Gleich(soll, ist.Wert);
+
+    // Von Hand bestätigt, aber für andere Eckdaten. Das ist weder richtig noch eine Abweichung.
+    private bool BestaetigungUeberholt(string id) =>
+        _daten.Art == Berichtsart.Einrichtung
+        && _ist.GetValueOrDefault(id) is { Herkunft: Herkunft.Abgetippt }
+        && _daten.Schritte.Any(s => s.Nachpruefen && s.Schritt.Felder.Any(f => f.SollwertId == id));
 
     // Abgelehnt und noch gültig: Entspricht der Wert inzwischen dem Sollwert, ist der Entscheid überholt.
     private IEnumerable<Entscheidung> Ablehnungen() =>

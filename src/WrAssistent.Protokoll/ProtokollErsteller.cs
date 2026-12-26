@@ -1,4 +1,5 @@
 using MigraDoc.Rendering;
+using WrAssistent.Daten;
 using WrAssistent.Protokoll.Schrift;
 
 namespace WrAssistent.Protokoll;
@@ -17,6 +18,9 @@ public class ProtokollErsteller
         renderer.PdfDocument.Info.CreationDate = daten.Erstellt.DateTime;
         renderer.PdfDocument.Save(ziel, closeStream: false);
     }
+
+    /// <summary>Warum dieses Foto im PDF fehlen wird, null wenn die Datei unverändert da ist.</summary>
+    public static string? Fotofehler(Foto foto, string? pfad) => Fotobild.Lies(foto, pfad).Fehler;
 
     public static string Dateiname(ProtokollDaten daten) => Protokoll.Dateiname.Fuer(daten);
 }
