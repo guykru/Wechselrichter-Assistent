@@ -33,7 +33,8 @@ public sealed record Stromtabelle(IReadOnlyList<Stromeintrag> Eintraege) : Regel
 public sealed record Stromeintrag(string ModellId, string BatterieId, int? Module, int Ampere,
     Quelle Quelle, RegelStatus Status);
 
-// art «wie-regel»: gleicher Wert, Status und Quelle wie die genannte Regel
+// art «wie-regel»: gleicher Wert, Status und Quelle wie die genannte Regel.
+// Ist die verweisende Regel selbst offen, bleibt ihr Sollwert offen.
 public sealed record WieRegel(string RegelId) : Regelwert;
 
 // art «wp-aus-eckdaten»
