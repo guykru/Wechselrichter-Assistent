@@ -15,7 +15,7 @@ internal static class Program
             return Selbsttest.Laufe(args.ElementAtOrDefault(1), () => BuildAvaloniaApp().SetupWithoutStarting());
         }
 
-        using var instanz = Einzelinstanz.Beanspruche("Wechselrichter-Assistent");
+        using var instanz = Einzelinstanz.Beanspruche(Anwendung.Name);
         if (instanz is null)
         {
             // Das laufende Fenster kommt nach vorn, hier gibt es nichts mehr zu tun.

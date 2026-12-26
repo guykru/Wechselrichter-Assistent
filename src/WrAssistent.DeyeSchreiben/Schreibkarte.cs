@@ -27,6 +27,16 @@ public sealed record Schreibeintrag(string Id, ushort Start, ushort Anzahl, int 
             : "nicht alle ein";
     }
 
+    /// <summary>Der eine Wert im Format der Regeln, null wenn die Register verschieden sind oder etwas Unbekanntes
+    /// darin steht.</summary>
+    public string? Regelwert(IReadOnlyList<ushort> roh)
+    {
+        var werte = roh.Select(r => r & Maske).Distinct().ToList();
+        return werte.Count != 1 ? null
+            : Texte is null ? werte[0].ToString(CultureInfo.InvariantCulture)
+            : Texte.FirstOrDefault(t => t.Value == werte[0]).Key;
+    }
+
     private string Text(int wert) => Texte is null
         ? $"{wert.ToString(CultureInfo.InvariantCulture)} {Einheit}".TrimEnd()
         : Texte.FirstOrDefault(t => t.Value == wert).Key ?? (Texte.ContainsKey("alle ein") ? "nicht alle ein" : $"unbekannt ({wert})");

@@ -10,7 +10,7 @@ public static class Anwendungsstart
 {
     public static string Standardpfad => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Wechselrichter-Assistent", "daten.db");
+        Anwendung.Name, "daten.db");
 
     /// <summary>Liefert ein <see cref="HauptModell"/> oder ein <see cref="StartfehlerModell"/>.</summary>
     public static object Starte(string pfad, Ansichtsregister register, Func<IHerstellerModul>? modul = null,

@@ -17,6 +17,19 @@
     <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
   </PropertyGroup>
 
+  <!-- Die Testversion heisst anders und bringt den Ordner Schreiben samt WrAssistent.DeyeSchreiben mit.
+       Die normale App kennt beides nicht. -->
+  <PropertyGroup Condition="'$(Schreibtest)' == 'true'">
+    <AssemblyTitle>Wechselrichter-Assistent Schreibtest</AssemblyTitle>
+    <Product>Wechselrichter-Assistent Schreibtest</Product>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Schreibtest)' == 'true'">
+    <ProjectReference Include="../WrAssistent.DeyeSchreiben/WrAssistent.DeyeSchreiben.csproj" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(Schreibtest)' != 'true'">
+    <DefaultItemExcludes>$(DefaultItemExcludes);Schreiben/**</DefaultItemExcludes>
+  </PropertyGroup>
+
   <ItemGroup>
     <!-- Red Hat Text und Red Hat Display, Lizenz OFL 1.1 (Schriften/OFL.txt). -->
     <AvaloniaResource Include="Schriften/**" />

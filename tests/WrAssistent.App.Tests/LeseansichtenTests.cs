@@ -17,7 +17,7 @@ public sealed class LeseansichtenTests
 {
     private static readonly Eckdaten Fuenfzehn = new("lv-15", "lv-5", 4, 14500, 0.92m, false, false);
 
-    private static async Task Bis(Func<bool> erreicht)
+    internal static async Task Bis(Func<bool> erreicht)
     {
         for (var i = 0; i < 400 && !erreicht(); i++)
         {
@@ -28,7 +28,7 @@ public sealed class LeseansichtenTests
         Assert.True(erreicht());
     }
 
-    private static void Halte(Window fenster, string name)
+    internal static void Halte(Window fenster, string name)
     {
         var hoehe = fenster.Height;
         var rolle = fenster.Finde<ScrollViewer>("Rolle");

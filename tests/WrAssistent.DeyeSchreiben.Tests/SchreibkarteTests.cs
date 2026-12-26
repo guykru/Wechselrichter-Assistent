@@ -65,4 +65,14 @@ public class SchreibkarteTests
     public void Batteriegrenzen_mit_Quelle() => Assert.Equal(
         [("SE-G5.1 Pro-B", "lv-5", 50, 50), ("SE-F16-A", "lv-16", 95, 157)],
         Karte.Batterien.Select(b => (b.Typenschild, b.BatterieId, b.LadenJeModulA, b.EntladenJeModulA)));
+
+    [Theory]
+    [InlineData("solarverkauf", "ein", 1)]
+    [InlineData("solarverkauf", null, 7)]
+    [InlineData("wochentage", "alle ein", 0x01FF)]
+    [InlineData("batterie.schwach", "10", 10)]
+    [InlineData("nutzungszeiten.soc", "12", 12, 12, 12, 12, 12, 12)]
+    [InlineData("nutzungszeiten.soc", null, 12, 12, 20, 12, 12, 12)]
+    public void Regelwert(string id, string? wert, params int[] roh) => Assert.Equal(wert,
+        Schreibkarte.Eingebettet.Register.Single(e => e.Id == id).Regelwert([.. roh.Select(r => (ushort)r)]));
 }
