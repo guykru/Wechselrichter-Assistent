@@ -4,7 +4,7 @@ namespace WrAssistent.Kern.Tests;
 
 public class AbhaengigkeitTests
 {
-    // Neue Projekte unter src/ hier eintragen. Fehlt eine Assembly, schlägt das Laden fehl.
+    // Neue Projekte unter src/ hier eintragen, sonst schlägt Kein_Netzwerkcode fehl.
     private static readonly string[] EigeneAssemblies =
     [
         "WrAssistent.Kern",
@@ -18,6 +18,15 @@ public class AbhaengigkeitTests
     [
         "System.Net.Http",
         "System.Net.Sockets",
+        "System.Net.Requests",
+        "System.Net.WebClient",
+        "System.Net.Mail",
+        "System.Net.WebSockets.Client",
+        "System.Net.Ping",
+        "System.Net.NameResolution",
+        "System.Net.Quic",
+        "System.Net.Security",
+        "System.Net.HttpListener",
     ];
 
     [Fact]
@@ -32,6 +41,8 @@ public class AbhaengigkeitTests
     [Fact]
     public void Kein_Netzwerkcode()
     {
+        Assert.Empty(Projektordner().Except(EigeneAssemblies));
+
         var verstoesse =
             from eigene in EigeneAssemblies
             from verweis in Verweise(eigene)
@@ -39,6 +50,24 @@ public class AbhaengigkeitTests
             select $"{eigene} -> {verweis}";
 
         Assert.Empty(verstoesse);
+    }
+
+    // Ordner unter src/ mit einer Projektdatei, gesucht ab dem Ordner der Projektmappe.
+    private static List<string> Projektordner()
+    {
+        var wurzel = new DirectoryInfo(AppContext.BaseDirectory);
+        while (wurzel is not null && !File.Exists(Path.Combine(wurzel.FullName, "WrAssistent.sln")))
+        {
+            wurzel = wurzel.Parent;
+        }
+
+        Assert.NotNull(wurzel);
+        var ordner = Directory.GetDirectories(Path.Combine(wurzel.FullName, "src"))
+            .Where(pfad => Directory.EnumerateFiles(pfad, "*.csproj").Any())
+            .Select(pfad => Path.GetFileName(pfad))
+            .ToList();
+        Assert.NotEmpty(ordner);
+        return ordner;
     }
 
     private static IEnumerable<string> Verweise(string assembly) =>
