@@ -275,8 +275,169 @@ public sealed class SicherungAnsichtTests : IDisposable
         await Warte(() => m.Titel == "Das letzte Backup ist nicht mehr da");
     }
 
+    // Der Lauf endet erst, während die App schliesst. Sein Ergebnis darf nicht verschwinden.
+    [AvaloniaTheory]
+    [InlineData(true, "Backup unvollständig")]
+    [InlineData(false, "Sicherung fehlgeschlagen")]
+    public async Task Ergebnis_beim_Schliessen_geht_nicht_verloren(bool erfolg, string kopf)
+    {
+        await Richte();
+        _uhr.Vor(TimeSpan.FromHours(1));
+        using var weiter = new ManualResetEventSlim();
+        var dienste = _t.Haupt.Dienste;
+        Backup.Erstelle = (_, _) =>
+        {
+            weiter.Wait(TimeSpan.FromSeconds(10));
+            if (!erfolg)
+            {
+                return new SicherungsErgebnis(false, null, 0, "Kein Datenträger");
+            }
+
+            dienste.Einstellungen.Setze(Sicherung.SchluesselLetzteSicherung, _uhr.GetUtcNow().ToString("O"));
+            return new SicherungsErgebnis(true, Dateien()[0], 0, null, ["Ein Foto fehlt."]);
+        };
+        _ = Backup.Sichere();
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(300);
+            weiter.Set();
+        }, TestContext.Current.CancellationToken);
+
+        _t.StarteNeu();
+
+        Assert.Equal((kopf, false), (_t.Haupt.Sicherung.Text, _t.Haupt.Sicherung.Gesichert));
+    }
+
+    // Die Sicherung hat ihre Zeit noch notiert, die Einzelheiten fehlen: Vielleicht gab es Warnungen.
     [AvaloniaFact]
-    public async Task Fehlende_Fotos_stehen_beim_Backup()
+    public async Task Backup_ohne_Einzelheiten_gibt_keine_Entwarnung()
+    {
+        await Richte();
+        _uhr.Vor(TimeSpan.FromMinutes(5));
+        _t.Haupt.Dienste.Einstellungen.Setze(Sicherung.SchluesselLetzteSicherung, _uhr.GetUtcNow().ToString("O"));
+        _t.StarteNeu();
+
+        var m = Oeffne();
+        await Warte(() => m.Titel != "Stand wird geprüft …");
+        Assert.Equal("Unklar, ob alles gesichert ist", m.Titel);
+        Assert.False(_t.Haupt.Sicherung.Gesichert);
+
+        // Beim Start holt die App das Backup gleich nach.
+        _t.Zeige();
+        await Warte(() => !Backup.Laeuft && _t.Haupt.Sicherung.Gesichert);
+    }
+
+    [AvaloniaFact]
+    public async Task Kopfzeile_folgt_Daten_und_Zielordner()
+    {
+        var anlage = _t.Lege();
+        await Richte();
+        _t.Zeige();
+        await Warte(() => _t.Haupt.Sicherung == new Sicherungsstand("Backup heute, 12:00", true));
+
+        _t.Speicher.SetzeSchritt(anlage.Id, "sperre", Schrittstand.Erledigt);
+        _t.Haupt.OeffneAnlage(anlage.Id);
+        await Warte(() => _t.Haupt.Sicherung == new Sicherungsstand("Geändert seit dem Backup", false));
+
+        _uhr.Vor(TimeSpan.FromMinutes(1));
+        await Backup.Sichere();
+        await Warte(() => _t.Haupt.Sicherung.Gesichert);
+
+        // Ein Wert, der als Vorschlag für die nächste Anlage gemerkt ist, gehört auch dazu.
+        _t.Haupt.Dienste.Vorgaben.Speichere(new Vorgabe("lv-15", "lv-5", 4, "batterie.ladestrom", "180", _uhr.GetUtcNow()));
+        _t.Haupt.OeffneBereich(BereichId.Anlagen);
+        await Warte(() => _t.Haupt.Sicherung.Text == "Geändert seit dem Backup");
+
+        _uhr.Vor(TimeSpan.FromMinutes(1));
+        await Backup.Sichere();
+        await Warte(() => _t.Haupt.Sicherung.Gesichert);
+        Directory.Move(_ziel, _ziel + "-weg");
+        var m = Oeffne();
+        await Warte(() => _t.Haupt.Sicherung == new Sicherungsstand("Backup-Ordner nicht erreichbar", false));
+        Assert.Equal("Der Backup-Ordner ist nicht erreichbar", m.Titel);
+
+        Directory.Move(_ziel + "-weg", _ziel);
+        File.Delete(Backup.Stand.Pfad!);
+        m = Oeffne();
+        await Warte(() => _t.Haupt.Sicherung == new Sicherungsstand("Letztes Backup fehlt", false));
+        Assert.Equal("Das letzte Backup ist nicht mehr da", m.Titel);
+    }
+
+    [AvaloniaFact]
+    public async Task Ohne_Vergleich_entsteht_das_Backup_trotzdem()
+    {
+        await Richte();
+        using (var verbindung = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={_t.Pfad};Pooling=False"))
+        {
+            verbindung.Open();
+            using var befehl = verbindung.CreateCommand();
+            befehl.CommandText = "ALTER TABLE vorgaben RENAME TO weg";
+            befehl.ExecuteNonQuery();
+        }
+
+        var laeufe = 0;
+        Backup.Erstelle = (_, _) =>
+        {
+            laeufe++;
+            return new SicherungsErgebnis(true, Dateien()[0], 0, null);
+        };
+        await Backup.Sichere();
+        var m = Oeffne();
+        await Warte(() => m.Titel == "Unklar, ob alles gesichert ist");
+
+        Assert.Equal(1, laeufe);
+        Assert.Null(Backup.Stand.Fehler);
+        Assert.False(_t.Haupt.Sicherung.Gesichert);
+    }
+
+    [AvaloniaFact]
+    public async Task Fehler_der_Ordnerauswahl_steht_auf_der_Seite()
+    {
+        _t.Haupt.Dialoge = new Testdialoge { Wirft = new InvalidOperationException("Auswahl kaputt") };
+        var m = Oeffne();
+
+        await m.WaehleOrdnerCommand.ExecuteAsync(null);
+
+        Assert.Contains("Auswahl kaputt", m.Ordnerfehler);
+    }
+
+    // Ohne Tresor gilt das Passwort nur für diese Sitzung. Ein Wiederherstellen beendet sie nicht.
+    [AvaloniaFact]
+    public async Task Wiederherstellen_behaelt_das_Passwort_und_nennt_fehlende_Fotos()
+    {
+        _tresor.Defekt = true;
+        LegeMitFehlendemFoto();
+        Backup.MerkePasswort(Passwort);
+        Backup.SetzeZielordner(_ziel);
+        await Backup.Sichere();
+        var m = Oeffne();
+        var fenster = _t.Zeige();
+        await Warte(() => m.Dateien.Count == 1);
+        m.Dateien[0].Wiederherstellen.Execute(null);
+        await Warte(() => m.Bestaetigung is not null);
+        Assert.Contains("1 Foto fehlt schon in der Sicherung", m.Bestaetigung!.Text);
+
+        var alt = _t.Haupt;
+        m.BestaetigenCommand.Execute(null);
+        await Warte(() => fenster.DataContext is HauptModell neu && neu != alt);
+        _t.Uebernimm();
+
+        Assert.True(Backup.IstEingerichtet);
+        Assert.True(Backup.PasswortNurSitzung);
+        Assert.Contains("1 Foto fehlt schon in der Sicherung", _t.Haupt.Meldung);
+    }
+
+    [AvaloniaFact]
+    public void Reste_einer_Wiederherstellung_stehen_beim_Start()
+    {
+        var arbeit = Directory.CreateDirectory(Path.Combine(_t.Ordner, "wiederherstellung-arbeit")).FullName;
+
+        var fenster = _t.Zeige();
+
+        Assert.Contains(fenster.Texte(), x => x.Contains(arbeit));
+    }
+
+    private void LegeMitFehlendemFoto()
     {
         var anlage = _t.Lege();
         var bild = Path.Combine(_t.Ordner, "test.png");
@@ -284,6 +445,12 @@ public sealed class SicherungAnsichtTests : IDisposable
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
         var foto = _t.Haupt.Dienste.Fotos.Importiere(anlage.Id, "netzcode", bild);
         File.Delete(_t.Haupt.Dienste.Fotos.Pfad(foto));
+    }
+
+    [AvaloniaFact]
+    public async Task Fehlende_Fotos_stehen_beim_Backup()
+    {
+        LegeMitFehlendemFoto();
         await Richte();
 
         // Auch nach einem Neustart.
@@ -417,7 +584,7 @@ public sealed class SicherungAnsichtTests : IDisposable
         _t.Uebernimm();
 
         Assert.Equal("Bleibt", _t.Speicher.Alle().Single().Name);
-        Assert.Contains("nicht wiederhergestellt", _t.Haupt.Meldung);
+        Assert.Contains("Beim Wiederherstellen gab es einen Fehler", _t.Haupt.Meldung);
         Assert.Contains("ist nicht da", _t.Haupt.Meldung);
     }
 

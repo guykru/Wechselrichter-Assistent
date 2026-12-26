@@ -26,7 +26,7 @@ Bereiche stehen in der Kopfzeile, Reiter bei einer Anlage. Beide kommen in `Regi
 - Wer Textfelder hat, setzt `IMitEingaben` um und prüft beim Tippen nur. Der Rahmen ruft `UebernimmEingaben()` auf, wenn ein Textfeld den Fokus verliert, bei Enter und vor jedem Verlassen und Schliessen. Sonst bliebe von «108» die gültige «10» gespeichert.
 - Der Rahmen bietet `OeffneAnlage`, `OeffneReiter`, `OeffneBereich`, `Frage` (Rückfrage über der Seite), `Meldung` (Hinweis oben) und `Sicherung` (Stand in der Kopfzeile).
 - `AnlageModell` liefert `Eckdaten`, `Schritte`, `Sollwerte` und `Fortschritt` der offenen Anlage. Eckdaten sind nach jeder Auswahl und nach dem Verlassen eines Textfelds gespeichert, sofern sie gültig sind.
-- `haupt.Backup` erstellt die Sicherungen und kennt den Stand. Die Kopfzeile folgt ihm. Gestartet wird die tägliche Sicherung vom Fenster (`Backup.Pruefe`, beim Start und jede Minute).
+- `haupt.Backup` erstellt die Sicherungen und kennt den Stand. Die Kopfzeile folgt ihm. Gestartet wird die tägliche Sicherung vom Fenster (`Backup.Pruefe`, beim Start und jede Minute). `Daten` und `Ziel` sagen, ob seither etwas geändert wurde und ob die Datei noch da ist. Der Haken in der Kopfzeile verlangt beides.
 - `haupt.Dialoge` öffnet die Auswahl für Dateien, Fotos und Ordner, in Tests ist es `Testdialoge`. Dateien zum Weitergeben schreibt `Dateiablage`, erst daneben und dann an ihren Platz.
 - Sollwerte, Schritte und Prüfung immer über `Auswahl` holen, nie direkt vom Herstellermodul: Neue Anlagen beginnen mit unvollständigen Eckdaten.
 - Entscheide immer über `Dienste.Entscheide.Gueltige` lesen, nie direkt aus der Datenbank: Ein Entscheid gilt nur für den Istwert und den Sollwert, zu denen er getroffen wurde.

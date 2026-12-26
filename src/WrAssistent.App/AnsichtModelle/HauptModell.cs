@@ -42,7 +42,13 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
         Bereiche = [.. _bereiche.Select(b => new NavigationsEintrag(b.Id, b.Name, OeffneBereich))];
         Backup = new Backupdienst(dienste);
         Sicherung = Backup.Kopf;
-        Backup.PropertyChanged += (_, _) => Sicherung = Backup.Kopf;
+        Backup.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Backupdienst.Kopf))
+            {
+                Sicherung = Backup.Kopf;
+            }
+        };
         ZeigeBereich(_bereiche[0].Id);
     }
 
@@ -50,10 +56,10 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     public Backupdienst Backup { get; }
 
     /// <summary>
-    /// Ersetzt alle Daten durch eine Sicherung, Datei und Passwort. Das macht das Fenster, weil dafür auch
+    /// Ersetzt alle Daten durch eine Sicherung, Datei, Passwort und Anzahl fehlender Fotos. Das macht das Fenster, weil dafür auch
     /// dieses Modell geschlossen wird.
     /// </summary>
-    public Action<string, string>? StelleWiederHer { get; set; }
+    public Action<string, string, int>? StelleWiederHer { get; set; }
 
     public Dienste Dienste { get; }
 
