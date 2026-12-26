@@ -212,10 +212,44 @@ public sealed class AuslesenModellTests : IAsyncDisposable
         Assert.Contains("DYDA_WiBLE_1.7", m.Testbericht);
         Assert.DoesNotContain("127.0.0.1", m.Testbericht);
 
-        // Beim nächsten Öffnen steht alles noch da.
-        using var nochmals = new AuslesenModell(_t.Haupt, _t.Haupt.Gewaehlt!, zugang);
+        // Auch nach einem Neustart der App steht alles noch da.
+        _t.StarteNeu();
+        using var nochmals = new AuslesenModell(_t.Haupt, _t.Oeffne(anlage), Zugang());
         Assert.Equal(($"{DeyeAttrappe.Serie}", "DYDA_WiBLE_1.7", "127.0.0.1"),
             (nochmals.SerieText, nochmals.FirmwareText, nochmals.IpText));
+    }
+
+    // Wer Angaben eintippt und dann sucht, soll sie nicht nochmals eintippen müssen, auch wenn nichts antwortet.
+    [Fact]
+    public async Task Angaben_bleiben_auch_ohne_Fund()
+    {
+        var anlage = _t.Lege(Fuenfzehn);
+        var m = Oeffne(anlage, Zugang());
+        (m.IpText, m.SerieText, m.AdresseText, m.FirmwareText) = ("192.168.1.20", "4294967295", "7", "1.6");
+        m.ArtWahl = m.Arten.Single(a => a.Id == "Solarman");
+        m.ModellWahl = m.Modelle.Single(w => w.Id == "lv-15");
+
+        await m.SucheCommand.ExecuteAsync(null);
+
+        _t.StarteNeu();
+        using var nochmals = new AuslesenModell(_t.Haupt, _t.Oeffne(anlage), Zugang());
+        Assert.Equal(("192.168.1.20", "4294967295", "7", "1.6", "Solarman", "lv-15"),
+            (nochmals.IpText, nochmals.SerieText, nochmals.AdresseText, nochmals.FirmwareText,
+                nochmals.ArtWahl.Id, nochmals.ModellWahl.Id));
+    }
+
+    // Lassen sich die Angaben nicht speichern, soll das Auslesen trotzdem gehen.
+    [Fact]
+    public async Task Ohne_Ablage_wird_trotzdem_gelesen()
+    {
+        var anlage = _t.Lege(Fuenfzehn);
+        var m = Oeffne(anlage);
+        _t.Speicher.Loesche(anlage.Id);
+
+        await m.SucheCommand.ExecuteAsync(null);
+
+        Assert.StartsWith("Die Angaben zur Verbindung sind nicht gespeichert: ", _t.Haupt.Meldung);
+        Assert.Equal(15, m.Zeilen.Count);
     }
 
     [Fact]

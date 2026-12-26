@@ -25,7 +25,7 @@ public sealed partial class LiveModell : ObservableObject, IDisposable
         _haupt = haupt;
         _zugang = zugang;
         _takt = takt ?? TimeSpan.FromSeconds(5);
-        var angaben = zugang.Bekannt(anlage.Id);
+        var angaben = haupt.Dienste.Anlagen.Verbindungsangaben(anlage.Id);
         BrauchtVerbindung = angaben?.Ip is null;
         Lauf = BrauchtVerbindung ? Task.CompletedTask : Laufe(angaben!);
     }

@@ -32,7 +32,7 @@ public sealed class LiveModellTests : IDisposable
         var zugang = AuslesenModellTests.Zugang(modbus: geraet);
         if (bekannt)
         {
-            zugang.Merke(anlage.Id, new Verbindungsangaben(IPAddress.Loopback));
+            _t.Speicher.MerkeVerbindung(anlage.Id, new Verbindungsangaben(IPAddress.Loopback));
         }
 
         return new LiveModell(_t.Haupt, anlage, zugang, TimeSpan.FromMilliseconds(50));
