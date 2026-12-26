@@ -1,0 +1,59 @@
+{
+  "version": "1.0",
+  "modelle": [
+    { "id": "lv-12", "name": "Deye 12 kW Niedervolt", "leistungKw": 12, "art": "niedervolt", "geraeteMaxA": 240, "quelle": { "dokument": "Deye-Unterlagen", "stelle": "Gerätegrenze" }, "status": "bestätigt" },
+    { "id": "lv-15", "name": "Deye 15 kW Niedervolt", "leistungKw": 15, "art": "niedervolt", "geraeteMaxA": 280, "quelle": { "dokument": "Deye-Unterlagen", "stelle": "Gerätegrenze" }, "status": "bestätigt" },
+    { "id": "hv-20", "name": "Deye 20 kW Hochvolt", "leistungKw": 20, "art": "hochvolt", "geraeteMaxA": 50, "quelle": { "dokument": "Deye-Unterlagen", "stelle": "Gerätegrenze" }, "status": "bestätigt" },
+    { "id": "hv-30", "name": "Deye 30 kW Hochvolt", "leistungKw": 30, "art": "hochvolt", "geraeteMaxA": 50, "quelle": { "dokument": "Deye-Unterlagen", "stelle": "Gerätegrenze" }, "status": "bestätigt" },
+    { "id": "hv-50", "name": "Deye 50 kW Hochvolt", "leistungKw": 50, "art": "hochvolt", "geraeteMaxA": 50, "quelle": { "dokument": "Deye-Unterlagen", "stelle": "Gerätegrenze" }, "status": "bestätigt" }
+  ],
+  "batterien": [
+    { "id": "lv-5", "name": "5.1 kWh Niedervolt", "art": "niedervolt", "kapazitaetAh": 100, "quelle": { "dokument": "PDF", "stelle": "S. 2" }, "status": "bestätigt" },
+    { "id": "lv-16", "name": "16 kWh Niedervolt", "art": "niedervolt", "kapazitaetAh": 314, "quelle": { "dokument": "Datenblatt", "stelle": "SE-F16" }, "status": "offen" },
+    { "id": "hv-5", "name": "5.1 kWh Hochvolt", "art": "hochvolt", "kapazitaetAh": 100, "quelle": { "dokument": "PDF", "stelle": "S. 2" }, "status": "bestätigt" }
+  ],
+  "regeln": [
+    { "id": "batterie.kapazitaet", "einheit": "Ah", "quelle": { "dokument": "PDF", "stelle": "S. 2" }, "status": "bestätigt", "wert": { "art": "nach-batterieart", "niedervolt": { "art": "module-mal-ah" }, "hochvolt": { "art": "festwert", "text": "100" } } },
+    { "id": "batterie.ladestrom", "einheit": "A", "quelle": { "dokument": "PDF", "stelle": "S. 2, Antwort 4" }, "status": "bestätigt",
+      "wert": { "art": "stromtabelle", "eintraege": [
+      { "modell": "lv-12", "batterie": "lv-5", "module": 2, "ampere": 100, "quelle": { "dokument": "PDF", "stelle": "S. 2" }, "status": "bestätigt" },
+      { "modell": "lv-12", "batterie": "lv-5", "module": 4, "ampere": 240, "quelle": { "dokument": "Antwort", "stelle": "4" }, "status": "bestätigt" },
+      { "modell": "hv-30", "batterie": "hv-5", "ampere": 37, "quelle": { "dokument": "PDF", "stelle": "S. 2" }, "status": "bestätigt" },
+      { "modell": "hv-50", "batterie": "hv-5", "ampere": 50, "quelle": { "dokument": "PDF", "stelle": "S. 2" }, "status": "bestätigt" }
+    ] } },
+    { "id": "batterie.entladestrom", "einheit": "A", "quelle": { "dokument": "PDF", "stelle": "S. 2, Antwort 4" }, "status": "bestätigt", "wert": { "art": "wie-regel", "regel": "batterie.ladestrom" } },
+    { "id": "batterie.typ", "quelle": { "dokument": "PDF", "stelle": "S. 2" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "Lithium" } },
+    { "id": "batterie.aktivieren", "quelle": { "dokument": "PDF", "stelle": "S. 2" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "aus" } },
+    { "id": "netzladung.aktiv", "quelle": { "dokument": "PDF", "stelle": "S. 2" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "ein" } },
+    { "id": "netzladung.strom.inbetriebnahme", "einheit": "A", "quelle": { "dokument": "PDF", "stelle": "S. 2" }, "status": "bestätigt", "wert": { "art": "nach-batterieart", "niedervolt": { "art": "wie-regel", "regel": "batterie.ladestrom" }, "hochvolt": { "art": "festwert", "text": "10" } } },
+    { "id": "netzladung.strom.betrieb", "einheit": "A", "quelle": { "dokument": "PDF", "stelle": "S. 2" }, "status": "bestätigt", "wert": { "art": "wie-regel", "regel": "batterie.ladestrom" } },
+    { "id": "netzsignal", "quelle": { "dokument": "Antwort", "stelle": "14" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "ein" } },
+    { "id": "batterie.schwach", "einheit": "%", "quelle": { "dokument": "PDF", "stelle": "S. 3" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "10" } },
+    { "id": "arbeitsmodus", "quelle": { "dokument": "PDF", "stelle": "S. 4" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "Zero Export To CT" } },
+    { "id": "solarverkauf", "quelle": { "dokument": "PDF", "stelle": "S. 4" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "ein" } },
+    { "id": "lastzuerst", "quelle": { "dokument": "PDF", "stelle": "S. 4" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "ein" } },
+    { "id": "solar.max", "einheit": "Wp", "quelle": { "dokument": "PDF", "stelle": "S. 4" }, "status": "bestätigt", "wert": { "art": "wp-aus-eckdaten" } },
+    { "id": "nutzungszeiten.soc", "einheit": "%", "quelle": { "dokument": "PDF", "stelle": "S. 5, Antwort 6" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "12" } },
+    { "id": "nutzungszeiten.netz", "quelle": { "dokument": "PDF", "stelle": "S. 5" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "alle ein" } },
+    { "id": "wochentage", "quelle": { "dokument": "PDF", "stelle": "S. 5" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "alle ein" } },
+    { "id": "netzcode", "quelle": { "dokument": "PDF", "stelle": "S. 6" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "EN50549_1_Switzerland" } },
+    { "id": "netz.phase", "quelle": { "dokument": "PDF", "stelle": "S. 6" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "0/240/120" } },
+    { "id": "netz.spannung", "einheit": "V", "quelle": { "dokument": "PDF", "stelle": "S. 6" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "230/400" } },
+    { "id": "pf", "quelle": { "dokument": "PDF", "stelle": "S. 6" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "1.000" } },
+    { "id": "qu.aktiv", "quelle": { "dokument": "PDF", "stelle": "S. 7" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "ein" } },
+    { "id": "qu.q1", "einheit": "%", "quelle": { "dokument": "PDF", "stelle": "S. 7" }, "status": "bestätigt",
+      "wert": { "art": "cosphi", "eintraege": [
+      { "cosPhi": "0.90", "wert": "49", "quelle": { "dokument": "PDF", "stelle": "S. 7" }, "status": "bestätigt" },
+      { "cosPhi": "0.92", "wert": "43.6", "quelle": { "dokument": "PDF", "stelle": "S. 7" }, "status": "bestätigt" },
+      { "cosPhi": "0.95", "wert": "33", "quelle": { "dokument": "PDF", "stelle": "S. 7" }, "status": "bestätigt" }
+    ] } },
+    { "id": "qu.q4", "einheit": "%", "quelle": { "dokument": "PDF", "stelle": "S. 7, Minus bei 0.90 und 0.95 abgeleitet" }, "status": "bestätigt",
+      "wert": { "art": "cosphi", "eintraege": [
+      { "cosPhi": "0.90", "wert": "-49", "quelle": { "dokument": "PDF", "stelle": "S. 7, Minus abgeleitet" }, "status": "bestätigt" },
+      { "cosPhi": "0.92", "wert": "-43.6", "quelle": { "dokument": "PDF", "stelle": "S. 7" }, "status": "bestätigt" },
+      { "cosPhi": "0.95", "wert": "-33", "quelle": { "dokument": "PDF", "stelle": "S. 7, Minus abgeleitet" }, "status": "bestätigt" }
+    ] } },
+    { "id": "signalinsel", "quelle": { "dokument": "PDF", "stelle": "S. 8" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "ein" } },
+    { "id": "modbus.adresse", "quelle": { "dokument": "PDF", "stelle": "S. 9" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "01" } }
+  ]
+}

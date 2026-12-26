@@ -4,4 +4,8 @@
     <ProjectReference Include="../WrAssistent.Kern/WrAssistent.Kern.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="regeln/deye-regeln.json" LogicalName="deye-regeln.json" />
+  </ItemGroup>
+
 </Project>
