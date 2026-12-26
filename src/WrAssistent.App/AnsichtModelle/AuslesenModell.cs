@@ -266,6 +266,7 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
             return;
         }
 
+        var bisher = (_anlage.Seriennummer, _anlage.Firmware);
         _anlage.Seriennummer = geraet.Seriennummer;
         if (ersetzt)
         {
@@ -273,8 +274,16 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
         }
 
         _anlage.UebernimmEingaben();
-        Seriennummerwarnung = null;
         MeldeSpeicherfehler();
+        if (Seriennummern.Warnung(_anlage.Gespeichert.Seriennummer, geraet.Seriennummer) is null)
+        {
+            Seriennummerwarnung = null;
+        }
+        else
+        {
+            // Nicht gespeichert: Es bleibt gesperrt, auch beim nächsten Auslesen.
+            (_anlage.Seriennummer, _anlage.Firmware) = bisher;
+        }
     }
 
     // Der Fehler selbst steht nur auf der Seite «Anlage».
@@ -292,13 +301,20 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
         var gewaehlt = Zeilen.Where(z => z is { Uebernehmen: true, Wert: not null }).ToList();
         var unklar = Zeilen.Where(z => z.Unklar).ToList();
         IReadOnlyList<Lesezeile> alt;
+        IReadOnlyList<Schritt> geoeffnet;
         Uebernommen = null;
         try
         {
-            var bisher = _haupt.Dienste.Anlagen.Istwerte(_anlage.Id).ToDictionary(i => i.SollwertId, i => i.Wert);
+            var bisher = _haupt.Dienste.Anlagen.Istwerte(_anlage.Id).ToDictionary(i => i.SollwertId);
             alt = [.. Zeilen.Where(z => z.Zustand == Lesezustand.NichtGelesen && bisher.ContainsKey(z.SollwertId))];
 
-            // Zuerst löschen: Scheitert danach etwas, steht wenigstens kein überholter Wert mehr als geprüft da.
+            // Noch vor den Werten: Nie darf die Einrichtung als fertig gelten, wenn ein Wert fehlt oder unbegründet abweicht.
+            var begruendet = Begruendete();
+            geoeffnet = _anlage.OeffneSchritte([.. unklar.Concat(gewaehlt.Where(z => z.Zustand == Lesezustand.Abweichung
+                && !(begruendet.Contains(z.SollwertId) && Gleich(bisher.GetValueOrDefault(z.SollwertId), z.Wert))))
+                .Select(z => z.SollwertId)]);
+
+            // Dann löschen: Scheitert danach etwas, steht wenigstens kein überholter Wert mehr als geprüft da.
             foreach (var zeile in unklar)
             {
                 _haupt.Dienste.Entscheide.SetzeZurueck(_anlage.Id, zeile.SollwertId);
@@ -307,13 +323,20 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
 
             foreach (var zeile in gewaehlt)
             {
-                if (bisher.GetValueOrDefault(zeile.SollwertId) != zeile.Wert)
+                var ist = bisher.GetValueOrDefault(zeile.SollwertId);
+                if (!Gleich(ist, zeile.Wert))
                 {
                     _haupt.Dienste.Entscheide.SetzeZurueck(_anlage.Id, zeile.SollwertId);
                 }
+                else if (ist!.Herkunft == Herkunft.Abgetippt)
+                {
+                    // Das Gerät bestätigt die Eingabe, ersetzt sie aber nicht.
+                    continue;
+                }
 
-                _haupt.Dienste.Anlagen.SpeichereIstwert(new Istwert(_anlage.Id, zeile.SollwertId, zeile.Wert!,
-                    _haupt.Dienste.Jetzt, Herkunft.Ausgelesen));
+                // «10.0» statt «10» ist derselbe Wert, ein Entscheid dazu bleibt.
+                _haupt.Dienste.Anlagen.SpeichereIstwert(new Istwert(_anlage.Id, zeile.SollwertId,
+                    Gleich(ist, zeile.Wert) ? ist!.Wert : zeile.Wert!, _haupt.Dienste.Jetzt, Herkunft.Ausgelesen));
             }
         }
         catch (Exception e) when (HauptModell.IstSpeicherfehler(e))
@@ -349,6 +372,8 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
         {
             gewaehlt.Count == 1 ? "1 Wert übernommen." : $"{gewaehlt.Count} Werte übernommen.",
             unklar.Count == 0 ? "" : $"Kein eindeutiger Wert, gilt als nicht geprüft: {Namen(unklar)}.",
+            geoeffnet.Count == 0 ? ""
+                : $"In der Einrichtung wieder offen: {string.Join(", ", geoeffnet.Select(s => $"{s.Nr} {s.Titel}"))}.",
             alt.Count == 0 ? "" : $"Nicht gelesen, der alte Wert bleibt: {Namen(alt)}.",
         }.Where(t => t.Length > 0));
 
@@ -358,6 +383,19 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
         // «A» oder «Batt» ist erst mit der Seite eindeutig.
         static string Namen(IEnumerable<Lesezeile> zeilen) => string.Join("; ", zeilen.Select(z => $"{z.Seite}, {z.Feld}"));
     }
+
+    // Sollwerte, bei denen zum gespeicherten Wert eine Begründung für die Abweichung steht.
+    private HashSet<string> Begruendete()
+    {
+        var dienste = _haupt.Dienste;
+        var anlage = _anlage.Gespeichert;
+        return dienste.Entscheide.Gueltige(anlage.Id, Auswahl.Berechne(dienste.Modul, anlage.Eckdaten),
+                Pruefstand.Lies(dienste, anlage)?.Vorschlaege ?? [])
+            .Where(e => e.Value.Entscheid == Entscheid.Abgelehnt).Select(e => e.Key).ToHashSet(StringComparer.Ordinal);
+    }
+
+    private static bool Gleich(Istwert? ist, string? wert) =>
+        ist is not null && wert is not null && Werteingabe.Gleich(ist.Wert, wert);
 
     /// <summary>Wo der Testbericht liegt, oder warum er nicht gespeichert ist.</summary>
     [ObservableProperty]
@@ -649,7 +687,7 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
                 : ungeprueft.Contains(w.SollwertId) || !bestaetigt ? Lesezustand.KeinVergleich
                 : Lesezustand.Stimmt;
             var ist = erfasst.GetValueOrDefault(w.SollwertId);
-            var vonHand = ist is { Herkunft: Herkunft.Abgetippt } && ist.Wert != wert;
+            var vonHand = ist is { Herkunft: Herkunft.Abgetippt } && !Gleich(ist, wert);
             var (seite, feld) = orte.GetValueOrDefault(w.SollwertId, ("", w.SollwertId));
             return new Lesezeile(w.SollwertId, feld, seite, wert,
                 wert is null ? "–" : Anzeige.Wert(wert, w.Einheit),
@@ -663,7 +701,7 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
         {
             if (ist is null || (w.Stand == Lesestand.Gelesen && !vonHand))
             {
-                return "";
+                return ist?.Herkunft == Herkunft.Abgetippt ? "Von Hand erfasst, stimmt mit dem Gerät überein." : "";
             }
 
             var text = $"{(vonHand ? "Von Hand erfasst" : "Früher ausgelesen")}: {Anzeige.Wert(ist.Wert, w.Einheit)}";
