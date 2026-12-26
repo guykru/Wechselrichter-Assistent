@@ -226,6 +226,28 @@ public sealed class SicherungTests : IDisposable
     }
 
     [Fact]
+    public void Eigene_alte_Reste_im_Zielordner_werden_weggeraeumt()
+    {
+        var rest = $"wra-{new string('a', 32)}.tmp";
+        string[] fremde =
+        [
+            "wra-notizen.tmp", $"wra-{new string('a', 31)}.tmp", $"wra-{new string('A', 32)}x.tmp",
+            $"wra-{new string('a', 32)}.tmp.txt",
+        ];
+        foreach (var name in fremde.Append(rest))
+            File.WriteAllText(Path.Combine(_ziel, name), "Rest");
+        _uhr.Jetzt = DateTimeOffset.UtcNow;
+        Erfolgreich();
+        Assert.True(File.Exists(Path.Combine(_ziel, rest))); // könnte noch in Arbeit sein
+
+        _uhr.Jetzt = DateTimeOffset.UtcNow.AddDays(2);
+        Erfolgreich();
+
+        Assert.False(File.Exists(Path.Combine(_ziel, rest)));
+        Assert.All(fremde, name => Assert.True(File.Exists(Path.Combine(_ziel, name))));
+    }
+
+    [Fact]
     public void Gesperrtes_Foto_ergibt_eine_Meldung()
     {
         var foto = Foto(Anlage().Id);
@@ -238,6 +260,87 @@ public sealed class SicherungTests : IDisposable
 
         Assert.False(ergebnis.Erfolg);
         Assert.Contains(_ziel, ergebnis.Fehler);
+        Assert.Contains(foto.Dateiname, ergebnis.Fehler);
+        Assert.Contains("Testanlage", ergebnis.Fehler);
+        Assert.Empty(Dateien());
+        // Für die Fehlersuche, nicht für die Anzeige.
+        Assert.NotNull(ergebnis.Ursache?.InnerException);
+        Assert.DoesNotContain(Passwort, ergebnis.Ursache.ToString());
+        Assert.DoesNotContain(nameof(ergebnis.Ursache), ergebnis.ToString());
+    }
+
+    [Fact]
+    public void Geschlossene_Datenbank_am_Ende_macht_die_Sicherung_nicht_ungueltig()
+    {
+        Anlage();
+        _sicherung.VorDerPruefung = _ => _db.Dispose(); // die App wird gerade beendet
+
+        var ergebnis = Erfolgreich();
+
+        Assert.Contains("Zeitpunkt", Assert.Single(ergebnis.Warnungen!));
+        Assert.Single(Dateien());
+    }
+
+    [Fact]
+    public void Fehlt_ein_Foto_bleiben_alle_alten_Sicherungen()
+    {
+        var alte = AlteSicherungen(35);
+        var foto = Foto(Anlage().Id);
+        File.Delete(Path.Combine(_fotoOrdner, foto.Dateiname));
+
+        var neu = Path.GetFileName(Erfolgreich().Pfad!);
+
+        Assert.Equal(alte.Append(neu).Order(), Dateien());
+    }
+
+    // Richtig verschlüsselt und mit stimmenden Prüfsummen, aber mit falschem Inhalt.
+    private void Verfaelsche(string pfad, Func<byte[], byte[]> datenbank, int mehrAnlagen)
+    {
+        Dictionary<string, byte[]> inhalt;
+        using (var zip = Oeffne(pfad, Passwort))
+            inhalt = zip.Entries.ToDictionary(e => e.FullName, e => Inhalt(zip, e.FullName));
+        var db = inhalt["daten.db"] = datenbank(inhalt["daten.db"]);
+        var json = System.Text.Json.Nodes.JsonNode.Parse(inhalt["inhalt.json"])!;
+        json["anlagen"] = json["anlagen"]!.GetValue<int>() + mehrAnlagen;
+        json["dateien"]![0]!["groesse"] = db.Length;
+        json["dateien"]![0]!["sha256"] = Convert.ToHexStringLower(SHA256.HashData(db));
+        inhalt["inhalt.json"] = Encoding.UTF8.GetBytes(json.ToJsonString());
+
+        var puffer = new MemoryStream();
+        using (var zip = new ZipArchive(puffer, ZipArchiveMode.Create, leaveOpen: true))
+            foreach (var (name, daten) in inhalt)
+                using (var strom = zip.CreateEntry(name).Open())
+                    strom.Write(daten);
+        using var ziel = File.Create(pfad);
+        SicherungsFormat.Verschluessle(ziel, puffer.ToArray(), Passwort);
+    }
+
+    [Theory]
+    [InlineData("unverändert", null)] // Gegenprobe: Das Umpacken allein stört nicht.
+    [InlineData("beschädigt", "Die Datenbank in der Sicherung ist beschädigt.")]
+    [InlineData("Verzeichnis zählt falsch", "Die Anzahl der Anlagen")]
+    [InlineData("Datenbank zählt falsch", "Die Anzahl der Anlagen")]
+    public void Falscher_Inhalt_faellt_beim_Zuruecklesen_auf(string fall, string? meldung)
+    {
+        Anlage();
+        _sicherung.VorDerPruefung = pfad => Verfaelsche(pfad, db =>
+        {
+            if (fall == "beschädigt")
+                db[39] = 5; // Der Kopf behauptet fünf freie Seiten, es gibt keine.
+            if (fall != "Datenbank zählt falsch")
+                return db;
+            var datei = _ordner.Datei("ohne-anlage.db");
+            File.WriteAllBytes(datei, db);
+            Testordner.Sql(datei, "DELETE FROM anlagen");
+            return File.ReadAllBytes(datei);
+        }, fall == "Verzeichnis zählt falsch" ? 1 : 0);
+
+        var ergebnis = _sicherung.Erstelle(_ziel, Passwort);
+
+        Assert.Equal(meldung is null, ergebnis.Erfolg);
+        if (meldung is null)
+            return;
+        Assert.Contains(meldung, ergebnis.Fehler);
         Assert.Empty(Dateien());
     }
 
@@ -316,8 +419,8 @@ public sealed class SicherungTests : IDisposable
     // Vorhandene Sicherungen, je einen Tag auseinander. Ihr Inhalt spielt beim Aufräumen keine Rolle.
     private List<string> AlteSicherungen(int anzahl)
     {
-        var namen = Enumerable.Range(1, anzahl)
-            .Select(i => $"wra-202601{i:00}-080000.wrsicherung").ToList();
+        var namen = Enumerable.Range(0, anzahl)
+            .Select(i => $"wra-{new DateTime(2026, 1, 1).AddDays(i):yyyyMMdd}-080000.wrsicherung").ToList();
         foreach (var name in namen)
             File.WriteAllText(Path.Combine(_ziel, name), "alt");
         return namen;
