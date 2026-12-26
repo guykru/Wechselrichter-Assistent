@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Reflection;
 using WrAssistent.Attrappe;
 
 namespace WrAssistent.Verbindung.Tests;
@@ -189,6 +190,29 @@ public class LeserTests
         Assert.Equal(0x15, rahmen[35]);
     }
 
+    // Wer die Ansicht «Live» verlässt, schliesst mitten in einer Anfrage.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Schliessen_waehrend_einer_Anfrage(bool solarman)
+    {
+        await using var geraet = new DeyeAttrappe(solarman, Register) { Sende = _ => [] };
+        var leser = await Verbinde(solarman, geraet.Port, 10_000);
+        var uhr = Stopwatch.StartNew();
+
+        var lesen = leser.LiesAsync(98, 3, Ct);
+        var wartend = leser.LiesAsync(98, 3, Ct);
+        await Task.Delay(100, Ct);
+        await leser.DisposeAsync();
+
+        await Assert.ThrowsAsync<VerbindungsFehler>(() => lesen);
+        await Assert.ThrowsAsync<VerbindungsFehler>(() => wartend);
+        await Assert.ThrowsAsync<VerbindungsFehler>(() => leser.LiesAsync(98, 3, Ct));
+        await leser.DisposeAsync();
+        Assert.Single(geraet.Anfragen);
+        Assert.True(uhr.ElapsedMilliseconds < 3000);
+    }
+
     [Fact]
     public async Task Kein_Geraet_am_Port()
     {
@@ -205,7 +229,8 @@ public class LeserTests
     public void Verbindung_kann_nur_lesen()
     {
         var namen = typeof(IRegisterLeser).Assembly.GetTypes()
-            .SelectMany(t => t.GetMethods().Where(m => m.DeclaringType == t))
+            .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.NonPublic
+                | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             .Select(m => m.Name);
         Assert.DoesNotContain(namen, n => n.Contains("Schreib", StringComparison.OrdinalIgnoreCase)
             || n.Contains("Write", StringComparison.OrdinalIgnoreCase));

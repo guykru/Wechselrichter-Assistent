@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -23,6 +24,9 @@ public sealed class LoggerSuche(Suchports? ports = null)
     private static readonly TimeSpan RundrufDauer = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan NachfrageDauer = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan PortFrist = TimeSpan.FromSeconds(1);
+
+    // Ein schlafendes WLAN-Modul verpasst den ersten Versuch.
+    private static readonly TimeSpan Nachsicht = TimeSpan.FromSeconds(4);
 
     private readonly Suchports _ports = ports ?? new Suchports();
 
@@ -93,7 +97,13 @@ public sealed class LoggerSuche(Suchports? ports = null)
     private async Task<Fund?> PruefePortsAsync(IPAddress ip, ConcurrentDictionary<IPAddress, uint?> antworten,
         CancellationToken ct)
     {
-        var offen = await Task.WhenAll(IstOffenAsync(ip, _ports.Solarman, ct), IstOffenAsync(ip, _ports.ModbusTcp, ct));
+        var offen = await OffenePortsAsync(ip, ct);
+        var uhr = Stopwatch.StartNew();
+        while (antworten.ContainsKey(ip) && !offen[0] && !offen[1] && uhr.Elapsed < Nachsicht)
+        {
+            await Task.Delay(500, ct);
+            offen = await OffenePortsAsync(ip, ct);
+        }
 
         // Manche Router leiten den Rundruf nicht weiter. Dann den Logger direkt nach der Nummer fragen.
         if (offen[0] && !antworten.ContainsKey(ip))
@@ -140,6 +150,9 @@ public sealed class LoggerSuche(Suchports? ports = null)
             // Dieses Netz lässt keinen Rundruf zu, die Portsuche läuft trotzdem.
         }
     }
+
+    private Task<bool[]> OffenePortsAsync(IPAddress ip, CancellationToken ct) =>
+        Task.WhenAll(IstOffenAsync(ip, _ports.Solarman, ct), IstOffenAsync(ip, _ports.ModbusTcp, ct));
 
     private static async Task<bool> IstOffenAsync(IPAddress ip, int port, CancellationToken ct)
     {

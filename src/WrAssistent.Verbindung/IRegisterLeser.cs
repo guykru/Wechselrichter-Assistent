@@ -8,6 +8,9 @@ public interface IRegisterLeser : IAsyncDisposable
 
 public class VerbindungsFehler(string meldung, Exception? ursache = null) : Exception(meldung, ursache);
 
+// Port 8899 ist offen, aber ohne die Seriennummer des Loggers antwortet er nicht.
+public sealed class SeriennummerFehlt() : VerbindungsFehler("Für diesen Logger braucht es seine Seriennummer.");
+
 // Das Gerät hat geantwortet, aber die Anfrage abgelehnt.
 public sealed class GeraeteFehler(byte code)
     : VerbindungsFehler($"Das Gerät lehnt die Anfrage ab (Modbus-Fehler {code}).")

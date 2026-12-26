@@ -38,8 +38,48 @@ public sealed class Ausleser(Registerkarte karte, IReadOnlyList<Modell> modelle)
     public async Task<Livewerte> LiveAsync(IRegisterLeser leser, Geraet geraet, CancellationToken ct)
     {
         var register = new Dictionary<ushort, ushort>();
-        await LiesBloeckeAsync(leser, Live.Bloecke, register, [], ct);
+        if (!await LiesBloeckeAsync(leser, Live.Bloecke, register, [], ct))
+        {
+            throw new VerbindungsFehler("Das Gerät antwortet nicht mehr.");
+        }
+
+        await LiesLeistungenAsync(leser, register, ct);
         return Live.Deute(geraet, register);
+    }
+
+    // Kippt eine Leistung um 0 W zwischen den Anfragen das Vorzeichen, passen tiefes und hohes Wort nicht
+    // zusammen und der Wert läge 65 kW daneben. Darum zählt nur, was vorher und nachher gleich war.
+    private static async Task LiesLeistungenAsync(IRegisterLeser leser, Dictionary<ushort, ushort> register,
+        CancellationToken ct)
+    {
+        const int Versuche = 3;
+        try
+        {
+            var vorher = await LiesMitWiederholungAsync(leser, Live.HoheWorte, ct);
+            for (var versuch = 1; ; versuch++)
+            {
+                Merke(register, Live.TiefeWorte.Start, await LiesMitWiederholungAsync(leser, Live.TiefeWorte, ct));
+                var nachher = await LiesMitWiederholungAsync(leser, Live.HoheWorte, ct);
+                if (nachher.SequenceEqual(vorher) || versuch == Versuche)
+                {
+                    for (var i = 0; i < nachher.Length; i++)
+                    {
+                        if (nachher[i] == vorher[i])
+                        {
+                            register[(ushort)(Live.HoheWorte.Start + i)] = nachher[i];
+                        }
+                    }
+
+                    return;
+                }
+
+                vorher = nachher;
+            }
+        }
+        catch (GeraeteFehler)
+        {
+            // Dieses Gerät kennt die Register nicht, die Leistungen bleiben leer.
+        }
     }
 
     private static async Task<Dictionary<ushort, ushort>> ErkennungAsync(IRegisterLeser leser, CancellationToken ct)
@@ -53,8 +93,9 @@ public sealed class Ausleser(Registerkarte karte, IReadOnlyList<Modell> modelle)
         return register;
     }
 
-    // Ein fehlender Block ist verkraftbar. Fallen zwei nacheinander aus, ist das Gerät weg.
-    private static async Task LiesBloeckeAsync(IRegisterLeser leser,
+    // Ein fehlender Block ist verkraftbar. Fallen zwei nacheinander aus, ist das Gerät wohl weg.
+    // Dann wird abgebrochen (false), was schon gelesen ist, bleibt gültig.
+    private static async Task<bool> LiesBloeckeAsync(IRegisterLeser leser,
         IReadOnlyList<(ushort Start, ushort Anzahl)> bloecke, Dictionary<ushort, ushort> register,
         List<string> fehler, CancellationToken ct)
     {
@@ -66,12 +107,20 @@ public sealed class Ausleser(Registerkarte karte, IReadOnlyList<Modell> modelle)
                 Merke(register, block.Start, await LiesMitWiederholungAsync(leser, block, ct));
                 vorherAusgefallen = false;
             }
-            catch (VerbindungsFehler e) when (e is GeraeteFehler || !vorherAusgefallen)
+            catch (VerbindungsFehler e)
             {
-                vorherAusgefallen = e is not GeraeteFehler;
                 fehler.Add($"Register {block.Start} bis {block.Start + block.Anzahl - 1}: {e.Message}");
+                if (vorherAusgefallen && e is not GeraeteFehler)
+                {
+                    fehler.Add("Abgebrochen, das Gerät antwortet nicht mehr.");
+                    return false;
+                }
+
+                vorherAusgefallen = e is not GeraeteFehler;
             }
         }
+
+        return true;
     }
 
     // WLAN-Logger verlieren einzelne Antworten.

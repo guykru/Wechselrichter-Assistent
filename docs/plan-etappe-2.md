@@ -191,6 +191,8 @@ Wartet auf Rahmen, Navigation und Stile der Oberfläche aus Etappe 1.
 
 - «Gerät auslesen»: suchen, Gerät wählen, Werte zeigen, in die Prüfung übernehmen, Testbericht speichern
 - Klare Hinweise bei gesperrtem Logger, fehlender Seriennummer und unbekanntem Modell
+- Jeder ausgelesene Wert steht als «ausgelesen, noch nicht am Display bestätigt», solange sein Register «offen» ist. Beim Übernehmen in die Prüfung bestätigt der Installateur, dass er verglichen hat
+- Bei Zeitüberschreitung auch die Modbus-Adresse als Ursache nennen und änderbar machen
 - Istwerte mit Herkunft «ausgelesen» speichern, damit sie im Backup liegen
 - «Live»: aktualisiert sich, solange die Ansicht offen ist, und trennt die Verbindung beim Verlassen
 

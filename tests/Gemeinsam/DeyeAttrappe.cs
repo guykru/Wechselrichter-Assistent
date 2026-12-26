@@ -31,6 +31,14 @@ public sealed class DeyeAttrappe : IAsyncDisposable
     // Register, bei denen das Gerät den Fehler 2 (ungültige Adresse) meldet.
     public HashSet<ushort> Gesperrt { get; } = [];
 
+    // Blöcke mit diesem Startregister beantwortet das Gerät gar nicht.
+    public HashSet<ushort> Stumm { get; } = [];
+
+    // Läuft mit dem Startregister vor beziehungsweise einmal nach dem Zusammenstellen der Antwort.
+    public Action<ushort>? VorAntwort { get; set; }
+
+    public Action? NachAntwort { get; set; }
+
     // Jede angekommene Modbus-Anfrage ab dem Funktionscode.
     public ConcurrentQueue<byte[]> Anfragen { get; } = [];
 
@@ -95,7 +103,8 @@ public sealed class DeyeAttrappe : IAsyncDisposable
                 verbindungen.Add(BedieneAsync(client));
             }
         }
-        catch (Exception e) when (e is OperationCanceledException or SocketException or ObjectDisposedException)
+        // InvalidOperationException: Stop kam, bevor hier wieder auf die nächste Verbindung gewartet wurde.
+        catch (Exception e) when (e is OperationCanceledException or SocketException or InvalidOperationException)
         {
         }
 
@@ -134,6 +143,12 @@ public sealed class DeyeAttrappe : IAsyncDisposable
                     antwort = [kopf[0], kopf[1], 0, 0, 0, (byte)(inhalt.Length + 1), kopf[6], .. inhalt];
                 }
 
+                var gefragt = Anfragen.Last();
+                if (Stumm.Contains(BinaryPrimitives.ReadUInt16BigEndian(gefragt.AsSpan(1))))
+                {
+                    continue;
+                }
+
                 var stuecke = Sende(antwort);
                 foreach (var stueck in stuecke)
                 {
@@ -160,6 +175,7 @@ public sealed class DeyeAttrappe : IAsyncDisposable
         Anfragen.Enqueue(pdu);
         var start = BinaryPrimitives.ReadUInt16BigEndian(pdu.AsSpan(1));
         var anzahl = BinaryPrimitives.ReadUInt16BigEndian(pdu.AsSpan(3));
+        VorAntwort?.Invoke(start);
         var adressen = Enumerable.Range(start, anzahl).Select(a => (ushort)a).ToList();
         if (pdu[0] != 3 || adressen.Any(Gesperrt.Contains))
         {
@@ -174,6 +190,8 @@ public sealed class DeyeAttrappe : IAsyncDisposable
             antwort.Add((byte)wert);
         }
 
+        NachAntwort?.Invoke();
+        NachAntwort = null;
         return [.. antwort];
     }
 }

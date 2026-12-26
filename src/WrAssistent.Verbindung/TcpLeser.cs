@@ -9,6 +9,7 @@ public abstract class TcpLeser : IRegisterLeser
     private readonly IPEndPoint _ziel;
     private readonly TimeSpan _frist;
     private readonly SemaphoreSlim _sperre = new(1, 1);
+    private readonly CancellationTokenSource _ende = new();
     private TcpClient? _client;
 
     private protected TcpLeser(IPAddress ip, int port, TimeSpan frist)
@@ -19,7 +20,16 @@ public abstract class TcpLeser : IRegisterLeser
 
     public async Task<ushort[]> LiesAsync(ushort start, ushort anzahl, CancellationToken ct)
     {
-        await _sperre.WaitAsync(ct);
+        using var beides = CancellationTokenSource.CreateLinkedTokenSource(ct, _ende.Token);
+        try
+        {
+            await _sperre.WaitAsync(beides.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw Geschlossen();
+        }
+
         try
         {
             return await MitFristAsync(async frist =>
@@ -34,12 +44,22 @@ public abstract class TcpLeser : IRegisterLeser
         }
     }
 
-    public ValueTask DisposeAsync()
+    // Bricht eine laufende Anfrage ab und trennt erst danach. Mehrfaches Schliessen ist erlaubt.
+    // Sperre und Abbruchsignal bleiben bestehen, damit spätere Aufrufe sauber abgelehnt werden.
+    public async ValueTask DisposeAsync()
     {
-        Trenne();
-        _sperre.Dispose();
+        await _ende.CancelAsync();
+        await _sperre.WaitAsync();
+        try
+        {
+            Trenne();
+        }
+        finally
+        {
+            _sperre.Release();
+        }
+
         GC.SuppressFinalize(this);
-        return ValueTask.CompletedTask;
     }
 
     internal Task PruefeVerbindungAsync(CancellationToken ct) =>
@@ -73,7 +93,7 @@ public abstract class TcpLeser : IRegisterLeser
     // die nächste Anfrage baut die Verbindung neu auf.
     private async Task<T> MitFristAsync<T>(Func<CancellationToken, Task<T>> arbeit, CancellationToken ct)
     {
-        using var frist = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using var frist = CancellationTokenSource.CreateLinkedTokenSource(ct, _ende.Token);
         frist.CancelAfter(_frist);
         try
         {
@@ -86,7 +106,9 @@ public abstract class TcpLeser : IRegisterLeser
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             Trenne();
-            throw new VerbindungsFehler("Das Gerät antwortet nicht rechtzeitig.");
+            throw _ende.IsCancellationRequested
+                ? Geschlossen()
+                : new VerbindungsFehler("Das Gerät antwortet nicht rechtzeitig.");
         }
         catch (Exception e) when (e is IOException or SocketException)
         {
@@ -99,6 +121,8 @@ public abstract class TcpLeser : IRegisterLeser
             throw;
         }
     }
+
+    private static VerbindungsFehler Geschlossen() => new("Die Verbindung wurde geschlossen.");
 
     private void Trenne()
     {

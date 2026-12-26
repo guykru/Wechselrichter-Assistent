@@ -92,4 +92,21 @@ public class LiveTests
         Assert.Null(live.AuslastungProzent);
         Assert.Equal(Betriebszustand.Unbekannt, live.Zustand);
     }
+
+    [Fact]
+    public void Nicht_belegte_Solareingaenge_sind_null()
+    {
+        var r = Mittag();
+        r[673] = 0xFFFF;
+        Assert.Null(Live.Deute(Lv15, r).SolarW);
+    }
+
+    // Mehr als das Doppelte der Nennleistung gibt kein Gerät ab.
+    [Fact]
+    public void Zu_hohe_Abgabe_ist_null()
+    {
+        var r = Mittag();
+        r[636] = 31000;
+        Assert.Null(Live.Deute(Lv15, r).AbgabeW);
+    }
 }

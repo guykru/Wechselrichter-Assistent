@@ -54,7 +54,8 @@ public static class Testbericht
         Zeile("ROHWERTE");
         foreach (var (register, wert) in auslesung.Register.OrderBy(r => r.Key))
         {
-            if (register is < 3 or > 7) // 3 bis 7 ist die Seriennummer
+            // 3 bis 7 ist die Seriennummer. Bei fremden Geräten kann sie überall stehen.
+            if (geraet.Art is null ? register is 0 or 20 or 21 : register is < 3 or > 7)
             {
                 Zeile($"{register} = {wert}");
             }

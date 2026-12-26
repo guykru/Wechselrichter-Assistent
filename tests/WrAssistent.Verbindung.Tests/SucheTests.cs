@@ -102,6 +102,29 @@ public class SucheTests
         Assert.False(antworten.IsFaulted);
     }
 
+    // Ein schlafendes WLAN-Modul öffnet den Port erst beim zweiten Versuch.
+    [Fact]
+    public async Task Langsamer_Logger_gilt_nicht_als_gesperrt()
+    {
+        var port = FreierPort();
+        using var logger = new UdpClient(new IPEndPoint(IPAddress.Parse("127.0.0.2"), 0));
+        var antwort = Task.Run(async () =>
+        {
+            var frage = await logger.ReceiveAsync(Ct);
+            await logger.SendAsync(Encoding.ASCII.GetBytes("192.0.2.5,ABCDEF012345,4000000001"), frage.RemoteEndPoint, Ct);
+            await Task.Delay(1300, Ct); // Nachfrage dauert 1 s, dann kommt der erste Versuch
+            var horcher = new TcpListener(IPAddress.Parse("127.0.0.2"), port);
+            horcher.Start();
+            return horcher;
+        }, Ct);
+        var suche = new LoggerSuche(new Suchports(Port(logger.Client), port, FreierPort()));
+
+        var fund = await suche.PruefeAsync(IPAddress.Parse("127.0.0.2"), Ct);
+
+        (await antwort).Dispose();
+        Assert.Equal(new Fund(IPAddress.Parse("127.0.0.2"), 4_000_000_001, true, false), fund);
+    }
+
     [Fact]
     public async Task Portsuche_findet_Geraet_ohne_Rundruf()
     {

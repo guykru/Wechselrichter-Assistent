@@ -44,6 +44,16 @@ public class TestberichtTests
         Assert.Contains("signalinsel: von Hand prüfen", bericht);
     }
 
+    // Bei einem fremden Gerät ist unbekannt, wo seine Seriennummer steht.
+    [Fact]
+    public void Fremdes_Geraet_fast_ohne_Rohwerte()
+    {
+        var bericht = Bericht(r => (r[0], r[9]) = (0x0ABC, 31337));
+
+        Assert.DoesNotContain("31337", bericht);
+        Assert.Contains("\n0 = 2748\n", bericht);
+    }
+
     [Fact]
     public void Uneinheitliche_Werte_stehen_mit_Hinweis_da() =>
         Assert.Contains("nutzungszeiten.soc: Verschieden eingestellt: 12, 30, 12, 12, 12, 12",

@@ -36,64 +36,89 @@ public sealed class Sitzung : IAsyncDisposable
     {
         ports ??= new Suchports();
         var dauer = frist ?? StandardFrist;
-        var wege = new List<Func<Task<IRegisterLeser>>>();
-        if (fund.Port502)
-        {
-            wege.Add(async () => await ModbusTcpLeser.VerbindeAsync(fund.Ip, ports.ModbusTcp, adresse, dauer, ct));
-        }
-
-        if (fund.Port8899 && (fund.LoggerSerie ?? serieVonHand) is { } serie)
-        {
-            wege.Add(async () =>
-                await SolarmanLeser.VerbindeAsync(fund.Ip, ports.Solarman, serie, adresse, dauer, ct));
-        }
-
+        var serie = fund.LoggerSerie ?? serieVonHand;
         Sitzung? unbekannt = null;
-        VerbindungsFehler fehler = new("Der Logger lässt keinen lokalen Zugriff zu.");
-        foreach (var weg in wege)
+        VerbindungsFehler? fehler = null;
+        try
+        {
+            if (fund.Port502 && await VersucheAsync(async () =>
+                await ModbusTcpLeser.VerbindeAsync(fund.Ip, ports.ModbusTcp, adresse, dauer, ct)) is { } modbus)
+            {
+                return modbus;
+            }
+
+            if (fund.Port8899 && serie is { } nummer && await VersucheAsync(async () =>
+                await SolarmanLeser.VerbindeAsync(fund.Ip, ports.Solarman, nummer, adresse, dauer, ct)) is { } solarman)
+            {
+                return solarman;
+            }
+
+            // Ein Deye in einer anderen Leistungsklasse: anzeigen, aber nichts deuten.
+            var ergebnis = unbekannt;
+            if (ergebnis is { Geraet.Art: null } or null)
+            {
+                if (fund.Port8899 && serie is null)
+                {
+                    throw new SeriennummerFehlt();
+                }
+
+                if (fehler is not null || ergebnis is null)
+                {
+                    throw fehler ?? new VerbindungsFehler("Der Logger lässt keinen lokalen Zugriff zu.");
+                }
+            }
+
+            unbekannt = null;
+            return ergebnis;
+        }
+        finally
+        {
+            if (unbekannt is not null)
+            {
+                await unbekannt.DisposeAsync();
+            }
+        }
+
+        // Liefert nur ein Gerät, dessen Typ und Leistung zu einem unterstützten Modell passen.
+        async Task<Sitzung?> VersucheAsync(Func<Task<IRegisterLeser>> verbinde)
         {
             IRegisterLeser? leser = null;
-            var behalten = false;
             try
             {
-                leser = await weg();
+                leser = await verbinde();
                 var sitzung = new Sitzung(leser, ausleser, await ausleser.ErkenneAsync(leser, ct));
-                if (sitzung.Geraet.Art is not null)
+                if (sitzung.Geraet.ModellId is null && unbekannt is not null)
                 {
-                    behalten = true;
-                    if (unbekannt is not null)
-                    {
-                        await unbekannt.DisposeAsync();
-                    }
+                    return null;
+                }
 
+                leser = null;
+                if (sitzung.Geraet.ModellId is not null)
+                {
                     return sitzung;
                 }
 
-                if (unbekannt is null)
-                {
-                    behalten = true;
-                    unbekannt = sitzung;
-                }
+                unbekannt = sitzung;
+                return null;
             }
             catch (VerbindungsFehler e)
             {
                 fehler = e;
+                return null;
             }
             finally
             {
-                if (!behalten && leser is not null)
+                if (leser is not null)
                 {
                     await leser.DisposeAsync();
                 }
             }
         }
-
-        return unbekannt ?? throw fehler;
     }
 
     public Task<Auslesung> LiesAsync(CancellationToken ct) => _ausleser.LiesAsync(_leser, ct);
 
-    public Task<Livewerte> LiveAsync(CancellationToken ct) => Geraet.Art is null
+    public Task<Livewerte> LiveAsync(CancellationToken ct) => Geraet.ModellId is null
         ? throw new InvalidOperationException("Bei einem unbekannten Gerät gibt es keine Live-Werte.")
         : _ausleser.LiveAsync(_leser, Geraet, ct);
 

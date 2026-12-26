@@ -99,6 +99,73 @@ public class AusleserTests
         Assert.Equal(2, geraet.Anfragen.Count);
     }
 
+    // Manche Geräte schweigen bei unbekannten Registern, statt einen Fehler zu melden.
+    [Fact]
+    public async Task Schweigen_am_Schluss_verwirft_das_Gelesene_nicht()
+    {
+        await using var geraet = new DeyeAttrappe(true, Beispiel.Lv15());
+        geraet.Stumm.Add(340);
+        geraet.Stumm.Add(178);
+        await using var leser = await Verbinde(geraet, 200);
+
+        var auslesung = await Ausleser.LiesAsync(leser, Ct);
+
+        Assert.Equal(14, Istwertleser.FuerPruefung(auslesung.Werte).Count);
+        Assert.NotEmpty(auslesung.Fehler);
+    }
+
+    // Das Netz pendelt um 0 W. Tiefes und hohes Wort stammen dann aus verschiedenen Augenblicken.
+    [Fact]
+    public async Task Live_mischt_keine_Worte_aus_verschiedenen_Augenblicken()
+    {
+        await using var geraet = new DeyeAttrappe(true, Beispiel.Lv15());
+        (geraet.Register[625], geraet.Register[690]) = (100, 0);
+        var kippen = 1;
+        geraet.VorAntwort = start =>
+        {
+            if (start == 625 && kippen-- > 0)
+            {
+                geraet.Register[690] = 0xFFFF;
+                geraet.NachAntwort = () => geraet.Register[625] = 65536 - 200;
+            }
+        };
+        await using var leser = await Verbinde(geraet);
+
+        var live = await Ausleser.LiveAsync(leser, await Ausleser.ErkenneAsync(leser, Ct), Ct);
+
+        Assert.Equal(-200, live.NetzW);
+    }
+
+    [Fact]
+    public async Task Live_bleibt_leer_wenn_die_Worte_nie_passen()
+    {
+        await using var geraet = new DeyeAttrappe(true, Beispiel.Lv15());
+        geraet.VorAntwort = start =>
+        {
+            if (start == 625)
+            {
+                geraet.Register[690] ^= 0xFFFF;
+            }
+        };
+        await using var leser = await Verbinde(geraet);
+
+        var live = await Ausleser.LiveAsync(leser, await Ausleser.ErkenneAsync(leser, Ct), Ct);
+
+        Assert.Null(live.NetzW);
+        Assert.Equal(0, live.AbgabeW);
+    }
+
+    [Fact]
+    public async Task Live_meldet_wenn_das_Geraet_weg_ist()
+    {
+        await using var geraet = new DeyeAttrappe(true, Beispiel.Lv15());
+        await using var leser = await Verbinde(geraet, 200);
+        var erkannt = await Ausleser.ErkenneAsync(leser, Ct);
+        geraet.Sende = _ => [];
+
+        await Assert.ThrowsAsync<VerbindungsFehler>(() => Ausleser.LiveAsync(leser, erkannt, Ct));
+    }
+
     // Fällt die Verbindung mitten im Lesen ganz weg, wird nicht jeder Block einzeln versucht.
     [Fact]
     public async Task Ausfall_mittendrin_endet_bald()
@@ -110,8 +177,11 @@ public class AusleserTests
         };
         await using var leser = await Verbinde(geraet, 200);
 
-        await Assert.ThrowsAsync<VerbindungsFehler>(() => Ausleser.LiesAsync(leser, Ct));
+        var auslesung = await Ausleser.LiesAsync(leser, Ct);
+
         Assert.InRange(geraet.Anfragen.Count, 4, 7);
+        Assert.Contains(auslesung.Werte, w => w.Stand == Lesestand.NichtGelesen);
+        Assert.Equal(3, auslesung.Fehler.Count); // zwei Blöcke und der Abbruch
     }
 
     [Fact]

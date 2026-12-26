@@ -104,6 +104,46 @@ public class SitzungTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => sitzung.LiveAsync(Ct));
     }
 
+    // Kleine Zahlen in Register 0 hat auch eine Wärmepumpe. Erst Typ und Leistung zusammen zählen.
+    [Fact]
+    public async Task Aehnliches_fremdes_Geraet_verdeckt_den_Deye_nicht()
+    {
+        await using var logger = new DeyeAttrappe(true, Beispiel.Lv15());
+        await using var modbus = new DeyeAttrappe(false, new Dictionary<ushort, ushort> { [0] = 6 });
+
+        await using (var sitzung = await Oeffne(Fund(DeyeAttrappe.Serie, true, true), null, logger, modbus))
+        {
+            Assert.Equal("lv-15", sitzung.Geraet.ModellId);
+        }
+
+        await using var nurFremd = await Oeffne(Fund(null, false, true), null, null, modbus);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => nurFremd.LiveAsync(Ct));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Fragt_nach_der_Seriennummer_wenn_502_nicht_hilft(bool fremd)
+    {
+        await using var logger = new DeyeAttrappe(true, Beispiel.Lv15());
+        await using var modbus = new DeyeAttrappe(false, Fremd);
+        if (!fremd)
+        {
+            modbus.Sende = _ => [];
+        }
+
+        await Assert.ThrowsAsync<SeriennummerFehlt>(() => Oeffne(Fund(null, true, true), null, logger, modbus));
+    }
+
+    [Fact]
+    public async Task Falsche_Seriennummer_bleibt_nicht_unbemerkt()
+    {
+        await using var logger = new DeyeAttrappe(true, Beispiel.Lv15());
+        await using var modbus = new DeyeAttrappe(false, Fremd);
+
+        await Assert.ThrowsAsync<VerbindungsFehler>(() => Oeffne(Fund(null, true, true), 123, logger, modbus));
+    }
+
     [Fact]
     public async Task Gesperrter_Logger() =>
         await Assert.ThrowsAsync<VerbindungsFehler>(() => Oeffne(Fund(1, false, false), null, null, null));
