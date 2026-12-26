@@ -9,7 +9,7 @@ namespace WrAssistent.DeyeLesen;
 public static partial class Testbericht
 {
     public static string Schreibe(Auslesung auslesung, Livewerte? live, Registerkarte karte, DateTimeOffset zeit,
-        Verbindungsangaben? angaben = null)
+        Verbindungsangaben? angaben = null, Geraeteinfo? info = null)
     {
         var text = new StringBuilder();
         var geraet = auslesung.Geraet;
@@ -53,13 +53,40 @@ public static partial class Testbericht
             Live("Auslastung", live.AuslastungProzent, "%");
         }
 
+        if (info is not null)
+        {
+            Zeile("");
+            Zeile("GERÄTEINFO");
+            foreach (var gruppe in info.Gruppen)
+            {
+                gruppe.Zeilen.ToList().ForEach(z => Vergleich($"{gruppe.Titel}, {z.Name}", z.Wert));
+            }
+
+            info.Energie.ToList().ForEach(z => Vergleich($"Energie heute, {z.Name}", z.Heute));
+            info.Energie.ToList().ForEach(z => Vergleich($"Energie gesamt, {z.Name}", z.Gesamt));
+            Vergleich("Uhr am Gerät", info.Uhr?.ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.InvariantCulture)
+                ?? Geraeteinfo.NichtGelesen);
+            if (info.Meldungen is not { Count: > 0 } meldungen)
+            {
+                Vergleich("Meldungen", info.Meldungen is null ? Geraeteinfo.NichtGelesen : "keine");
+            }
+            else
+            {
+                meldungen.ToList().ForEach(m => Vergleich($"Meldung {m.Code}", m.Text));
+            }
+        }
+
         Zeile("");
         Zeile("FEHLER BEIM LESEN");
-        Zeile(auslesung.Fehler.Count == 0 ? "keine" : string.Join("\n", auslesung.Fehler));
+        IReadOnlyList<string> fehler = [.. auslesung.Fehler, .. info?.Fehler ?? []];
+        Zeile(fehler.Count == 0 ? "keine" : string.Join("\n", fehler));
 
         Zeile("");
         Zeile("ROHWERTE");
-        foreach (var (register, wert) in auslesung.Register.OrderBy(r => r.Key))
+        foreach (var (register, wert) in auslesung.Register
+            .Concat((info?.Register ?? new Dictionary<ushort, ushort>())
+                .Where(r => !auslesung.Register.ContainsKey(r.Key)))
+            .OrderBy(r => r.Key))
         {
             // 3 bis 7 ist die Seriennummer. Bei fremden Geräten kann sie überall stehen.
             if (geraet.Art is null ? register is 0 or 20 or 21 : register is < 3 or > 7)
@@ -71,6 +98,8 @@ public static partial class Testbericht
         return text.ToString();
 
         void Zeile(string inhalt) => text.Append(inhalt).Append('\n');
+
+        void Vergleich(string name, string wert) => Zeile($"{name}: {wert} | Display: ____");
 
         void Live(string name, int? wert, string einheit) =>
             Zeile($"{name}: {(wert is { } w ? $"{w} {einheit}" : "nicht gelesen")} | Display: ____");

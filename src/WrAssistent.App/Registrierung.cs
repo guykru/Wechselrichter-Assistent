@@ -29,6 +29,8 @@ public static partial class Registrierung
                 (h, a) => new AbschlussModell(h, a), a => a is { Art: Anlagenart.Neu, EinrichtungMoeglich: true })
             .Reiter<AuslesenModell, AuslesenAnsicht>(ReiterId.Auslesen, "Gerät auslesen", 50,
                 (h, a) => new AuslesenModell(h, a, zugang))
+            .Reiter<GeraeteinfoModell, GeraeteinfoAnsicht>(ReiterId.Geraeteinfo, "Geräteinfo", 55,
+                (h, a) => new GeraeteinfoModell(h, a, zugang))
             .Reiter<LiveModell, LiveAnsicht>(ReiterId.Live, "Live", 60, (h, a) => new LiveModell(h, a, zugang));
         MeldeSchreibenAn(register, zugang);
         return register;

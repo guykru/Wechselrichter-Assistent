@@ -48,6 +48,18 @@ public sealed class Ausleser(Registerkarte karte, IReadOnlyList<Modell> modelle)
         return Live.Deute(geraet, register);
     }
 
+    public async Task<Geraeteinfo> InfoAsync(IRegisterLeser leser, Geraet geraet, CancellationToken ct)
+    {
+        var register = new Dictionary<ushort, ushort>();
+        var fehler = new List<string>();
+        if (!await LiesBloeckeAsync(leser, Geraeteinfo.Bloecke, register, fehler, ct))
+        {
+            throw new VerbindungsFehler("Das Gerät antwortet nicht mehr.");
+        }
+
+        return Geraeteinfo.Deute(geraet, register, fehler);
+    }
+
     // Kippt eine Leistung um 0 W zwischen den Anfragen das Vorzeichen, passen tiefes und hohes Wort nicht
     // zusammen und der Wert läge 65 kW daneben. Darum zählt nur, was vorher und nachher gleich war.
     private static async Task LiesLeistungenAsync(IRegisterLeser leser, Dictionary<ushort, ushort> register,

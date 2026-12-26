@@ -23,11 +23,13 @@ public sealed class ZusammenspielTests : IDisposable
         _t.Oeffne(_t.Lege());
         // «Werte schreiben» gibt es nur in der getrennten Testversion.
         string[] schreiben = Anwendung.KannSchreiben ? ["Werte schreiben"] : [];
-        Assert.Equal(["Anlage", "Einrichtung", "Prüfung", "Protokoll", "Gerät auslesen", "Live", .. schreiben],
+        Assert.Equal(["Anlage", "Einrichtung", "Prüfung", "Protokoll", "Gerät auslesen", "Geräteinfo", "Live",
+                .. schreiben],
             _t.Haupt.Reiter.Select(r => r.Name));
 
         _t.Oeffne(_t.Lege(art: Anlagenart.Bestand));
-        Assert.Equal(["Anlage", "Prüfung", "Gerät auslesen", "Live", .. schreiben], _t.Haupt.Reiter.Select(r => r.Name));
+        Assert.Equal(["Anlage", "Prüfung", "Gerät auslesen", "Geräteinfo", "Live", .. schreiben],
+            _t.Haupt.Reiter.Select(r => r.Name));
     }
 
     [Theory]
@@ -138,7 +140,8 @@ public sealed class ZusammenspielTests : IDisposable
             var anlage = _t.Lege(new Eckdaten(modell, batterie, module, 9600, null, false, false), art.ToString(), art);
             foreach (var reiter in new[]
                      {
-                         ReiterId.Anlage, ReiterId.Einrichtung, ReiterId.Pruefung, ReiterId.Protokoll, ReiterId.Auslesen, ReiterId.Live,
+                         ReiterId.Anlage, ReiterId.Einrichtung, ReiterId.Pruefung, ReiterId.Protokoll, ReiterId.Auslesen,
+                         ReiterId.Geraeteinfo, ReiterId.Live,
                      })
             {
                 _t.Haupt.OeffneAnlage(anlage.Id, reiter);

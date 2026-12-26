@@ -43,6 +43,51 @@ public class AusleserTests
         Assert.Equal(0, live.SolarW);
     }
 
+    [Fact]
+    public async Task Geraeteinfo_ueber_das_Netz_nur_lesend()
+    {
+        await using var geraet = new DeyeAttrappe(true, Beispiel.MitInfo());
+        await using var leser = await Verbinde(geraet);
+
+        var info = await Ausleser.InfoAsync(leser, await Ausleser.ErkenneAsync(leser, Ct), Ct);
+
+        Assert.Empty(info.Fehler);
+        Assert.Empty(info.Meldungen!);
+        Assert.DoesNotContain(info.Gruppen.SelectMany(g => g.Zeilen), z => z.Wert == Geraeteinfo.NichtGelesen);
+        Assert.All(geraet.Anfragen, a =>
+        {
+            Assert.Equal(3, a[0]);
+            Assert.InRange((a[3] << 8) | a[4], 1, 16);
+        });
+    }
+
+    // Kennt eine Firmware einen Block nicht, bleibt der Rest brauchbar.
+    [Fact]
+    public async Task Geraeteinfo_mit_fehlendem_Block()
+    {
+        await using var geraet = new DeyeAttrappe(true, Beispiel.MitInfo());
+        geraet.Gesperrt.Add(210);
+        await using var leser = await Verbinde(geraet);
+
+        var info = await Ausleser.InfoAsync(leser, await Ausleser.ErkenneAsync(leser, Ct), Ct);
+
+        Assert.Contains("210", Assert.Single(info.Fehler));
+        Assert.Equal(Betriebszustand.Normal, info.Zustand);
+        Assert.Contains(info.Gruppen.Single(g => g.Titel == "Batterie").Zeilen,
+            z => z is { Name: "BMS", Wert: Geraeteinfo.NichtGelesen });
+    }
+
+    [Fact]
+    public async Task Geraeteinfo_von_einem_verschwundenen_Geraet_wirft()
+    {
+        await using var geraet = new DeyeAttrappe(true, Beispiel.MitInfo());
+        await using var leser = await Verbinde(geraet, 300);
+        var erkannt = await Ausleser.ErkenneAsync(leser, Ct);
+        geraet.Sende = _ => [];
+
+        await Assert.ThrowsAsync<VerbindungsFehler>(() => Ausleser.InfoAsync(leser, erkannt, Ct));
+    }
+
     // Eine Wärmepumpe oder ein Zähler am Port 502.
     [Fact]
     public async Task Fremdes_Geraet_wird_nicht_weiter_gelesen()
