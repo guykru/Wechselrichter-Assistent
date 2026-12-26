@@ -265,6 +265,275 @@ public sealed class EinrichtungTests : IDisposable
         Assert.DoesNotContain(Abschluss(anlage).OffenePunkte, p => p.Titel == "Batterie einstellen");
     }
 
+    // Die Bestätigung galt für die alten Eckdaten, das Protokoll darf sie nicht mehr als erledigt führen.
+    [AvaloniaFact]
+    public async Task Protokoll_kennzeichnet_was_nochmals_zu_pruefen_ist()
+    {
+        var anlage = _t.Lege();
+        BestaetigeAlle(anlage);
+        Assert.DoesNotContain("ochmals prüfen", await SpeicherePdf(Abschluss(anlage)));
+        SetzeModule(anlage, 2);
+
+        var a = Abschluss(anlage);
+        var pdf = await SpeicherePdf(a);
+
+        Assert.Contains(a.OffenePunkte, p => p.Titel == "Batterie einstellen" && p.Text.Contains("nochmals prüfen"));
+        Assert.Contains("Nochmals prüfen: Schritt 2: Batterie einstellen", pdf);
+        Assert.Contains("Battery Setting > Batt Mode – nochmals prüfen", pdf);
+        Assert.DoesNotContain("Battery Setting > Batt Mode – erledigt", pdf);
+        Assert.Contains("Battery Setting > Batt Set3 – erledigt", pdf);
+    }
+
+    [Fact]
+    public void Alter_Wert_zu_offenem_Sollwert_steht_nicht_im_Feld()
+    {
+        var anlage = _t.Lege(Testumgebung.Zwoelf with { ModellId = "lv-15" }, erledigt: 1);
+        var m = Einrichtung(anlage);
+        Feld(m, "Max A Charge").Eingabe = Feld(m, "Max A Discharge").Eingabe = "240";
+        m.Bestaetige();
+        SetzeModule(anlage, 3);
+
+        m = Einrichtung(anlage);
+        m.Oeffne("batterie");
+
+        Assert.True(m.Aktuell.Nachpruefen);
+        var feld = Feld(m, "Max A Charge");
+        Assert.Equal(("", "offen", "Zuletzt gespeichert: 240\u00a0A"), (feld.Eingabe, feld.Anzeigewert, feld.Zusatz));
+        Assert.Null(m.Ungespeichert);
+        m.Bestaetige();
+        Assert.Equal("batterie", m.Aktuell.Id);
+        Assert.NotNull(feld.Fehler);
+
+        feld.Eingabe = Feld(m, "Max A Discharge").Eingabe = "180";
+        m.Bestaetige();
+        Assert.Equal("180", Ist(anlage)["batterie.ladestrom"]);
+        m.Zurueck();
+        Assert.False(m.Aktuell.Nachpruefen);
+        Assert.Equal("180", Feld(m, "Max A Charge").Eingabe);
+    }
+
+    // Offene Werte lassen sich schon bei den Eckdaten eintippen, noch bevor der Schritt bestätigt ist.
+    [Fact]
+    public void Wert_von_den_Eckdaten_gilt_nur_fuer_diese_Eckdaten()
+    {
+        var anlage = _t.Lege(Testumgebung.Zwoelf with { ModellId = "lv-15" }, erledigt: 1);
+        _t.Oeffne(anlage).Sollwerte.First(z => z.Feld == "Max A Charge").Eingabe = "180";
+        Assert.Equal("180", Feld(Einrichtung(anlage), "Max A Charge").Eingabe);
+
+        SetzeModule(anlage, 1);
+
+        var feld = Feld(Einrichtung(anlage), "Max A Charge");
+        Assert.Equal(("", "Zuletzt gespeichert: 180\u00a0A"), (feld.Eingabe, feld.Zusatz));
+    }
+
+    [Theory]
+    [InlineData("lv-15", "lv-5", 1)]
+    [InlineData("lv-15", "lv-16", 4)]
+    [InlineData("lv-12", "lv-5", 3)]
+    public void Offener_Sollwert_gilt_nur_fuer_dieselbe_Batterie(string modell, string batterie, int module)
+    {
+        var anlage = _t.Lege(Testumgebung.Zwoelf with { ModellId = "lv-15" });
+        BestaetigeAlle(anlage);
+        var o = _t.Oeffne(anlage);
+        o.Modelle.Single(w => w.Id == modell).Gewaehlt = true;
+        o.Batterien.Single(w => w.Id == batterie).Gewaehlt = true;
+        SetzeModule(anlage, module);
+
+        Assert.Contains("Batterie einstellen", _t.Haupt.Gewaehlt!.Aenderungswarnung);
+        Assert.Contains("Netzladung einschalten", _t.Haupt.Gewaehlt!.Aenderungswarnung);
+        Assert.DoesNotContain("Grenze für schwache Batterie", _t.Haupt.Gewaehlt!.Aenderungswarnung);
+
+        // Mit den alten Eckdaten gilt die Bestätigung wieder.
+        o = _t.Oeffne(anlage);
+        o.Modelle.Single(w => w.Id == "lv-15").Gewaehlt = true;
+        o.Batterien.Single(w => w.Id == "lv-5").Gewaehlt = true;
+        SetzeModule(anlage, 4);
+        Assert.Null(_t.Haupt.Gewaehlt!.Aenderungswarnung);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("sperre", "Lock out all changes", "ein")]
+    [InlineData("mikro-inverter", "Micro Inv Input", "aus")]
+    public async Task Abweichende_Stellung_mit_Begruendung(string schritt, string name, string wert)
+    {
+        var anlage = _t.Lege(Testumgebung.Zwoelf with { WeitererWechselrichter = true });
+        var m = Einrichtung(anlage);
+        m.Oeffne(schritt);
+        var feld = Feld(m, name);
+        feld.WeicheAbCommand.Execute(null);
+        feld.Eingabe = wert;
+        feld.Begruendung = "Test am Gerät";
+        m.Bestaetige();
+
+        Assert.Equal(wert, Ist(anlage)[schritt]);
+        Assert.Equal((Entscheid.Abgelehnt, "Test am Gerät"), _t.Speicher.Entscheidungen(anlage.Id)
+            .Select(e => (e.Entscheid, e.Begruendung)).Single());
+        var pdf = await SpeicherePdf(Abschluss(anlage));
+        Assert.Contains($"Abweichung bei {name}", pdf);
+        Assert.Contains("Begründung: Test am Gerät", pdf);
+    }
+
+    // Auch nachträglich: Der Wert war nie eine Abweichung, es gab beim Eintippen keinen Sollwert.
+    [AvaloniaFact]
+    public async Task Wert_zu_offenem_Sollwert_ist_keine_Abweichung()
+    {
+        var anlage = _t.Lege(Testumgebung.Zwoelf with { CosPhi = null });
+        BestaetigeAlle(anlage);
+        Assert.DoesNotContain("ABWEICHUNG", await SpeicherePdf(Abschluss(anlage)));
+
+        _t.Oeffne(anlage).CosPhi = "0.92";
+
+        var pdf = await SpeicherePdf(Abschluss(anlage));
+        Assert.DoesNotContain("ABWEICHUNG", pdf);
+        Assert.Contains("Nochmals prüfen: Schritt 9", pdf);
+    }
+
+    [AvaloniaFact]
+    public async Task Was_nicht_mehr_gilt_steht_nicht_im_Protokoll()
+    {
+        var anlage = _t.Lege(new Eckdaten("hv-30", "hv-5", 4, 9600, 0.92m, true, false));
+        var m = Einrichtung(anlage);
+        foreach (var (schritt, name, wert) in new[]
+                 { ("mikro-inverter", "Micro Inv Input", "aus"), ("netzladung-erhoehen", "A", "20") })
+        {
+            m.Oeffne(schritt);
+            Feld(m, name).WeicheAbCommand.Execute(null);
+            Feld(m, name).Eingabe = wert;
+            Feld(m, name).Begruendung = "Grund " + schritt;
+            m.Bestaetige();
+        }
+
+        Assert.Contains("Grund mikro-inverter", await SpeicherePdf(Abschluss(anlage)));
+
+        _t.Speicher.Speichere(anlage with { Eckdaten = Testumgebung.Zwoelf });
+        var pdf = await SpeicherePdf(Abschluss(anlage));
+
+        Assert.DoesNotContain("Grund ", pdf);
+        Assert.DoesNotContain("Weitere Werte", pdf);
+        Assert.DoesNotContain("20 A", pdf);
+    }
+
+    [AvaloniaFact]
+    public async Task Foto_beim_Bestaetigen_noch_unterwegs()
+    {
+        var anlage = _t.Lege();
+        var m = Einrichtung(anlage);
+        var kaputt = Path.Combine(_t.Ordner, "kaputt.jpg");
+        File.WriteAllText(kaputt, "kein Bild");
+        var kopie = m.Aktuell.Fotos.Uebernimm([kaputt, Bild("a.jpg")]);
+
+        m.Bestaetige();
+
+        Assert.Equal("batterie", m.Aktuell.Id);
+        Assert.Equal("Ein Foto wird noch übernommen.", m.Ungespeichert);
+        await kopie;
+        Assert.Null(m.Ungespeichert);
+        Assert.Contains("Sperre aufheben", _t.Haupt.Meldung);
+        Assert.Contains("kaputt.jpg", _t.Haupt.Meldung);
+        m.Zurueck();
+        Assert.Contains("kaputt.jpg", m.Aktuell.Fotos.Fehler);
+        Assert.Single(m.Aktuell.Fotos.Kacheln);
+    }
+
+    // Auch wenn er die Seite trotz der Rückfrage verlässt.
+    [AvaloniaFact]
+    public async Task Fotofehler_nach_dem_Verlassen()
+    {
+        var m = Einrichtung(_t.Lege());
+        var kopie = m.Aktuell.Fotos.Uebernimm([Path.Combine(_t.Ordner, "fehlt.jpg")]);
+        _t.Haupt.OeffneBereich(BereichId.Anlagen);
+        _t.Haupt.Rueckfrage!.Ja.Execute(null);
+
+        await kopie;
+
+        Assert.Contains("fehlt.jpg", _t.Haupt.Meldung);
+    }
+
+    [AvaloniaFact]
+    public async Task Dateifenster_mit_Fehler_beendet_die_App_nicht()
+    {
+        var m = Einrichtung(_t.Lege());
+        _t.Haupt.Dialoge = new Testdialoge { Defekt = true };
+
+        await m.WaehleFotosCommand.ExecuteAsync(null);
+
+        Assert.Contains("Testfehler", m.Aktuell.Fotos.Fehler);
+        m.Bestaetige();
+        Assert.Equal("batterie", m.Aktuell.Id);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Bestaetigen")]
+    [InlineData("Spaeter")]
+    public void Gehaltene_Eingabetaste_wirkt_nur_einmal(string name)
+    {
+        var anlage = _t.Lege();
+        Einrichtung(anlage);
+        var fenster = _t.Zeige(1360, 1400);
+        fenster.Finde<Button>(name).Focus();
+
+        for (var i = 0; i < 4; i++)
+        {
+            fenster.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Testumgebung.Ruhe();
+        }
+
+        Assert.Single(_t.Speicher.Schritte(anlage.Id));
+
+        // Losgelassen und neu gedrückt gilt sie wieder.
+        fenster.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        fenster.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Assert.Equal(2, _t.Speicher.Schritte(anlage.Id).Count);
+    }
+
+    [AvaloniaFact]
+    public async Task Verlorene_Fotodatei_heisst_Foto_fehlt()
+    {
+        var anlage = _t.Lege();
+        BestaetigeAlle(anlage);
+        var fotos = _t.Haupt.Dienste.Fotos;
+        var netzcode = fotos.Importiere(anlage.Id, "netzcode", Bild("a.jpg"));
+        fotos.Importiere(anlage.Id, "signalinsel", Bild("b.jpg"));
+        Assert.Empty(Abschluss(anlage).OffenePunkte);
+        File.Delete(fotos.Pfad(netzcode));
+
+        var a = Abschluss(anlage);
+
+        Assert.Equal("Foto fehlt", Assert.Single(a.OffenePunkte).Text);
+        Assert.Equal("fehlt", a.Zeilen.Single(z => z.Titel.StartsWith("Netzcode")).Foto);
+        Assert.Contains("Foto fehlt: Schritt 8", await SpeicherePdf(a));
+
+        Einrichtung(anlage).Oeffne("netzcode");
+        var fenster = _t.Zeige();
+        await Warte(() => fenster.Texte().Contains("Foto fehlt"));
+    }
+
+    [AvaloniaFact]
+    public async Task Neue_Bemerkung_ist_nicht_im_gespeicherten_Protokoll()
+    {
+        var a = Abschluss(_t.Lege());
+        await SpeicherePdf(a);
+        Assert.True(a.PdfGespeichert);
+
+        a.Bemerkung = "Nachtrag";
+
+        Assert.False(a.PdfGespeichert);
+    }
+
+    private void SetzeModule(Anlage anlage, int module)
+    {
+        var a = _t.Oeffne(anlage);
+        while (a.Module > module)
+        {
+            a.WenigerModuleCommand.Execute(null);
+        }
+
+        while (a.Module < module)
+        {
+            a.MehrModuleCommand.Execute(null);
+        }
+    }
+
     private void BestaetigeAlle(Anlage anlage)
     {
         Einrichtung(anlage);

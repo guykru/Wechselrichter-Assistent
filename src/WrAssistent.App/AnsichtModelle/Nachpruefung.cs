@@ -59,8 +59,17 @@ public sealed class Nachpruefung(Einstellungen einstellungen)
     private static bool IstErledigt(Schritt s, IReadOnlyDictionary<string, Schrittstand> staende) =>
         staende.GetValueOrDefault(s.Id) == Schrittstand.Erledigt;
 
-    private static string Werte(Schritt schritt, Sollwertsatz satz) => string.Join("|",
-        schritt.Felder.Select(f => satz.Werte.FirstOrDefault(w => w.Id == f.SollwertId)?.Wert ?? "offen"));
+    // Ein offener Sollwert ist für jede Anlage «offen». Was dazu eingetippt ist, gilt trotzdem nur für dieses
+    // Modell mit dieser Batterie, darum gehören sie dann dazu.
+    private static string Werte(Schritt schritt, Sollwertsatz satz)
+    {
+        var werte = satz.FuerEinrichtung().Werte;
+        var soll = schritt.Felder.Select(f => werte.FirstOrDefault(w => w.Id == f.SollwertId)).ToList();
+        var text = string.Join("|", soll.Select(s => s?.Wert ?? "offen"));
+        return satz.Eckdaten is { } e && soll.Any(s => s is null or { Wert: null } or { Status: RegelStatus.Offen })
+            ? $"{text}|{e.ModellId}|{e.BatterieId}|{e.Module}"
+            : text;
+    }
 
     private static string Schluessel(Guid anlageId) => $"nachpruefung.{anlageId:D}";
 

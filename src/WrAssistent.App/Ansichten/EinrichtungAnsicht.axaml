@@ -186,7 +186,8 @@
                     <Border Classes="fotokachel">
                       <Panel>
                         <TextBlock Classes="neben klein" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   Text="nicht lesbar" IsVisible="{Binding Unlesbar}" />
+                                   Text="{Binding Mangel}"
+                                   IsVisible="{Binding Mangel, Converter={x:Static ObjectConverters.IsNotNull}}" />
                         <Image Source="{Binding Bild}" Stretch="UniformToFill" AutomationProperties.Name="Foto" />
                       </Panel>
                     </Border>

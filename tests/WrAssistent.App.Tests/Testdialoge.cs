@@ -27,7 +27,11 @@ public sealed class Testdialoge : IDateidialoge
 
     public Task<string?> SpeichereText(string titel, string dateiname) => Task.FromResult(Text);
 
-    public Task<IReadOnlyList<string>> WaehleFotos() => Task.FromResult(Fotos);
+    /// <summary>Wie ein Dateifenster, das Windows nicht öffnen kann.</summary>
+    public bool Defekt { get; init; }
+
+    public Task<IReadOnlyList<string>> WaehleFotos() =>
+        Defekt ? Task.FromException<IReadOnlyList<string>>(new InvalidOperationException("Testfehler")) : Task.FromResult(Fotos);
 
     public Task<bool> Oeffne(string pfad)
     {

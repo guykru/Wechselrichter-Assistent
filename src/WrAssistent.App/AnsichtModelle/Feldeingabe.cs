@@ -11,23 +11,19 @@ namespace WrAssistent.App.AnsichtModelle;
 /// </summary>
 public sealed partial class Feldeingabe : ObservableObject
 {
-    // Diese Felder haben in den Regeln keinen Sollwert, die Anleitung nennt aber die Stellung.
-    private static readonly Dictionary<string, Sollwert> Stellungen = new[]
-    {
-        new Sollwert("sperre", "aus", null, RegelStatus.Bestaetigt, new Quelle("PDF", "S. 1"), null),
-        new Sollwert("mikro-inverter", "ein", null, RegelStatus.Bestaetigt, new Quelle("PDF", "S. 8"), null),
-    }.ToDictionary(s => s.Id);
-
     private readonly int _hoechstensA;
     private readonly string? _gespeichert;
     private readonly bool _warAbgelehnt;
+    private readonly bool _veraltet;
     private readonly (bool Abweichend, string Eingabe, string Begruendung) _anfang;
 
-    public Feldeingabe(Feld feld, Sollwert? soll, Istwert? ist, Entscheidung? entscheidung, int hoechstensA)
+    /// <param name="veraltet">Der Istwert gehört zu früheren Eckdaten.</param>
+    public Feldeingabe(Feld feld, Sollwert? soll, Istwert? ist, Entscheidung? entscheidung, int hoechstensA, bool veraltet)
     {
         Id = feld.SollwertId;
         Name = feld.Name;
-        Soll = soll ?? Stellungen.GetValueOrDefault(feld.SollwertId);
+        Soll = soll;
+        _veraltet = veraltet;
         KannAbweichen = soll is { Wert: not null, Status: RegelStatus.Bestaetigt };
         IstOffen = Soll is not null && (Soll.Wert is null || Soll.Status == RegelStatus.Offen);
         _hoechstensA = hoechstensA;
@@ -35,7 +31,8 @@ public sealed partial class Feldeingabe : ObservableObject
         _warAbgelehnt = entscheidung?.Entscheid == Entscheid.Abgelehnt;
 
         Abweichend = KannAbweichen && _warAbgelehnt && !IstSollwert(ist?.Wert);
-        Eingabe = IstOffen || Abweichend ? ist?.Wert ?? "" : "";
+        // Ohne Sollwert fiele ein alter Wert nicht auf, und ein Klick würde ihn für die neuen Eckdaten bestätigen.
+        Eingabe = (IstOffen && !veraltet) || Abweichend ? ist?.Wert ?? "" : "";
         Begruendung = Abweichend ? entscheidung!.Begruendung : "";
         _anfang = (Abweichend, Eingabe, Begruendung);
     }
@@ -45,7 +42,7 @@ public sealed partial class Feldeingabe : ObservableObject
     /// <summary>Der Name am Gerät.</summary>
     public string Name { get; }
 
-    /// <summary>Null, wenn weder die Regeln noch die Anleitung einen Wert nennen.</summary>
+    /// <summary>Null, wenn die Regeln dieses Feld nicht kennen.</summary>
     public Sollwert? Soll { get; }
 
     /// <summary>Ohne bestätigten Sollwert. Dann steht das Eingabefeld gleich da.</summary>
@@ -95,11 +92,14 @@ public sealed partial class Feldeingabe : ObservableObject
     public bool ZeigtOffen => IstOffen && Getippt.Wert is null;
 
     public string? Zusatz =>
-        Soll?.Wert is not { } soll || IstOffen ? null
+        IstOffen ? _veraltet ? ZuletztGespeichert : null
+        : Soll?.Wert is not { } soll ? null
         : Abweichend ? $"Sollwert {Anzeige.Feldwert(Name, soll, Soll.Einheit)}"
-        : _gespeichert is not null && !IstSollwert(_gespeichert)
-            ? $"Zuletzt gespeichert: {Anzeige.Feldwert(Name, _gespeichert, Soll.Einheit)}"
+        : !IstSollwert(_gespeichert) ? ZuletztGespeichert
         : null;
+
+    private string? ZuletztGespeichert => _gespeichert is null ? null
+        : $"Zuletzt gespeichert: {Anzeige.Feldwert(Name, _gespeichert, Soll?.Einheit)}";
 
     /// <summary>Steht hier etwas anderes als in der Datenbank?</summary>
     public bool HatUngespeichertes =>

@@ -22,8 +22,8 @@ public sealed class BilderTests
                      "start", "leer", "anlage", "anlage-offen", "anlage-warnung", "neu", "neu-gewaehlt", "hochvolt", "unbekannt",
                      "loeschen", "startfehler", "fokus-knopf", "fokus-feld",
                      "einrichtung", "einrichtung-offen", "einrichtung-abweichung", "einrichtung-sicherheit",
-                     "einrichtung-erledigt", "einrichtung-nachpruefen", "einrichtung-hochvolt", "protokoll",
-                     "protokoll-fertig",
+                     "einrichtung-erledigt", "einrichtung-nachpruefen", "einrichtung-nachpruefen-offen",
+                     "einrichtung-hochvolt", "protokoll", "protokoll-fertig", "protokoll-nachpruefen",
                      "pruefung", "pruefung-leer", "pruefung-ordnung",
                      "backup-leer", "backup-gesichert", "backup-fehler", "backup-passwort", "backup-rueckfrage",
                  })
@@ -153,6 +153,24 @@ public sealed class BilderTests
                 eck.WenigerModuleCommand.Execute(null);
                 t.Haupt.OeffneReiter(ReiterId.Einrichtung);
                 ((EinrichtungModell)t.Haupt.Inhalt!).Oeffne("batterie");
+                break;
+            case "einrichtung-nachpruefen-offen":
+                var alt = Einrichtung(t, Testumgebung.Zwoelf with { ModellId = "lv-15" }, erledigt: 1);
+                alt.Aktuell.Felder[2].Eingabe = alt.Aktuell.Felder[3].Eingabe = "240";
+                alt.Bestaetige();
+                t.Oeffne(t.Speicher.Alle().Single()).WenigerModuleCommand.Execute(null);
+                t.Haupt.OeffneReiter(ReiterId.Einrichtung);
+                ((EinrichtungModell)t.Haupt.Inhalt!).Oeffne("batterie");
+                break;
+            case "protokoll-nachpruefen":
+                Protokoll(t, fertig: true);
+                foreach (var foto in t.Haupt.Dienste.Fotos.Fotos(t.Speicher.Alle().Single().Id).Take(1))
+                {
+                    File.Delete(t.Haupt.Dienste.Fotos.Pfad(foto));
+                }
+
+                t.Oeffne(t.Speicher.Alle().Single()).WenigerModuleCommand.Execute(null);
+                t.Haupt.OeffneReiter(ReiterId.Protokoll);
                 break;
             case "einrichtung-hochvolt":
                 Einrichtung(t, new("hv-30", "hv-5", 8, 28000, 0.92m, true, false), erledigt: 12);
