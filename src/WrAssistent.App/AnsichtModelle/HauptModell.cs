@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WrAssistent.Daten;
@@ -41,7 +42,13 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
         Bereiche = [.. _bereiche.Select(b => new NavigationsEintrag(b.Id, b.Name, OeffneBereich))];
         Backup = new Backupdienst(dienste);
         Sicherung = Backup.Kopf;
-        Backup.PropertyChanged += (_, _) => Sicherung = Backup.Kopf;
+        Backup.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Backupdienst.Kopf))
+            {
+                Sicherung = Backup.Kopf;
+            }
+        };
         ZeigeBereich(_bereiche[0].Id);
     }
 
@@ -49,10 +56,10 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     public Backupdienst Backup { get; }
 
     /// <summary>
-    /// Ersetzt alle Daten durch eine Sicherung, Datei und Passwort. Das macht das Fenster, weil dafür auch
+    /// Ersetzt alle Daten durch eine Sicherung, Datei, Passwort und Anzahl fehlender Fotos. Das macht das Fenster, weil dafür auch
     /// dieses Modell geschlossen wird.
     /// </summary>
-    public Action<string, string>? StelleWiederHer { get; set; }
+    public Action<string, string, int>? StelleWiederHer { get; set; }
 
     public Dienste Dienste { get; }
 
@@ -111,8 +118,18 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     public string? Ungespeichert =>
         (Inhalt as IUngespeichert)?.Ungespeichert ?? Gewaehlt?.Ungespeichert;
 
+    /// <summary>Speichert, was in Textfeldern steht. Siehe <see cref="IMitEingaben"/>.</summary>
+    public void UebernimmEingaben()
+    {
+        (Inhalt as IMitEingaben)?.UebernimmEingaben();
+        if (Gewaehlt != Inhalt)
+        {
+            Gewaehlt?.UebernimmEingaben();
+        }
+    }
+
     public static bool IstSpeicherfehler(Exception e) =>
-        e is DbException or IOException or UnauthorizedAccessException or AnlageUnbekannt;
+        e is DbException or IOException or UnauthorizedAccessException or AnlageUnbekannt or JsonException;
 
     /// <summary>Gibt es diesen Reiter in dieser Version der App?</summary>
     public bool IstAngemeldet(string reiterId) => _reiter.Any(r => r.Id == reiterId);
@@ -189,7 +206,16 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
         }
 
         Dienste.Anlagen.Loesche(id);
-        new Nachpruefung(Dienste.Einstellungen).Vergiss(id);
+        try
+        {
+            new Nachpruefung(Dienste.Einstellungen).Vergiss(id);
+        }
+        catch (JsonException)
+        {
+            // Zu einer gelöschten Anlage liest das niemand mehr.
+        }
+
+        Dienste.Eckdatenwechsel.Vergiss(id);
         Dienste.Entscheide.Vergiss(id);
         ZeigeBereich(BereichId.Anlagen);
         Meldung = rest;
@@ -198,6 +224,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     // Fragt nach, wenn auf der Seite noch etwas Ungespeichertes steht.
     private void Verlasse(bool anlageBleibt, Action weiter)
     {
+        UebernimmEingaben();
         var grund = anlageBleibt && Inhalt == Gewaehlt ? null
             : anlageBleibt ? (Inhalt as IUngespeichert)?.Ungespeichert
             : Ungespeichert;
@@ -216,7 +243,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
         LadeAnlagen();
         Gewaehlt = null;
         Reiter = [];
-        ZeigeInhalt(_bereiche.First(b => b.Id == id).Modell(this));
+        ZeigeInhalt(() => _bereiche.First(b => b.Id == id).Modell(this));
         Markiere(Bereiche, id);
     }
 
@@ -230,9 +257,8 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
             return;
         }
 
-        var modell = new AnlageModell(this, zeile.Anlage);
         RaeumeInhaltAuf();
-        Gewaehlt = modell;
+        Gewaehlt = new AnlageModell(this, zeile.Anlage);
         Reiter = [];
         AktualisiereReiter();
         ZeigeReiter(reiterId);
@@ -254,7 +280,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
             anlage.Aktualisiere();
         }
 
-        ZeigeInhalt(reiter.Modell(this, anlage));
+        ZeigeInhalt(() => reiter.Modell(this, anlage));
         Markiere(Reiter, reiter.Id);
     }
 
@@ -271,10 +297,22 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
         Markiere(Reiter, aktiv);
     }
 
-    private void ZeigeInhalt(object modell)
+    // Das alte Modell gibt seine Verbindung frei, bevor das neue eine öffnet. Scheitert das neue, steht statt
+    // einer leeren Seite das Nächstliegende da, die Meldung kommt vom Aufrufer.
+    private void ZeigeInhalt(Func<object> baue)
     {
         RaeumeInhaltAuf();
-        Inhalt = modell;
+        try
+        {
+            Inhalt = baue();
+        }
+        catch (Exception e) when (IstSpeicherfehler(e))
+        {
+            Inhalt = Gewaehlt ?? (object)new StartModell(this);
+            Markiere(Reiter, ReiterId.Anlage);
+            Markiere(Bereiche, BereichId.Anlagen);
+            throw;
+        }
     }
 
     // Jede Seite bekommt beim Öffnen ein frisches Modell. Das alte darf Zeitgeber und Verbindungen schliessen.

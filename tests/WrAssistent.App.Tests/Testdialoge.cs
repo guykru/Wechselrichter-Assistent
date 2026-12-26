@@ -9,6 +9,8 @@ public sealed class Testdialoge : IDateidialoge
 
     public string? Ordner { get; set; }
 
+    public Exception? Wirft { get; init; }
+
     public string? Sicherung { get; set; }
 
     public string? Vorschlag { get; private set; }
@@ -35,7 +37,8 @@ public sealed class Testdialoge : IDateidialoge
         return Task.FromResult(true);
     }
 
-    public Task<string?> WaehleOrdner(string titel) => Task.FromResult(Ordner);
+    public Task<string?> WaehleOrdner(string titel) =>
+        Wirft is null ? Task.FromResult(Ordner) : Task.FromException<string?>(Wirft);
 
     public Task<string?> WaehleSicherung() => Task.FromResult(Sicherung);
 }

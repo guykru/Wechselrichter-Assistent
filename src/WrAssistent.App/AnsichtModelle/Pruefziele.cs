@@ -7,8 +7,8 @@ namespace WrAssistent.App.AnsichtModelle;
 public static class Pruefziele
 {
     // An einer bestehenden Anlage zählt nur der Strom für den Betrieb. Bei Niedervolt ist es dasselbe Feld.
-    private const string Inbetriebnahmestrom = "netzladung.strom.inbetriebnahme";
-    private const string Betriebsstrom = "netzladung.strom.betrieb";
+    internal const string Inbetriebnahmestrom = "netzladung.strom.inbetriebnahme";
+    internal const string Betriebsstrom = "netzladung.strom.betrieb";
 
     /// <summary>Diese stehen zuoberst, wie im Entwurf.</summary>
     public static readonly IReadOnlyList<string> Wichtigste =

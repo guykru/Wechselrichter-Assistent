@@ -1,4 +1,6 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WrAssistent.Daten;
@@ -31,10 +33,11 @@ public sealed partial class Wahl(string id, string titel, string untertitel, Act
 }
 
 /// <summary>
-/// Eine Anlage mit Eckdaten und den Sollwerten dazu. Gültige Eingaben sind sofort gespeichert. Von
-/// einer ungültigen bleibt der letzte gültige Wert stehen, und das Feld sagt warum.
+/// Eine Anlage mit Eckdaten und den Sollwerten dazu. Eine Auswahl ist sofort gespeichert, Text und Zahlen mit
+/// <see cref="UebernimmEingaben"/>. Von einer ungültigen Eingabe bleibt der letzte gültige Wert stehen, und
+/// das Feld sagt warum.
 /// </summary>
-public sealed partial class AnlageModell : ObservableObject, IUngespeichert
+public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMitEingaben
 {
     public const int MaxModule = 32;
     private const int MaxWp = 1_000_000;
@@ -55,6 +58,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
     private string _modellId;
     private string _batterieId;
     private bool _bereit;
+    private bool _getippt;
 
     public AnlageModell(HauptModell haupt, Anlage anlage)
     {
@@ -159,8 +163,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
     [ObservableProperty]
     public partial Eckdaten Eckdaten { get; private set; }
 
-    [ObservableProperty]
-    public partial IReadOnlyList<SollwertZeile> Sollwerte { get; private set; } = [];
+    public ObservableCollection<SollwertZeile> Sollwerte { get; } = [];
 
     [ObservableProperty]
     public partial IReadOnlyList<Hinweis> Hinweise { get; private set; } = [];
@@ -196,7 +199,6 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
 
     /// <summary>Bekanntes Modell, Solarleistung eingetragen, keine ungültige Eingabe.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(WeiterCommand))]
     public partial bool EinrichtungMoeglich { get; private set; }
 
     [ObservableProperty]
@@ -242,16 +244,30 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
         Speicherfehler is not null ? "Die letzte Änderung liess sich nicht speichern."
         : NameFehler is not null ? "Der Name fehlt. Gespeichert bleibt der bisherige."
         : WpFehler is not null ? "Die Leistung der Solarmodule ist keine gültige Zahl und nicht gespeichert."
-        : Sollwerte.FirstOrDefault(z => z.HatFehler) is { } z ? $"Der Wert bei «{z.Feld}» ist nicht gespeichert."
+        : Sollwerte.FirstOrDefault(z => z.HatFehler || z.IstGetippt) is { } z ? $"Der Wert bei «{z.Feld}» ist nicht gespeichert."
+        : _getippt ? "Die letzte Eingabe ist noch nicht gespeichert."
         : null;
+
+    public void UebernimmEingaben()
+    {
+        foreach (var zeile in Sollwerte.ToList())
+        {
+            zeile.Uebernimm();
+        }
+
+        if (_getippt)
+        {
+            Uebernimm();
+        }
+    }
 
     /// <summary>Liest den Stand der Schritte und die abgetippten Werte neu, etwa nach der Einrichtung.</summary>
     public void Aktualisiere()
     {
         _staende = _dienste.Anlagen.Schritte(Id);
-        if (Sollwerte.All(z => !z.HatFehler))
+        if (Sollwerte.All(z => !z.HatFehler && !z.IstGetippt))
         {
-            Sollwerte = [];
+            Sollwerte.Clear();
         }
 
         Berechne();
@@ -267,7 +283,10 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
 
     private bool KannMehr => Module < MaxModule;
 
-    [RelayCommand(CanExecute = nameof(EinrichtungMoeglich))]
+    // Auch solange die Leistung erst getippt ist: Der Klick übernimmt sie.
+    private bool KannWeiter => Schritte.Count > 0 && LiesWp() > 0;
+
+    [RelayCommand(CanExecute = nameof(KannWeiter))]
     private void Weiter() => _haupt.OeffneReiter(Ziel);
 
     [RelayCommand]
@@ -276,19 +295,19 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
     [RelayCommand]
     private void NochmalsSpeichern() => Uebernimm();
 
-    partial void OnNameChanged(string value) => Uebernimm();
+    partial void OnNameChanged(string value) => PruefeText();
 
-    partial void OnOrtChanged(string value) => Uebernimm();
+    partial void OnOrtChanged(string value) => PruefeText();
 
-    partial void OnGeraetetypChanged(string value) => Uebernimm();
+    partial void OnGeraetetypChanged(string value) => PruefeText();
 
-    partial void OnSeriennummerChanged(string value) => Uebernimm();
+    partial void OnSeriennummerChanged(string value) => PruefeText();
 
-    partial void OnFirmwareChanged(string value) => Uebernimm();
+    partial void OnFirmwareChanged(string value) => PruefeText();
 
     partial void OnModuleChanged(int value) => Uebernimm();
 
-    partial void OnWpTextChanged(string value) => Uebernimm();
+    partial void OnWpTextChanged(string value) => PruefeText();
 
     partial void OnCosPhiChanged(string? value) => Uebernimm();
 
@@ -354,6 +373,23 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
         }
     }
 
+    // Beim Tippen nur prüfen. Aus «9600» würde sonst unterwegs eine Anlage mit 9 Wp.
+    private void PruefeText()
+    {
+        if (!_bereit)
+        {
+            return;
+        }
+
+        _getippt = true;
+        PruefeName();
+        LiesWp();
+        AktualisiereFreigabe();
+    }
+
+    private void PruefeName() =>
+        NameFehler = string.IsNullOrWhiteSpace(Name) ? "Die Anlage braucht einen Namen." : null;
+
     // Prüft alle Eingaben, speichert die gültigen und rechnet neu.
     private void Uebernimm()
     {
@@ -362,7 +398,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
             return;
         }
 
-        NameFehler = string.IsNullOrWhiteSpace(Name) ? "Die Anlage braucht einen Namen." : null;
+        PruefeName();
         var wp = LiesWp();
         var neu = _gespeichert with
         {
@@ -386,7 +422,8 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
             if (neu.Eckdaten != _gespeichert.Eckdaten)
             {
                 var alt = _gespeichert.Eckdaten;
-                _nachpruefung.Merke(Id, Auswahl.Schritte(Modul, alt), Auswahl.Berechne(Modul, alt), _staende);
+                _dienste.Eckdatenwechsel.Merke(Id, alt);
+                MerkeNachpruefung(alt);
             }
 
             neu = neu with { Geaendert = _dienste.Jetzt };
@@ -395,6 +432,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
         });
 
         Eckdaten = neu.Eckdaten;
+        _getippt = Speicherfehler is not null;
         Speicherfehler ??= Versuche(Berechne);
         _haupt.AnlageGeaendert(this);
     }
@@ -411,8 +449,10 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
             return 0;
         }
 
-        var gueltig = Zahleneingabe.Lies(WpText, out var wert);
-        WpFehler = !gueltig || wert != decimal.Truncate(wert) ? "Bitte eine ganze Zahl in Wp, zum Beispiel 9600."
+        var (text, fehler) = Werteingabe.Lies(WpText, "solar.max", "Wp", Eingabeart.Zahl);
+        Zahleneingabe.Lies(text ?? "", out var wert);
+        WpFehler = fehler is not null ? fehler
+            : wert != decimal.Truncate(wert) ? "Bitte eine ganze Zahl in Wp, zum Beispiel 9600."
             : wert <= 0 ? "Die Leistung muss grösser als 0 sein."
             : wert > MaxWp ? "Diese Leistung ist zu gross."
             : null;
@@ -429,13 +469,13 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
 
         // Das unbekannte Modell hat schon eine eigene grosse Warnung.
         Hinweise = [.. _satz.Hinweise.Where(h => h.Code != "MODELL_UNBEKANNT")];
-        Sollwerte = BaueZeilen();
+        Sollwerte.Uebernimm(BaueZeilen());
         Beschreibung = string.Join(", ", new[]
             {
                 _gespeichert.Ort, Anzeige.Geraet(Modul, Eckdaten), Anzeige.Module(Modul, Eckdaten),
             }.Where(t => t.Length > 0));
 
-        var betroffen = _nachpruefung.Betroffen(Id, Schritte, _satz, _staende);
+        var betroffen = LiesBetroffene();
         Aenderungswarnung = betroffen.Count == 0 ? null
             : "Seit der Bestätigung haben sich Sollwerte geändert. Prüfe diese Schritte am Gerät nochmals: "
                 + string.Join(", ", betroffen.Select(s => $"{s.Nr} {s.Titel}")) + ".";
@@ -452,6 +492,31 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
         }
     }
 
+    // Unlesbar heisst: Von keinem bestätigten Schritt ist bekannt, für welche Sollwerte er galt.
+    private IReadOnlyList<Schritt> LiesBetroffene()
+    {
+        try
+        {
+            return _nachpruefung.Betroffen(Id, Schritte, _satz, _staende);
+        }
+        catch (JsonException)
+        {
+            return [.. Schritte.Where(s => _staende.GetValueOrDefault(s.Id) == Schrittstand.Erledigt)];
+        }
+    }
+
+    private void MerkeNachpruefung(Eckdaten alt)
+    {
+        try
+        {
+            _nachpruefung.Merke(Id, Auswahl.Schritte(Modul, alt), Auswahl.Berechne(Modul, alt), _staende);
+        }
+        catch (JsonException)
+        {
+            // Dann gelten ohnehin alle bestätigten Schritte als betroffen.
+        }
+    }
+
     private void AktualisiereFreigabe()
     {
         EinrichtungMoeglich = Schritte.Count > 0 && Eckdaten.Wp > 0 && WpFehler is null;
@@ -461,6 +526,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
                 ? "Werte mit «offen» tippst du selbst ein. Die App rechnet sie erst, wenn die Regel bestätigt ist."
             : "Jeder Sollwert nennt die Regel und ihre Quelle.";
         OnPropertyChanged(nameof(Ungespeichert));
+        WeiterCommand.NotifyCanExecuteChanged();
     }
 
     // Unveränderte Zeilen bleiben dieselben Objekte, damit eine halbe Eingabe darin nicht verloren geht.
@@ -478,8 +544,11 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
     }
 
     private string? SpeichereIstwert(string sollwertId, string wert) => Versuche(() =>
-        _dienste.Anlagen.SpeichereIstwert(
-            new Istwert(Id, sollwertId, wert, _dienste.Jetzt, Herkunft.Abgetippt)));
+    {
+        _dienste.Entscheide.SetzeZurueck(Id, sollwertId);
+        _dienste.Anlagen.SpeichereIstwert(new Istwert(Id, sollwertId, wert, _dienste.Jetzt, Herkunft.Abgetippt));
+        _dienste.Eckdatenwechsel.Bestaetigt(Id, sollwertId);
+    });
 
     private static string? Versuche(Action speichern)
     {

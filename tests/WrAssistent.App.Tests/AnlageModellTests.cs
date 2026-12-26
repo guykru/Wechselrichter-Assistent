@@ -181,6 +181,7 @@ public sealed class AnlageModellTests : IDisposable
         Sql("ALTER TABLE anlagen RENAME TO weg");
 
         m.Ort = "Uster";
+        m.UebernimmEingaben();
 
         Assert.StartsWith("Nicht gespeichert: ", m.Speicherfehler);
         Assert.NotNull(_t.Haupt.Ungespeichert);
@@ -208,6 +209,7 @@ public sealed class AnlageModellTests : IDisposable
 
         m.Name = " ";
         m.Ort = "Uster";
+        m.UebernimmEingaben();
 
         var a = _t.Speicher.Alle().Single();
         Assert.Equal(("Haus Beispiel", "Uster"), (a.Name, a.Ort));
@@ -261,8 +263,10 @@ public sealed class AnlageModellTests : IDisposable
         var anlage = _t.Lege(Testumgebung.Zwoelf with { ModellId = "lv-15" });
         var zeile = _t.Oeffne(anlage).Sollwerte.First(z => z.Feld == "Max A Charge");
         zeile.Eingabe = "180";
+        zeile.Uebernimm();
 
         zeile.Eingabe = text;
+        zeile.Uebernimm();
 
         Assert.Contains("Gespeichert bleibt 180", zeile.Fehler);
         Assert.Equal("180", _t.Speicher.Istwerte(anlage.Id).Single().Wert);
@@ -274,6 +278,7 @@ public sealed class AnlageModellTests : IDisposable
     {
         var anlage = _t.Lege(Testumgebung.Zwoelf with { ModellId = "lv-15" });
         _t.Oeffne(anlage).Sollwerte.First(z => z.Feld == "Max A Charge").Eingabe = "180";
+        _t.Haupt.UebernimmEingaben();
 
         _t.StarteNeu();
 

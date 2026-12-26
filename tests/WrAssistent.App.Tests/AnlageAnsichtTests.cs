@@ -41,6 +41,7 @@ public sealed class AnlageAnsichtTests : IDisposable
             .Single(b => AutomationProperties.GetName(b) == "Max A Charge, eingestellter Wert in A");
         feld.Focus();
         fenster.KeyTextInput("180,5");
+        fenster.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
 
         var ist = Assert.Single(_t.Speicher.Istwerte(anlage.Id));
         Assert.Equal(("batterie.ladestrom", "180.5", Herkunft.Abgetippt), (ist.SollwertId, ist.Wert, ist.Herkunft));

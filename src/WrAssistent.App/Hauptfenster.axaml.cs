@@ -13,6 +13,9 @@ public partial class Hauptfenster : Window
 
     // Bleibt die App über Mitternacht offen, wird die nächste Sicherung fällig.
     private readonly DispatcherTimer _minute = new() { Interval = TimeSpan.FromMinutes(1) };
+
+    // Was seit dem Backup dazukam, soll der Kopfzeile auch ohne Seitenwechsel gleich anzusehen sein.
+    private readonly DispatcherTimer _vergleich = new() { Interval = TimeSpan.FromSeconds(3) };
     private bool _trotzdemSchliessen;
     private bool _stelltWiederHer;
 
@@ -24,7 +27,12 @@ public partial class Hauptfenster : Window
         : this()
     {
         _starte = starte;
-        _minute.Tick += (_, _) => (DataContext as HauptModell)?.Backup.Pruefe();
+        _minute.Tick += (_, _) =>
+        {
+            (DataContext as HauptModell)?.Backup.Pruefe();
+            (DataContext as HauptModell)?.Backup.Vergleiche();
+        };
+        _vergleich.Tick += (_, _) => (DataContext as HauptModell)?.Backup.VergleicheDaten(nurWennFrei: true);
         Starte();
     }
 
@@ -32,6 +40,7 @@ public partial class Hauptfenster : Window
     {
         base.OnOpened(e);
         _minute.Start();
+        _vergleich.Start();
 
         // Auf einem kleinen oder stark vergrösserten Bildschirm wäre das Fenster grösser als der Platz.
         if (Screens.ScreenFromWindow(this) is not { } schirm)
@@ -52,6 +61,8 @@ public partial class Hauptfenster : Window
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {
+        (DataContext as HauptModell)?.UebernimmEingaben();
+
         // Fährt Windows herunter, hält die App nichts auf. Ein unterbrochener Tausch läuft beim nächsten Start fertig.
         if (_stelltWiederHer && e.CloseReason != WindowCloseReason.OSShutdown)
         {
@@ -76,6 +87,7 @@ public partial class Hauptfenster : Window
     protected override void OnClosed(EventArgs e)
     {
         _minute.Stop();
+        _vergleich.Stop();
         (DataContext as IDisposable)?.Dispose();
         base.OnClosed(e);
     }
@@ -86,7 +98,17 @@ public partial class Hauptfenster : Window
         if (DataContext is HauptModell haupt)
         {
             haupt.Dialoge ??= new Dateidialoge(this);
-            haupt.StelleWiederHer = (datei, passwort) => _ = StelleWiederHer(haupt, datei, passwort);
+            haupt.StelleWiederHer = (datei, passwort, fehlendeFotos) =>
+                _ = StelleWiederHer(haupt, datei, passwort, fehlendeFotos);
+            haupt.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(HauptModell.Inhalt) && haupt == DataContext)
+                {
+                    haupt.Backup.VergleicheDaten();
+                }
+            };
+            haupt.Meldung ??= Wiederherstellung.Aufraeumrest(haupt.Dienste.Datenordner);
+            haupt.Backup.Vergleiche();
             haupt.Backup.Pruefe();
         }
 
@@ -96,7 +118,7 @@ public partial class Hauptfenster : Window
     }
 
     // Schliesst alles, tauscht die Daten und öffnet neu. Scheitert es, gehen die bisherigen Daten wieder auf.
-    private async Task StelleWiederHer(HauptModell haupt, string datei, string passwort)
+    private async Task StelleWiederHer(HauptModell haupt, string datei, string passwort, int fehlendeFotos)
     {
         if (_stelltWiederHer)
         {
@@ -106,6 +128,7 @@ public partial class Hauptfenster : Window
         _stelltWiederHer = true;
         var ordner = haupt.Dienste.Datenordner;
         var uhr = haupt.Dienste.Uhr;
+        var backupPasswort = haupt.Backup.Passwort;
         Content = new WartenAnsicht();
         string? fehler = null;
         try
@@ -128,22 +151,28 @@ public partial class Hauptfenster : Window
         // Jede Ausnahme muss hier enden, sonst bliebe die App auf der Warteseite stehen.
         catch (Exception e)
         {
-            fehler = $"Die Sicherung wurde nicht wiederhergestellt. {e.Message}";
+            // Welcher Stand danach gilt, sagt die Meldung selbst: Ein stecken gebliebener Tausch kann noch gelingen.
+            fehler = $"Beim Wiederherstellen gab es einen Fehler. {e.Message}";
         }
 
         _stelltWiederHer = false;
         Starte();
         if (DataContext is HauptModell neu)
         {
-            if (fehler is null)
+            var rest = neu.Meldung is { } m ? $" {m}" : "";
+            var erfolg = "Die Sicherung ist wiederhergestellt. Der vorherige Stand liegt als Kopie im " +
+                $"Datenordner unter «vor-wiederherstellung»: {ordner}.{SicherungModell.NenneFehlendeFotos(fehlendeFotos)}";
+            if (fehler is null && rest.Length == 0 && fehlendeFotos == 0)
             {
-                neu.MeldeErfolg("Die Sicherung ist wiederhergestellt. Der vorherige Stand liegt als Kopie im " +
-                    $"Datenordner unter «vor-wiederherstellung»: {ordner}");
+                neu.MeldeErfolg(erfolg);
             }
             else
             {
-                neu.Meldung = fehler;
+                neu.Meldung = (fehler ?? erfolg) + rest;
             }
+
+            neu.Backup.UebernimmSitzung(backupPasswort);
+            neu.Backup.Pruefe();
         }
         else if (fehler is not null && DataContext is StartfehlerModell startfehler)
         {

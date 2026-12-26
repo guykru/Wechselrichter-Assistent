@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WrAssistent.Daten;
@@ -13,7 +14,7 @@ public sealed record Luecke(string Titel, string Text);
 /// Vergleicht die abgelesenen Werte einer Anlage mit den Sollwerten. Alles, was weder stimmt noch ein
 /// Vorschlag ist, steht unter <see cref="Luecken"/>. Solange dort etwas steht, gibt es keine Entwarnung.
 /// </summary>
-public sealed partial class PruefungModell : ObservableObject, IUngespeichert, IDisposable
+public sealed partial class PruefungModell : ObservableObject, IUngespeichert, IMitEingaben, IDisposable
 {
     private readonly HauptModell _haupt;
     private readonly Dienste _dienste;
@@ -34,7 +35,7 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
         var ist = _dienste.Anlagen.Istwerte(_anlage.Id).ToDictionary(i => i.SollwertId, StringComparer.Ordinal);
         var gruppen = Pruefziele.Baue(_schritte, _satz)
             .Select(g => (g.Schritt, Felder: g.Ziele
-                .Select(z => new Pruefwert(z, ist.GetValueOrDefault(z.Id), Speichere, PruefeNeu)).ToList()))
+                .Select(z => new Pruefwert(z, ist.GetValueOrDefault(z.Id), Hinweis(z, ist), Speichere, PruefeNeu)).ToList()))
             .ToList();
         Felder = [.. gruppen.SelectMany(g => g.Felder)];
         Wichtigste = [.. Pruefziele.Wichtigste.SelectMany(id => Felder.Where(f => f.Ziel.Id == id))];
@@ -70,8 +71,7 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
     [ObservableProperty]
     public partial string Zusammenfassung { get; private set; } = "";
 
-    [ObservableProperty]
-    public partial IReadOnlyList<Vorschlagskarte> Vorschlaege { get; private set; } = [];
+    public ObservableCollection<Vorschlagskarte> Vorschlaege { get; } = [];
 
     /// <summary>Die Ids aller nicht geprüften Werte.</summary>
     [ObservableProperty]
@@ -101,8 +101,16 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
     [ObservableProperty]
     public partial string? Berichtsfehler { get; private set; }
 
+    public void UebernimmEingaben()
+    {
+        foreach (var feld in Felder)
+        {
+            feld.Uebernimm();
+        }
+    }
+
     public string? Ungespeichert =>
-        Felder.FirstOrDefault(f => f.HatFehler) is { } feld ? $"Die Eingabe bei «{feld.Name}» ist nicht gespeichert."
+        Felder.FirstOrDefault(f => f.Unklar) is { } feld ? $"Die Eingabe bei «{feld.Name}» ist nicht gespeichert."
         : Vorschlaege.FirstOrDefault(v => v.Ungespeichert) is { } v
             ? $"Die Begründung bei «{v.Feld}» ist noch nicht gespeichert."
         : null;
@@ -115,7 +123,13 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
     [RelayCommand(CanExecute = nameof(KannBericht))]
     private async Task Bericht()
     {
+        UebernimmEingaben();
         Berichtsmeldung = Berichtsfehler = null;
+        if (!KannBericht)
+        {
+            return;
+        }
+
         string? pfad = null;
         try
         {
@@ -151,6 +165,12 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
     private string? Speichere(Pruefziel ziel, string? wert) => Versuche(() =>
     {
         var bisher = _dienste.Anlagen.Istwerte(_anlage.Id).FirstOrDefault(i => i.SollwertId == ziel.Id);
+        // «10.0» statt «10» ist derselbe Wert, ein Entscheid dazu bleibt.
+        if (wert is not null && bisher is not null && Werteingabe.Gleich(wert, bisher.Wert))
+        {
+            wert = bisher.Wert;
+        }
+
         if (wert != bisher?.Wert)
         {
             _dienste.Entscheide.SetzeZurueck(_anlage.Id, ziel.Id);
@@ -165,7 +185,15 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
             _dienste.Anlagen.SpeichereIstwert(
                 new Istwert(_anlage.Id, ziel.Id, wert, _dienste.Jetzt, Herkunft.Abgetippt));
         }
+
+        _dienste.Eckdatenwechsel.Bestaetigt(_anlage.Id, ziel.Id);
     });
+
+    // Bei Niedervolt ist es am Gerät dasselbe Feld. Geprüft ist es trotzdem erst, wenn es jemand abliest.
+    private static string Hinweis(Pruefziel ziel, Dictionary<string, Istwert> ist) =>
+        ziel.Id == Pruefziele.Betriebsstrom && ist.GetValueOrDefault(Pruefziele.Inbetriebnahmestrom) is { } i
+            ? $"Bei der Inbetriebnahme gespeichert: {Anzeige.Wert(i.Wert, ziel.Einheit)}. Lies den heutigen Wert ab."
+            : "";
 
     private void PruefeNeu()
     {
@@ -177,23 +205,29 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
         // Was noch dasteht, gehört zu einem alten Stand. Es darf nicht als Ergebnis durchgehen.
         Titel = "Prüfung nicht möglich";
         Zusammenfassung = "Die gespeicherten Werte lassen sich nicht lesen. Die App ändert am Gerät nichts.";
-        Vorschlaege = [];
+        Vorschlaege.Clear();
         Richtige = "";
     }
 
     private void Pruefe()
     {
-        var ungueltig = Felder.Where(f => f.HatFehler).Select(f => f.Ziel.Id).ToHashSet(StringComparer.Ordinal);
-        var ergebnis = _stand = Pruefstand.Lies(_dienste, _anlage, ungueltig)
+        // Was gerade getippt wird, ist noch nicht geprüft. Der Vorschlag zum bisherigen Wert bleibt so lange stehen.
+        var unklar = Felder.Where(f => f.Unklar).ToDictionary(f => f.Ziel.Id, f => f.HatFehler, StringComparer.Ordinal);
+        var ergebnis = _stand = Pruefstand.Lies(_dienste, _anlage)
             ?? throw new InvalidOperationException("Ohne vollständige Eckdaten gibt es keine Prüfung.");
         var ist = ergebnis.Ist;
-        NichtGeprueft = ergebnis.NichtGeprueft;
-        Vorschlaege = BaueKarten(ergebnis.Vorschlaege);
+        NichtGeprueft = [.. ergebnis.NichtGeprueft, .. unklar.Keys.Except(ergebnis.NichtGeprueft)];
+        foreach (var feld in Felder)
+        {
+            feld.Nochmals = ergebnis.Nochmals.Contains(feld.Ziel.Id);
+        }
+
+        Vorschlaege.Uebernimm(BaueKarten(ergebnis.Vorschlaege));
 
         var auffaellig = NichtGeprueft.Concat(ergebnis.Vorschlaege.Select(v => v.SollwertId))
             .ToHashSet(StringComparer.Ordinal);
         Richtige = string.Join(", ", Felder.Where(f => !auffaellig.Contains(f.Ziel.Id)).Select(f => f.Name));
-        Luecken = BaueLuecken(ist, ungueltig);
+        Luecken = BaueLuecken(ergebnis, unklar);
         Eingabestand = $"{Felder.Count(f => ist.ContainsKey(f.Ziel.Id))} von {Felder.Count} Werten eingetragen";
         Titel = Vorschlaege.Count == 1 ? "1 Vorschlag"
             : Vorschlaege.Count > 1 ? $"{Vorschlaege.Count} Vorschläge"
@@ -231,16 +265,17 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
         return karten;
     }
 
-    private List<Luecke> BaueLuecken(IReadOnlyDictionary<string, string> ist, HashSet<string> ungueltig)
+    private List<Luecke> BaueLuecken(Pruefstand stand, Dictionary<string, bool> unklar)
     {
         var offen = Felder.Where(f => f.Ziel.SollOffen).Select(f => f.Ziel.Id).ToHashSet(StringComparer.Ordinal);
         var bekannt = Felder.Select(f => f.Ziel.Id).ToHashSet(StringComparer.Ordinal);
         string Grund(string id) =>
             !bekannt.Contains(id) ? "Dafür gibt es keine Regel"
+            : unklar.TryGetValue(id, out var ungueltig) ? ungueltig ? "Die Eingabe ist ungültig" : "Die Eingabe ist noch nicht übernommen"
+            : stand.Nochmals.Contains(id) ? "Nochmals prüfen, seit dem Eintippen haben sich die Eckdaten geändert"
             : offen.Contains(id) ? "Der Sollwert ist für dieses Gerät noch offen"
             : id == "solar.max" && _anlage.Eckdaten.Wp == 0 ? "Bei den Eckdaten fehlt die Leistung der Solarmodule"
-            : ungueltig.Contains(id) ? "Die Eingabe ist ungültig"
-            : !ist.ContainsKey(id) ? "Noch nicht abgelesen"
+            : !stand.Ist.ContainsKey(id) ? "Noch nicht abgelesen"
             : "Der Wert lässt sich nicht beurteilen";
         return [.. NichtGeprueft.GroupBy(Grund).Select(g => new Luecke(g.Key, string.Join(", ", g.Select(Name))))];
     }

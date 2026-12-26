@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using WrAssistent.Daten;
 
@@ -14,6 +15,24 @@ namespace WrAssistent.App.AnsichtModelle;
 /// <param name="Abdruck">Prüfsumme der Daten vor diesem Backup, null wenn unbekannt.</param>
 public sealed record Backupstand(DateTimeOffset? Zeit, string? Pfad, int Anlagen, string? Abdruck,
     IReadOnlyList<string> Warnungen, string? Fehler);
+
+/// <summary>Die heutigen Daten im Vergleich mit dem letzten Backup.</summary>
+public enum Datenlage
+{
+    /// <summary>Noch nicht verglichen.</summary>
+    Unbekannt,
+    Aktuell,
+    Geaendert,
+
+    /// <summary>Lässt sich nicht vergleichen, oder zum letzten Backup fehlen die Einzelheiten.</summary>
+    Unklar,
+}
+
+/// <summary>Ob das letzte Backup noch da ist, wo es hingehört.</summary>
+public enum Ziellage { Unbekannt, Da, DateiFehlt, NichtErreichbar, KeinOrdner }
+
+/// <summary>Eine Sicherung im Zielordner, Zeit laut Dateiname.</summary>
+public sealed record Zieldatei(string Pfad, DateTime Zeit, long Bytes);
 
 /// <summary>
 /// Erstellt die Sicherungen: täglich im Hintergrund und auf Knopfdruck, nie zwei gleichzeitig. Was er
@@ -35,7 +54,11 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
     private DateTime? _versuchtAm;
     private Task _lauf = Task.CompletedTask;
     private Task _arbeit = Task.CompletedTask;
-    private Task _vergleiche = Task.CompletedTask;
+    private Task _vergleich = Task.CompletedTask;
+    private bool _vergleicht;
+    private bool _vergleicheNochmals;
+    private bool _sucht;
+    private bool _sucheNochmals;
     private bool _geschlossen;
 
     public Backupdienst(Dienste dienste)
@@ -62,7 +85,17 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool Automatisch { get; private set; } = true;
 
-    /// <summary>Was die Kopfzeile zeigt.</summary>
+    [ObservableProperty]
+    public partial Datenlage Daten { get; private set; }
+
+    [ObservableProperty]
+    public partial Ziellage Ziel { get; private set; }
+
+    /// <summary>Die Sicherungen im Zielordner, die neuste zuerst.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<Zieldatei> Zieldateien { get; private set; } = [];
+
+    /// <summary>Was die Kopfzeile zeigt. Der Haken steht nur da, wenn alles nachgesehen ist und stimmt.</summary>
     [ObservableProperty]
     public partial Sicherungsstand Kopf { get; private set; } = new("Noch nicht gesichert", false);
 
@@ -103,13 +136,16 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
 
         var heute = _dienste.Jetzt.Date;
         if (!Laeuft && Automatisch && IstEingerichtet && _versuchtAm != heute
-            && _dienste.Sicherung.IstFaellig(Stand.Zeit))
+            && (EinzelheitenFehlen || _dienste.Sicherung.IstFaellig(Stand.Zeit)))
         {
             _ = Sichere();
         }
 
         MeldeKopf();
     }
+
+    // Von diesem Backup ist nicht bekannt, was darin fehlt. Ein neues klärt es.
+    private bool EinzelheitenFehlen => Stand is { Zeit: not null, Abdruck: null, Fehler: null };
 
     /// <summary>Läuft schon eine Sicherung, kommt deren Ergebnis zurück.</summary>
     public Task Sichere()
@@ -148,10 +184,25 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IstEingerichtet));
     }
 
+    /// <summary>
+    /// Übernimmt ein Passwort für diese Sitzung, wenn keines da ist. Nach dem Wiederherstellen beginnt die App neu,
+    /// das getippte Passwort soll das überdauern.
+    /// </summary>
+    internal void UebernimmSitzung(string? passwort)
+    {
+        if (_passwort is null && passwort is not null)
+        {
+            _passwort = passwort;
+            PasswortNurSitzung = true;
+            OnPropertyChanged(nameof(IstEingerichtet));
+        }
+    }
+
     public void SetzeZielordner(string ordner)
     {
         _dienste.Einstellungen.Setze(Sicherung.SchluesselZielordner, ordner);
         Zielordner = ordner;
+        Ziel = Ziellage.Unbekannt;
     }
 
     public void SetzeAutomatisch(bool wert)
@@ -175,27 +226,127 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Prüfsumme über alles, was der Installateur erfasst hat. Damit fällt auf, wenn seit dem letzten Backup
-    /// etwas dazukam. Null, wenn sich die Daten nicht lesen lassen.
+    /// Vergleicht Daten und Zielordner im Hintergrund mit dem letzten Backup.
     /// </summary>
-    public Task<string?> LiesAbdruck()
+    /// <param name="vonVorn">Was bisher bekannt war, gilt bis dahin nicht mehr.</param>
+    public void Vergleiche(bool vonVorn = false)
     {
-        var vergleich = Task.Run(() =>
+        if (vonVorn)
         {
-            try
-            {
-                return Abdruck();
-            }
-            // Ohne Abdruck gibt es keine Entwarnung, mehr folgt daraus nicht.
-            catch (Exception)
-            {
-                return null;
-            }
-        });
-        _vergleiche = Task.WhenAll(_vergleiche, vergleich);
-        return vergleich;
+            Daten = Datenlage.Unbekannt;
+            Ziel = Ziellage.Unbekannt;
+        }
+
+        VergleicheDaten();
+        SucheZiel();
     }
 
+    /// <summary>
+    /// Fällt auf, wenn seit dem letzten Backup etwas dazukam. Läuft schon ein Vergleich, folgt gleich ein zweiter:
+    /// Der erste hat die letzte Änderung vielleicht verpasst.
+    /// </summary>
+    /// <param name="nurWennFrei">Für den Zeitgeber: Sonst käme ein langsamer Vergleich nie zum Ende.</param>
+    public async void VergleicheDaten(bool nurWennFrei = false)
+    {
+        if (_vergleicht)
+        {
+            _vergleicheNochmals |= !nurWennFrei;
+            return;
+        }
+
+        _vergleicheNochmals = true;
+
+        _vergleicht = true;
+        while (_vergleicheNochmals && !_geschlossen && !Laeuft && Stand.Zeit is not null)
+        {
+            _vergleicheNochmals = false;
+            var stand = Stand;
+            var arbeit = Task.Run(AbdruckOderNull);
+            _vergleich = arbeit;
+            var abdruck = await arbeit;
+            if (!_geschlossen && stand == Stand)
+            {
+                Daten = abdruck is null || stand.Abdruck is null ? Datenlage.Unklar
+                    : abdruck != stand.Abdruck ? Datenlage.Geaendert
+                    : _vergleicheNochmals ? Datenlage.Unbekannt
+                    : Datenlage.Aktuell;
+            }
+        }
+
+        _vergleicht = false;
+    }
+
+    // Ein fehlendes Netzlaufwerk kann lange dauern, darum getrennt vom Vergleich der Daten.
+    private async void SucheZiel()
+    {
+        _sucheNochmals = true;
+        if (_sucht)
+        {
+            return;
+        }
+
+        _sucht = true;
+        while (_sucheNochmals && !_geschlossen)
+        {
+            _sucheNochmals = false;
+            var (ordner, letztes) = (Zielordner, Stand.Pfad);
+            var (lage, dateien) = await Task.Run(() => Durchsuche(ordner, letztes));
+            if (!_geschlossen && (ordner, letztes) == (Zielordner, Stand.Pfad))
+            {
+                Zieldateien = dateien;
+                Ziel = lage;
+            }
+        }
+
+        _sucht = false;
+    }
+
+    private static (Ziellage, IReadOnlyList<Zieldatei>) Durchsuche(string? ordner, string? letztes)
+    {
+        if (string.IsNullOrWhiteSpace(ordner))
+        {
+            return (Ziellage.KeinOrdner, []);
+        }
+
+        try
+        {
+            // Beim Auflisten zeigt sich auch, ob der Ordner lesbar ist.
+            var dateien = Finde(ordner);
+            return (letztes is null || File.Exists(letztes) ? Ziellage.Da : Ziellage.DateiFehlt, dateien);
+        }
+        // Was auch immer der Grund ist: Das Backup liess sich nicht sehen.
+        catch (Exception)
+        {
+            return (Ziellage.NichtErreichbar, []);
+        }
+    }
+
+    private static List<Zieldatei> Finde(string ordner) =>
+    [
+        .. new DirectoryInfo(ordner).EnumerateFiles("wra-*.wrsicherung")
+            .Select(d => (d, Treffer: Namensmuster().Match(d.Name)))
+            .Where(x => x.Treffer.Success)
+            .Select(x => (x.d, Ok: DateTime.TryParseExact(x.Treffer.Groups[1].Value, "yyyyMMdd-HHmmss",
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out var zeit), zeit))
+            .Where(x => x.Ok)
+            .Select(x => new Zieldatei(x.d.FullName, x.zeit, x.d.Length))
+            .OrderByDescending(d => d.Zeit),
+    ];
+
+    // Ohne Prüfsumme gibt es keine Entwarnung, mehr folgt daraus nicht.
+    private string? AbdruckOderNull()
+    {
+        try
+        {
+            return Abdruck();
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    // Prüfsumme über alles, was der Installateur erfasst hat.
     private string Abdruck()
     {
         using var summe = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -213,6 +364,7 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
             }));
         }
 
+        summe.AppendData(JsonSerializer.SerializeToUtf8Bytes(_dienste.Vorgaben.Alle()));
         return Convert.ToHexString(summe.GetHashAndReset());
     }
 
@@ -226,7 +378,7 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
         try
         {
             // Auch ein Vergleich hält die Datenbank offen, und danach soll sie frei sein.
-            Task.WaitAll([_arbeit, _vergleiche], WartezeitBeimSchliessen);
+            Task.WaitAll([_arbeit, _vergleich], WartezeitBeimSchliessen);
         }
         catch (AggregateException)
         {
@@ -241,57 +393,67 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
         Laeuft = true;
         MeldeKopf();
 
-        SicherungsErgebnis ergebnis;
-        string? abdruck = null;
-        try
+        // Alles bis zum gespeicherten Ergebnis läuft im Hintergrund: Schliesst die App inzwischen, geht es nicht verloren.
+        var bisher = Stand;
+        var arbeit = Task.Run(() =>
         {
             // Der Abdruck kommt zuerst: Was während der Sicherung dazukommt, gilt so als noch nicht gesichert.
-            var arbeit = Task.Run(() => (Abdruck(), Erstelle(ordner, passwort)));
-            _arbeit = arbeit;
-            (abdruck, ergebnis) = await arbeit;
-        }
-        // Was auch immer geschah: Es gibt kein Backup, und das muss dastehen.
-        catch (Exception e)
-        {
-            ergebnis = new SicherungsErgebnis(false, null, 0, $"Die Sicherung ist fehlgeschlagen: {e.Message}");
-        }
+            var abdruck = AbdruckOderNull();
+            SicherungsErgebnis ergebnis;
+            try
+            {
+                ergebnis = Erstelle(ordner, passwort);
+            }
+            // Was auch immer geschah: Es gibt kein Backup, und das muss dastehen.
+            catch (Exception e)
+            {
+                ergebnis = new SicherungsErgebnis(false, null, 0, $"Die Sicherung ist fehlgeschlagen: {e.Message}");
+            }
 
+            var stand = Ergebnis(bisher, ergebnis, abdruck, beginn);
+            Speichere(stand);
+            return stand;
+        });
+        _arbeit = arbeit;
+        var neu = await arbeit;
         if (_geschlossen)
         {
             return;
         }
 
-        Uebernimm(ergebnis, abdruck, beginn);
+        Stand = neu;
         Laeuft = false;
         MeldeKopf();
+        Vergleiche(vonVorn: true);
     }
 
-    private void Uebernimm(SicherungsErgebnis ergebnis, string? abdruck, DateTimeOffset beginn)
+    private Backupstand Ergebnis(Backupstand bisher, SicherungsErgebnis ergebnis, string? abdruck, DateTimeOffset beginn)
     {
         if (!ergebnis.Erfolg)
         {
-            Stand = Stand with { Fehler = ergebnis.Fehler ?? "Die Sicherung ist fehlgeschlagen." };
-        }
-        else
-        {
-            var zeit = beginn;
-            try
-            {
-                zeit = LiesLetzte() is { } gespeichert && gespeichert >= beginn ? gespeichert : beginn;
-            }
-            catch (Exception e) when (HauptModell.IstSpeicherfehler(e))
-            {
-                // Der Beginn genügt.
-            }
-
-            Stand = new Backupstand(zeit, ergebnis.Pfad, ergebnis.Anlagen, abdruck, ergebnis.Warnungen ?? [], null);
+            return bisher with { Fehler = ergebnis.Fehler ?? "Die Sicherung ist fehlgeschlagen." };
         }
 
+        var zeit = beginn;
         try
         {
-            _dienste.Einstellungen.Setze(SchluesselStand, JsonSerializer.Serialize(Stand));
+            zeit = LiesLetzte() is { } gespeichert && gespeichert >= beginn ? gespeichert : beginn;
         }
-        catch (Exception e) when (HauptModell.IstSpeicherfehler(e))
+        catch (Exception)
+        {
+            // Der Beginn genügt.
+        }
+
+        return new Backupstand(zeit, ergebnis.Pfad, ergebnis.Anlagen, abdruck, ergebnis.Warnungen ?? [], null);
+    }
+
+    private void Speichere(Backupstand stand)
+    {
+        try
+        {
+            _dienste.Einstellungen.Setze(SchluesselStand, JsonSerializer.Serialize(stand));
+        }
+        catch (Exception)
         {
             // Nach einem Neustart fehlen dann die Einzelheiten. Ohne Abdruck behauptet die App nichts.
         }
@@ -312,7 +474,8 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
             // Unlesbar ist wie unbekannt.
         }
 
-        // Nach dem Wiederherstellen gehören die Einzelheiten zu einem anderen Backup.
+        // Passt die Zeit nicht, gehören die Einzelheiten zu einem anderen Backup. Etwa wenn die App beendet wurde,
+        // bevor sie das Ergebnis notieren konnte: Dann ist auch nicht bekannt, ob etwas fehlte.
         return stand is not null && stand.Zeit == letzte
             ? stand with { Warnungen = stand.Warnungen ?? [] }
             : new Backupstand(letzte, null, 0, null, [], null);
@@ -322,10 +485,33 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
         DateTimeOffset.TryParseExact(_dienste.Einstellungen.Lies(Sicherung.SchluesselLetzteSicherung), "O",
             CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var zeit) ? zeit : null;
 
-    private void MeldeKopf() => Kopf =
-        Laeuft ? new Sicherungsstand("Sicherung läuft …", false)
-        : Stand.Fehler is not null ? new Sicherungsstand("Sicherung fehlgeschlagen", false)
-        : Stand.Zeit is not { } zeit ? new Sicherungsstand("Noch nicht gesichert", false)
-        : Stand.Warnungen.Count > 0 ? new Sicherungsstand("Backup unvollständig", false)
-        : new Sicherungsstand($"Backup {Zeittext(zeit)}", !_dienste.Sicherung.IstFaellig(zeit));
+    partial void OnDatenChanged(Datenlage value) => MeldeKopf();
+
+    partial void OnZielChanged(Ziellage value) => MeldeKopf();
+
+    private void MeldeKopf()
+    {
+        var stand = Stand;
+        var gut = false;
+        var text = Laeuft ? "Sicherung läuft …"
+            : stand.Fehler is not null ? "Sicherung fehlgeschlagen"
+            : stand.Zeit is null ? "Noch nicht gesichert"
+            : stand.Warnungen.Count > 0 ? "Backup unvollständig"
+            : Ziel == Ziellage.DateiFehlt ? "Letztes Backup fehlt"
+            : Ziel == Ziellage.NichtErreichbar ? "Backup-Ordner nicht erreichbar"
+            : Ziel == Ziellage.KeinOrdner ? "Kein Backup-Ordner"
+            : Daten == Datenlage.Geaendert ? "Geändert seit dem Backup"
+            : Daten == Datenlage.Unklar ? "Backup unklar"
+            : null;
+        if (text is null)
+        {
+            text = $"Backup {Zeittext(stand.Zeit!.Value)}";
+            gut = Daten == Datenlage.Aktuell && Ziel == Ziellage.Da && !_dienste.Sicherung.IstFaellig(stand.Zeit);
+        }
+
+        Kopf = new Sicherungsstand(text, gut);
+    }
+
+    [GeneratedRegex(@"\Awra-([0-9]{8}-[0-9]{6})\.wrsicherung\z")]
+    private static partial Regex Namensmuster();
 }

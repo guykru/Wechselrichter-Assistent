@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Globalization;
-using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WrAssistent.Daten;
@@ -22,16 +21,11 @@ public sealed record Wiederherstellungsfrage(string Titel, string Text);
 /// </summary>
 public sealed partial class SicherungModell : ObservableObject, IUngespeichert, IDisposable
 {
-    private enum Lage { WirdGeprueft, Aktuell, Geaendert, DateiFehlt }
-
     private readonly HauptModell _haupt;
     private readonly Backupdienst _backup;
-    private Lage _lage = Lage.WirdGeprueft;
-    private bool _zielErreichbar = true;
     private bool _geschlossen;
-    private int _pruefung;
     private int _anfrage;
-    private (string Datei, string Passwort)? _geprueft;
+    private (string Datei, string Passwort, int FehlendeFotos)? _geprueft;
     private string? _datei;
 
     public SicherungModell(HauptModell haupt)
@@ -42,7 +36,8 @@ public sealed partial class SicherungModell : ObservableObject, IUngespeichert, 
         Automatisch = _backup.Automatisch;
         _backup.PropertyChanged += BeiAenderung;
         Laufwerkwarnung = WarneVorLaufwerk(Ordner);
-        _ = PruefeStand();
+        ZeigeDateien();
+        _backup.Vergleiche(vonVorn: true);
     }
 
     // Stand
@@ -56,12 +51,18 @@ public sealed partial class SicherungModell : ObservableObject, IUngespeichert, 
         : _backup.Stand.Fehler is not null ? "Sicherung fehlgeschlagen"
         : _backup.Stand.Zeit is null ? "Noch nicht gesichert"
         : _backup.Stand.Warnungen.Count > 0 ? "Backup ist unvollständig"
-        : _lage switch
+        : _backup.Ziel switch
         {
-            Lage.Aktuell => "Alle Anlagen sind gesichert",
-            Lage.Geaendert => "Änderungen sind noch nicht gesichert",
-            Lage.DateiFehlt => "Das letzte Backup ist nicht mehr da",
-            _ => "Stand wird geprüft …",
+            Ziellage.DateiFehlt => "Das letzte Backup ist nicht mehr da",
+            Ziellage.NichtErreichbar => "Der Backup-Ordner ist nicht erreichbar",
+            Ziellage.KeinOrdner => "Kein Backup-Ordner gewählt",
+            _ => _backup.Daten switch
+            {
+                Datenlage.Geaendert => "Änderungen sind noch nicht gesichert",
+                Datenlage.Unklar => "Unklar, ob alles gesichert ist",
+                Datenlage.Aktuell when _backup.Ziel == Ziellage.Da => "Alle Anlagen sind gesichert",
+                _ => "Stand wird geprüft …",
+            },
         };
 
     public string Text
@@ -89,7 +90,9 @@ public sealed partial class SicherungModell : ObservableObject, IUngespeichert, 
 
             return $"Letztes Backup {letztes}, verschlüsselt und geprüft."
                 + (IstEingerichtet ? "" : " Ohne Passwort und Zielordner entsteht kein neues.")
-                + (_zielErreichbar ? "" : " Der Zielordner ist gerade nicht erreichbar.");
+                + (_backup.Ziel == Ziellage.NichtErreichbar ? " Ist der Datenträger eingesteckt?"
+                    : _backup.Ziel == Ziellage.Da && _backup.Daten == Datenlage.Unklar
+                        ? " Zu diesem Backup fehlen Einzelheiten. Sichere jetzt, dann ist es klar." : "");
         }
     }
 
@@ -266,8 +269,8 @@ public sealed partial class SicherungModell : ObservableObject, IUngespeichert, 
     public bool HatKeineDateien => Dateien.Count == 0;
 
     public string Dateihinweis => _backup.Zielordner is null ? "Noch ist kein Zielordner gewählt."
-        : _lage == Lage.WirdGeprueft ? "Der Zielordner wird gelesen …"
-        : !_zielErreichbar ? "Der Zielordner ist gerade nicht erreichbar."
+        : _backup.Ziel == Ziellage.Unbekannt ? "Der Zielordner wird gelesen …"
+        : _backup.Ziel == Ziellage.NichtErreichbar ? "Der Zielordner ist gerade nicht erreichbar."
         : "Im Zielordner liegt noch kein Backup.";
 
     [ObservableProperty]
@@ -320,7 +323,7 @@ public sealed partial class SicherungModell : ObservableObject, IUngespeichert, 
         }
 
         Dateipasswort = "";
-        _haupt.StelleWiederHer?.Invoke(g.Datei, g.Passwort);
+        _haupt.StelleWiederHer?.Invoke(g.Datei, g.Passwort, g.FehlendeFotos);
     }
 
     // Öffnet die Sicherung ganz und zeigt erst dann, was darin ist. Geändert wird hier nichts.
@@ -368,7 +371,7 @@ public sealed partial class SicherungModell : ObservableObject, IUngespeichert, 
         Dateipasswort = passwortfrage && getippt ? text : "";
         if (inhalt is not null)
         {
-            _geprueft = (datei, passwort);
+            _geprueft = (datei, passwort, inhalt.FehlendeFotos);
             Bestaetigung = Frage(inhalt);
         }
     }
@@ -380,68 +383,19 @@ public sealed partial class SicherungModell : ObservableObject, IUngespeichert, 
         return new Wiederherstellungsfrage(
             $"Stand vom {zeit.ToString("dd.MM.yyyy, HH:mm", CultureInfo.InvariantCulture)} wiederherstellen?",
             $"In dieser Sicherung sind {Anlagen(inhalt.Anlagen)}, jetzt hat die App {Anlagen(_haupt.Anlagen.Count)}. " +
-            "Der heutige Stand wird ganz ersetzt. Die App legt davon vorher eine Kopie im Datenordner ab.");
+            "Der heutige Stand wird ganz ersetzt. Die App legt davon vorher eine Kopie im Datenordner ab." + NenneFehlendeFotos(inhalt.FehlendeFotos));
     }
 
-    // Vergleicht Daten und Zielordner mit dem letzten Backup. Ein fehlendes Netzlaufwerk kann lange dauern.
-    private async Task PruefeStand()
-    {
-        var pruefung = ++_pruefung;
-        _lage = Lage.WirdGeprueft;
-        var stand = _backup.Stand;
-        var ordner = _backup.Zielordner;
-        var vergleich = _backup.LiesAbdruck();
-        var (erreichbar, fehlt, dateien) = await Task.Run(() => Durchsuche(ordner, stand.Pfad));
-        var abdruck = await vergleich;
-        if (_geschlossen || pruefung != _pruefung)
-        {
-            return;
-        }
+    /// <summary>Leer, wenn die Sicherung alle Fotos hat.</summary>
+    internal static string NenneFehlendeFotos(int fotos) => fotos == 0 ? ""
+        : fotos == 1 ? " 1 Foto fehlt schon in der Sicherung und kommt nicht zurück."
+        : $" {fotos} Fotos fehlen schon in der Sicherung und kommen nicht zurück.";
 
-        _lage = fehlt ? Lage.DateiFehlt
-            : abdruck is not null && abdruck == stand.Abdruck ? Lage.Aktuell
-            : Lage.Geaendert;
-        _zielErreichbar = erreichbar || ordner is null;
-        Dateien =
-        [
-            .. dateien.OrderByDescending(d => d.Zeit).Select(d => new Sicherungsdatei(d.Pfad,
-                d.Zeit.ToString("dd.MM.yyyy, HH:mm", CultureInfo.InvariantCulture), Groesse(d.Groesse),
-                new AsyncRelayCommand(() => PruefeDatei(d.Pfad, _backup.Passwort)))),
-        ];
-        MeldeAlles();
-    }
-
-    private static (bool Erreichbar, bool Fehlt, List<(string Pfad, DateTime Zeit, long Groesse)> Dateien) Durchsuche(
-        string? ordner, string? letztes)
-    {
-        try
-        {
-            if (ordner is null || !Directory.Exists(ordner))
-            {
-                return (false, false, []);
-            }
-
-            // Liegt das letzte Backup in einem anderen Ordner, sagt dieser hier nichts darüber.
-            var fehlt = letztes is not null && !File.Exists(letztes)
-                && string.Equals(Path.GetDirectoryName(letztes),
-                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(ordner)), StringComparison.OrdinalIgnoreCase);
-            return (true, fehlt, Finde(ordner));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            return (false, false, []);
-        }
-    }
-
-    private static List<(string, DateTime, long)> Finde(string ordner) =>
+    private void ZeigeDateien() => Dateien =
     [
-        .. new DirectoryInfo(ordner).EnumerateFiles("wra-*.wrsicherung")
-            .Select(d => (d, Treffer: Namensmuster().Match(d.Name)))
-            .Where(x => x.Treffer.Success)
-            .Select(x => (x.d, Ok: DateTime.TryParseExact(x.Treffer.Groups[1].Value, "yyyyMMdd-HHmmss",
-                CultureInfo.InvariantCulture, DateTimeStyles.None, out var zeit), zeit))
-            .Where(x => x.Ok)
-            .Select(x => (x.d.FullName, x.zeit, x.d.Length)),
+        .. _backup.Zieldateien.Select(d => new Sicherungsdatei(d.Pfad,
+            d.Zeit.ToString("dd.MM.yyyy, HH:mm", CultureInfo.InvariantCulture), Groesse(d.Bytes),
+            new AsyncRelayCommand(() => PruefeDatei(d.Pfad, _backup.Passwort)))),
     ];
 
     private static string Groesse(long bytes) => bytes < 1_000_000
@@ -450,9 +404,9 @@ public sealed partial class SicherungModell : ObservableObject, IUngespeichert, 
 
     private void BeiAenderung(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(Backupdienst.Laeuft))
+        if (e.PropertyName == nameof(Backupdienst.Zieldateien))
         {
-            _ = PruefeStand();
+            ZeigeDateien();
         }
 
         MeldeAlles();
@@ -479,7 +433,8 @@ public sealed partial class SicherungModell : ObservableObject, IUngespeichert, 
         {
             await aktion();
         }
-        catch (Exception e) when (HauptModell.IstSpeicherfehler(e))
+        // Auch die Dateiauswahl von Windows kann scheitern. Eine Ausnahme hier beendete die App.
+        catch (Exception e)
         {
             beiFehler(e);
         }
@@ -491,7 +446,4 @@ public sealed partial class SicherungModell : ObservableObject, IUngespeichert, 
         _backup.PropertyChanged -= BeiAenderung;
         Passwort = Wiederholung = Dateipasswort = "";
     }
-
-    [GeneratedRegex(@"\Awra-([0-9]{8}-[0-9]{6})\.wrsicherung\z")]
-    private static partial Regex Namensmuster();
 }
