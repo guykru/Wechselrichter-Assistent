@@ -1,5 +1,5 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "pruefungen": [
     {
       "id": "batterie.kapazitaet",
@@ -205,6 +205,13 @@
         "grund": "Das Vorzeichen ist vertauscht: Q1 ist positiv, Q4 negativ.",
         "wirkung": "Die Blindleistung wirkt in die falsche Richtung."
       }
+    },
+    {
+      "id": "mikro-inverter",
+      "vergleich": "schalter",
+      "stufe": "fehler",
+      "grund": "Ein weiterer Wechselrichter ist nur eingebunden, wenn dieser Eingang eingeschaltet ist.",
+      "wirkung": "Die Batterie lädt nicht mit dem Überschuss des weiteren Wechselrichters."
     },
     {
       "id": "signalinsel",

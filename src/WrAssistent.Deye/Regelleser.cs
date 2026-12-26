@@ -97,11 +97,18 @@ public static class Regelleser
 
     private static Regel LiesRegel(Objekt o, string id)
     {
-        o.NurErlaubt("id", "einheit", "quelle", "status", "wert");
+        o.NurErlaubt("id", "einheit", "quelle", "status", "wert", "nurBei", "nurEinrichtung");
         var einheit = o.Hat("einheit") ? o.Text("einheit") : null;
         return new Regel(id, einheit, LiesQuelle(o), LiesStatus(o),
-            LiesWert(o.Kind("wert"), darfVerzweigen: true));
+            LiesWert(o.Kind("wert"), darfVerzweigen: true),
+            LiesNurBeiWeiterem(o), o.Hat("nurEinrichtung") && o.Wahrheitswert("nurEinrichtung"));
     }
+
+    // Die einzige Bedingung, die es für Regeln und Schritte gibt.
+    internal static bool LiesNurBeiWeiterem(Objekt o) =>
+        o.Hat("nurBei") && (o.Text("nurBei") == "weiterer-wechselrichter"
+            ? true
+            : throw o.Fehler($"Unbekannte Bedingung «{o.Text("nurBei")}»."));
 
     private static Regelwert LiesWert(Objekt o, bool darfVerzweigen)
     {

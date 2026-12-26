@@ -17,5 +17,5 @@
     {"id": "solar.max", "start": 340, "anzahl": 1, "deutung": "zahl", "einheit": "W", "faktorHochvolt": 10, "quelle": {"dokument": "ha-solarman deye_p3", "stelle": "Register 340"}, "status": "offen"},
     {"id": "modbus.adresse", "start": 1, "anzahl": 1, "deutung": "adresse", "quelle": {"dokument": "ha-solarman deye_p3, gegengeprüft mit deye-controller", "stelle": "Register 1"}, "status": "offen"}
   ],
-  "vonHand": ["batterie.aktivieren", "netzladung.strom.inbetriebnahme", "netzsignal", "nutzungszeiten.aktiv", "netzcode", "netz.phase", "netz.spannung", "pf", "qu.aktiv", "qu.q1", "qu.q4", "signalinsel"]
+  "vonHand": ["batterie.aktivieren", "netzladung.strom.inbetriebnahme", "netzsignal", "nutzungszeiten.aktiv", "netzcode", "netz.phase", "netz.spannung", "pf", "qu.aktiv", "qu.q1", "qu.q4", "mikro-inverter", "signalinsel"]
 }

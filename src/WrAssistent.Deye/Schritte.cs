@@ -40,9 +40,6 @@ public static class Schrittleser
 {
     private const string Wurzel = "schritte";
 
-    // Diese beiden Schritte haben ein Feld mit ihrer eigenen Id, aber keinen Sollwert.
-    private static readonly string[] OhneSollwert = ["sperre", "mikro-inverter"];
-
     public static IReadOnlyList<Schrittvorlage> LadeEingebettet(Regelwerk werk)
     {
         using var strom = typeof(Schrittleser).Assembly.GetManifestResourceStream("deye-schritte.json")
@@ -81,31 +78,22 @@ public static class Schrittleser
         o.NurErlaubt("id", "titel", "menue", "seite", "menueStatus", "grund",
             "sicherheitsrelevant", "nurArt", "nurBei", "felder");
 
-        if (o.Hat("nurBei") && o.Text("nurBei") != "weiterer-wechselrichter")
-        {
-            throw o.Fehler($"Unbekannte Bedingung «{o.Text("nurBei")}».");
-        }
-
         var felder = o.Elemente("felder")
-            .Select(e => LiesFeld(new Regelleser.Objekt(e, id), id, regelIds))
+            .Select(e => LiesFeld(new Regelleser.Objekt(e, id), regelIds))
             .ToList();
 
         return new Schrittvorlage(id, o.Text("titel"), o.Text("menue"), o.Text("seite"),
             Regelleser.LiesStatus(o, "menueStatus"), o.Text("grund"),
             o.Wahrheitswert("sicherheitsrelevant"),
             o.Hat("nurArt") ? Regelleser.LiesBatterieart(o, "nurArt") : null,
-            o.Hat("nurBei"), felder);
+            Regelleser.LiesNurBeiWeiterem(o), felder);
     }
 
-    private static Feldvorlage LiesFeld(Regelleser.Objekt o, string schrittId,
-        HashSet<string> regelIds)
+    private static Feldvorlage LiesFeld(Regelleser.Objekt o, HashSet<string> regelIds)
     {
         o.NurErlaubt("name", "sollwert");
         var sollwert = o.Text("sollwert");
-        var bekannt = OhneSollwert.Contains(schrittId)
-            ? sollwert == schrittId
-            : regelIds.Contains(sollwert);
-        if (!bekannt)
+        if (!regelIds.Contains(sollwert))
         {
             throw o.Fehler($"Unbekannter Sollwert «{sollwert}».");
         }

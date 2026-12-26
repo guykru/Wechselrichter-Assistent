@@ -11,7 +11,7 @@ public class RegelleserTests
     {
         var werk = Regelleser.LadeEingebettet();
 
-        Assert.Equal("1.0", werk.Version);
+        Assert.Equal("1.1", werk.Version);
         Assert.Equal(5, werk.Modelle.Count);
         Assert.Equal(3, werk.Batterien.Count);
     }
@@ -64,6 +64,7 @@ public class RegelleserTests
 
         Assert.Equal(
             [
+                "sperre | aus |  | PDF S. 1 | Bestaetigt",
                 "batterie.kapazitaet | NV: Module x Ah; HV: 100 | Ah | PDF S. 2 | Bestaetigt",
                 "batterie.ladestrom | Tabelle | A | PDF S. 2, Antwort 4 | Bestaetigt",
                 "batterie.entladestrom | wie batterie.ladestrom | A | PDF S. 2, Antwort 4 | Bestaetigt",
@@ -89,6 +90,7 @@ public class RegelleserTests
                 "qu.aktiv | ein |  | PDF S. 7 | Bestaetigt",
                 "qu.q1 | cos phi | % | PDF S. 7 | Bestaetigt",
                 "qu.q4 | cos phi | % | PDF S. 7, Minus bei 0.90 und 0.95 abgeleitet | Bestaetigt",
+                "mikro-inverter | ein |  | PDF S. 8 | Bestaetigt",
                 "signalinsel | ein |  | PDF S. 8 | Bestaetigt",
                 "modbus.adresse | 01 |  | PDF S. 9 | Bestaetigt",
             ],
@@ -186,6 +188,13 @@ public class RegelleserTests
     {
         Abgelehnt("strom", w => Eintrag(w, "strom").Remove(feld));
         Abgelehnt("cos", w => Eintrag(w, "cos").Remove(feld));
+    }
+
+    [Fact]
+    public void Unbekannte_Bedingung_wird_abgelehnt()
+    {
+        Abgelehnt("fest", w => Zeile(w, "regeln", "fest")["nurBei"] = "vollmond");
+        Abgelehnt("fest", w => Zeile(w, "regeln", "fest")["nurEinrichtung"] = "ja");
     }
 
     [Fact]

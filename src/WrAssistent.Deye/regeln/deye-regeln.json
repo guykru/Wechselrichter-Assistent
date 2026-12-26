@@ -1,5 +1,5 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "modelle": [
     { "id": "lv-12", "name": "Deye 12 kW Niedervolt", "leistungKw": 12, "art": "niedervolt", "geraeteMaxA": 240, "quelle": { "dokument": "Handbuch SUN-(3-12)K-SG05LP3-EU-SM2, englisch", "stelle": "maximaler Lade- und Entladestrom" }, "status": "bestätigt" },
     { "id": "lv-15", "name": "Deye 15 kW Niedervolt", "leistungKw": 15, "art": "niedervolt", "geraeteMaxA": 280, "quelle": { "dokument": "Handbuch der Niedervoltreihe 14 bis 20 kW, englisch", "stelle": "maximaler Lade- und Entladestrom" }, "status": "bestätigt" },
@@ -13,6 +13,7 @@
     { "id": "hv-5", "name": "5.1 kWh Hochvolt", "art": "hochvolt", "kapazitaetAh": 100, "quelle": { "dokument": "PDF", "stelle": "S. 2" }, "status": "bestätigt" }
   ],
   "regeln": [
+    { "id": "sperre", "quelle": { "dokument": "PDF", "stelle": "S. 1" }, "status": "bestätigt", "nurEinrichtung": true, "wert": { "art": "festwert", "text": "aus" } },
     { "id": "batterie.kapazitaet", "einheit": "Ah", "quelle": { "dokument": "PDF", "stelle": "S. 2" }, "status": "bestätigt", "wert": { "art": "nach-batterieart", "niedervolt": { "art": "module-mal-ah" }, "hochvolt": { "art": "festwert", "text": "100" } } },
     { "id": "batterie.ladestrom", "einheit": "A", "quelle": { "dokument": "PDF", "stelle": "S. 2, Antwort 4" }, "status": "bestätigt",
       "wert": { "art": "stromtabelle", "eintraege": [
@@ -54,6 +55,7 @@
       { "cosPhi": "0.92", "wert": "-43.6", "quelle": { "dokument": "PDF", "stelle": "S. 7" }, "status": "bestätigt" },
       { "cosPhi": "0.95", "wert": "-33", "quelle": { "dokument": "PDF", "stelle": "S. 7, Minus abgeleitet" }, "status": "bestätigt" }
     ] } },
+    { "id": "mikro-inverter", "quelle": { "dokument": "PDF", "stelle": "S. 8" }, "status": "bestätigt", "nurBei": "weiterer-wechselrichter", "wert": { "art": "festwert", "text": "ein" } },
     { "id": "signalinsel", "quelle": { "dokument": "PDF", "stelle": "S. 8" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "ein" } },
     { "id": "modbus.adresse", "quelle": { "dokument": "PDF", "stelle": "S. 9" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "01" } }
   ]

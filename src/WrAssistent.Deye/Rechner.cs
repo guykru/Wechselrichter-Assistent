@@ -57,9 +57,16 @@ public static class Rechner
         }
 
         var regeln = werk.Regeln.ToDictionary(r => r.Id, StringComparer.Ordinal);
-        var werte = werk.Regeln.Select(r => Auswerten(r, regeln, modell, batterie, e)).ToList();
+        List<Sollwert> Werte(bool nurEinrichtung) =>
+            [.. werk.Regeln.Where(r => r.NurEinrichtung == nurEinrichtung && r.GiltFuer(e))
+                .Select(r => Auswerten(r, regeln, modell, batterie, e))];
+        var werte = Werte(nurEinrichtung: false);
         PruefeHinweise(werte, batterie, e, hinweise);
-        return new Sollwertsatz(werk.Version, werte, hinweise);
+        return new Sollwertsatz(werk.Version, werte, hinweise)
+        {
+            NurEinrichtung = Werte(nurEinrichtung: true),
+            Eckdaten = e,
+        };
     }
 
     // cRate × Kapazität, abgerundet auf ganze Ampere, höchstens die Gerätegrenze.

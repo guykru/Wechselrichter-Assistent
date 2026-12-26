@@ -14,8 +14,12 @@ public sealed record DeyeBatterie(string Id, string Name, Batterieart Art, int K
     Quelle Quelle, RegelStatus Status)
     : Batterietyp(Id, Name, Art, KapazitaetAh);
 
+// NurEinrichtung: Das Gerät stellt es selbst zurück, die Prüfung fragt nicht danach.
 public sealed record Regel(string Id, string? Einheit, Quelle Quelle, RegelStatus Status,
-    Regelwert Wert);
+    Regelwert Wert, bool NurBeiWeiteremWechselrichter = false, bool NurEinrichtung = false)
+{
+    public bool GiltFuer(Eckdaten e) => !NurBeiWeiteremWechselrichter || e.WeitererWechselrichter;
+}
 
 // Wie der Wert einer Regel entsteht. Die JSON-Eigenschaft «art» wählt den Typ.
 public abstract record Regelwert;

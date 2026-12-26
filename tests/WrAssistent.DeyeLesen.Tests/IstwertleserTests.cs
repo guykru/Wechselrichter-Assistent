@@ -144,7 +144,7 @@ public class IstwertleserTests
         var karte = Registerkarte.Eingebettet;
         string[] ids = [.. karte.Register.Select(e => e.Id), .. karte.VonHand];
 
-        Assert.Equal(Regeln.Regeln.Select(r => r.Id).Order(), ids.Order());
+        Assert.Equal(Regeln.Regeln.Where(r => !r.NurEinrichtung).Select(r => r.Id).Order(), ids.Order());
         Assert.Contains("netzcode", karte.VonHand);
         Assert.Contains("signalinsel", karte.VonHand);
     }

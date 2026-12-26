@@ -111,7 +111,7 @@ public class RechnerTests
 
         Assert.Empty(satz.Werte);
         Assert.Equal(code, Assert.Single(satz.Hinweise).Code);
-        Assert.Equal("1.0", satz.Regelversion);
+        Assert.Equal("1.1", satz.Regelversion);
     }
 
     [Fact]
@@ -189,11 +189,33 @@ public class RechnerTests
     [Fact]
     public void Jede_Regel_ergibt_einen_Sollwert()
     {
-        var satz = Rechne("hv-20", "hv-5", 8);
+        var satz = Modul.Berechne(Eckdaten("hv-20", "hv-5", 8) with { WeitererWechselrichter = true }).FuerEinrichtung();
 
         Assert.Equal(Regelleser.LadeEingebettet().Regeln.Select(r => r.Id),
             satz.Werte.Select(w => w.Id));
         Assert.All(satz.Werte, w => Assert.False(string.IsNullOrWhiteSpace(w.Quelle.Dokument)));
+    }
+
+    [Fact]
+    public void Sperre_gilt_nur_fuer_die_Einrichtung()
+    {
+        var satz = Rechne("lv-12", "lv-5", 4);
+
+        var sperre = Assert.Single(satz.NurEinrichtung);
+        Assert.Equal(("sperre", "aus", RegelStatus.Bestaetigt, new Quelle("PDF", "S. 1")),
+            (sperre.Id, sperre.Wert, sperre.Status, sperre.Quelle));
+        Assert.DoesNotContain(satz.Werte, w => w.Id == "sperre");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Mikro_Inverter_nur_bei_weiterem_Wechselrichter(bool weiterer)
+    {
+        var satz = Modul.Berechne(Eckdaten("lv-12", "lv-5", 4) with { WeitererWechselrichter = weiterer });
+
+        Assert.Equal(weiterer ? [("ein", RegelStatus.Bestaetigt, new Quelle("PDF", "S. 8"))] : [],
+            satz.Werte.Where(w => w.Id == "mikro-inverter").Select(w => (w.Wert, w.Status, w.Quelle)));
     }
 
     [Fact]
@@ -240,7 +262,7 @@ public class RechnerTests
     {
         IHerstellerModul modul = Modul;
 
-        Assert.Equal("1.0", modul.Regelversion);
+        Assert.Equal("1.1", modul.Regelversion);
         Assert.Equal(5, modul.Modelle.Count);
         Assert.Equal(3, modul.Batterien.Count);
     }
