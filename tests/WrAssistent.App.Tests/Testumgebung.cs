@@ -16,9 +16,9 @@ public sealed class Testumgebung : IDisposable
 
     private readonly string _ordner = Directory.CreateTempSubdirectory("wr-app-").FullName;
 
-    public Testumgebung(bool mitEinrichtung = false)
+    public Testumgebung(bool mitEinrichtung = false, Geraetezugang? zugang = null)
     {
-        Register = Registrierung.Standard();
+        Register = Registrierung.Standard(zugang);
         if (mitEinrichtung)
         {
             Register.Reiter<Platzhalter, TextBlock>(ReiterId.Einrichtung, "Einrichtung", 20,

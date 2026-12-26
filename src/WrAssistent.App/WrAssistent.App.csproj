@@ -21,6 +21,8 @@
     <ProjectReference Include="../WrAssistent.Kern/WrAssistent.Kern.csproj" />
     <ProjectReference Include="../WrAssistent.Deye/WrAssistent.Deye.csproj" />
     <ProjectReference Include="../WrAssistent.Daten/WrAssistent.Daten.csproj" />
+    <ProjectReference Include="../WrAssistent.DeyeLesen/WrAssistent.DeyeLesen.csproj" />
+    <ProjectReference Include="../WrAssistent.Verbindung/WrAssistent.Verbindung.csproj" />
     <ProjectReference Include="../WrAssistent.Protokoll/WrAssistent.Protokoll.csproj" />
   </ItemGroup>
 

@@ -198,7 +198,7 @@ Wunsch vom 26. Dez. 2026: Klappt die Verbindung nicht, kann man die Angaben in d
 
 ## Aufgabe 8: Ansichten «Gerät auslesen» und «Live»
 
-Wartet auf Rahmen, Navigation und Stile der Oberfläche aus Etappe 1.
+**Dateien:** `Geraetezugang.cs`, `AuslesenModell.cs`, `LiveModell.cs` und die Ansichten dazu in `src/WrAssistent.App`. Angemeldet in `Registrierung.cs`.
 
 - «Gerät auslesen»: suchen, Gerät wählen, Werte zeigen, in die Prüfung übernehmen, Testbericht speichern
 - Formular für die Angaben von Hand. Hinweise aus `Verbindungshilfe`, ein Klick springt zum passenden Feld

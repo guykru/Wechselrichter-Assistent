@@ -39,6 +39,13 @@ public static partial class Verbindungshilfe
                 new("Fragt die Windows-Firewall nach dem Zugriff, private Netzwerke erlauben."),
                 new("Die IP-Adresse des Loggers im Router nachschauen und von Hand eingeben.", Angabe.IpAdresse),
             ]),
+            _ when fund is null && angaben.Art == Verbindungsart.Automatisch => new(
+                "Unter dieser Adresse antwortet kein Logger.",
+            [
+                new("Die IP-Adresse prüfen. Der Router vergibt manchmal eine neue.", Angabe.IpAdresse),
+                new("Prüfen, ob der Logger Strom und Netz hat. Laptop und Logger müssen im gleichen Netz sein."),
+                new("Die Verbindungsart fest wählen. Dann versucht es die App auch ohne Antwort.", Angabe.Verbindungsart),
+            ]),
             (_, null, { ModellId: null, Art: { } art, LeistungKw: { } kw }) => new(
                 $"Dieses Modell wird nicht unterstützt: {art}, {kw.ToString("0.#", CultureInfo.InvariantCulture)} kW.",
                 [new("Die App berechnet dafür keine Sollwerte. Der Testbericht hilft, das Gerät später aufzunehmen.")]),

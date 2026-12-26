@@ -1,0 +1,163 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             xmlns:a="using:WrAssistent.App.Ansichten"
+             x:Class="WrAssistent.App.Ansichten.LiveAnsicht"
+             x:DataType="m:LiveModell">
+  <StackPanel Spacing="24">
+
+    <Border Name="OhneVerbindung" Classes="karte" IsVisible="{Binding BrauchtVerbindung}">
+      <StackPanel Spacing="16">
+        <TextBlock Classes="titel-karte" Text="Noch kein Gerät verbunden" AutomationProperties.HeadingLevel="2" />
+        <TextBlock Classes="text" Text="Suche den Wechselrichter zuerst unter «Gerät auslesen». Danach zeigt diese Seite, was er gerade leistet." />
+        <Button Classes="primaer" HorizontalAlignment="Left" Content="Gerät suchen" Command="{Binding ZumAuslesenCommand}" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="karte" IsVisible="{Binding Verbindet}">
+      <StackPanel Spacing="14">
+        <TextBlock Classes="titel-karte" Text="Verbindet mit dem Gerät" AutomationProperties.LiveSetting="Polite" />
+        <ProgressBar IsIndeterminate="{Binding Verbindet}" Height="6" Foreground="{StaticResource Sonne}"
+                     Background="{StaticResource Linie}" AutomationProperties.Name="Verbindet mit dem Gerät" />
+      </StackPanel>
+    </Border>
+
+    <Border Name="Hilfe" Classes="warnung" CornerRadius="16" Padding="26,24" AutomationProperties.LiveSetting="Assertive"
+            IsVisible="{Binding Hilfe, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Spacing="14">
+        <TextBlock Classes="titel-karte" Text="{Binding Hilfe.Meldung, FallbackValue=''}" AutomationProperties.HeadingLevel="2" />
+        <TextBlock Classes="text" Text="Die App versucht es weiter. Unter «Gerät auslesen» stehen die nächsten Schritte, dort kannst du auch die Angaben korrigieren." />
+        <Button Classes="sekundaer" HorizontalAlignment="Left" Content="Zu «Gerät auslesen»" Command="{Binding ZumAuslesenCommand}" />
+      </StackPanel>
+    </Border>
+
+    <Border Name="Unterbruch" Classes="warnung" AutomationProperties.LiveSetting="Assertive"
+            IsVisible="{Binding Unterbruch, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <TextBlock Classes="text" Text="{Binding Unterbruch}" />
+    </Border>
+
+    <StackPanel Name="Werte" Spacing="24" IsVisible="{Binding HatWerte}">
+      <Border Classes="nacht" CornerRadius="20" Padding="40,32,40,36">
+        <StackPanel Spacing="18">
+          <FlexPanel Wrap="Wrap" ColumnSpacing="32" RowSpacing="6" AlignItems="FlexEnd" JustifyContent="SpaceBetween">
+            <StackPanel>
+              <TextBlock Classes="text auf-nacht" Text="Leistung des Wechselrichters" />
+              <TextBlock Name="Abgabe" Classes="titel-gross" Margin="0,2,0,0" Text="{Binding Abgabe}" />
+            </StackPanel>
+            <TextBlock Name="Auslastung" Classes="titel-abschnitt" Text="{Binding Auslastung}" />
+          </FlexPanel>
+          <!-- Die Auslastung als Reihe von Solarzellen, wie der Fortschritt der Einrichtung. -->
+          <ItemsControl Height="44" ItemsSource="{Binding Zellen}" AutomationProperties.Name="{Binding Auslastung, StringFormat='Auslastung {0}'}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <a:Gleichreihe Abstand="4" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:Boolean">
+                <Border Classes="zelle auf-nacht" Classes.erledigt="{Binding}">
+                  <Border Classes="streifen" />
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="karte" Padding="26,28">
+        <!-- Gleiche Anordnung wie das Schema bei den Eckdaten: Quellen links, Abnehmer rechts. -->
+        <Viewbox Stretch="Uniform" MaxHeight="420">
+          <Canvas Width="860" Height="300">
+            <Canvas.Styles>
+              <Style Selector="Path.leitung">
+                <Setter Property="Stroke" Value="{StaticResource Linie}" />
+                <Setter Property="StrokeThickness" Value="5" />
+              </Style>
+              <Style Selector="Path.leitung.quelle">
+                <Setter Property="Stroke" Value="{StaticResource Sonne}" />
+              </Style>
+              <Style Selector="Path.leitung.abnehmer">
+                <Setter Property="Stroke" Value="{StaticResource Blau}" />
+              </Style>
+              <Style Selector="Path.pfeil">
+                <Setter Property="Fill" Value="{StaticResource Tinte}" />
+              </Style>
+              <Style Selector="TextBlock.name">
+                <Setter Property="FontSize" Value="16" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+              </Style>
+              <Style Selector="TextBlock.zahl">
+                <Setter Property="FontFamily" Value="{StaticResource SchriftTitel}" />
+                <Setter Property="FontSize" Value="30" />
+                <Setter Property="FontWeight" Value="ExtraBold" />
+              </Style>
+            </Canvas.Styles>
+
+            <Path Classes="leitung" Classes.quelle="{Binding SolarFliesst}" Data="M270,58 H330 V128 H370" />
+            <Path Classes="leitung" Classes.quelle="{Binding BatterieEntlaedt}" Classes.abnehmer="{Binding BatterieLaedt}"
+                  Data="M270,232 H330 V172 H370" />
+            <Path Classes="leitung" Classes.quelle="{Binding NetzBezug}" Classes.abnehmer="{Binding NetzEinspeisung}"
+                  Data="M510,128 H550 V58 H620" />
+            <Path Classes="leitung" Classes.abnehmer="{Binding HausFliesst}" Data="M510,172 H550 V232 H620" />
+
+            <Path Classes="pfeil" Canvas.Left="290" Canvas.Top="47" Data="M0,0 L18,11 L0,22 Z" IsVisible="{Binding SolarFliesst}" />
+            <Path Classes="pfeil" Canvas.Left="290" Canvas.Top="221" Data="M0,0 L18,11 L0,22 Z" IsVisible="{Binding BatterieEntlaedt}" />
+            <Path Classes="pfeil" Canvas.Left="290" Canvas.Top="221" Data="M18,0 L0,11 L18,22 Z" IsVisible="{Binding BatterieLaedt}" />
+            <Path Classes="pfeil" Canvas.Left="576" Canvas.Top="47" Data="M0,0 L18,11 L0,22 Z" IsVisible="{Binding NetzEinspeisung}" />
+            <Path Classes="pfeil" Canvas.Left="576" Canvas.Top="47" Data="M18,0 L0,11 L18,22 Z" IsVisible="{Binding NetzBezug}" />
+            <Path Classes="pfeil" Canvas.Left="576" Canvas.Top="221" Data="M0,0 L18,11 L0,22 Z" IsVisible="{Binding HausFliesst}" />
+
+            <!-- Solar -->
+            <Rectangle Canvas.Left="0" Canvas.Top="29" Width="36" Height="58" RadiusX="4" RadiusY="4" Fill="{StaticResource Blau}" />
+            <Rectangle Canvas.Left="39" Canvas.Top="29" Width="36" Height="58" RadiusX="4" RadiusY="4" Fill="{StaticResource Blau}" />
+            <Rectangle Canvas.Left="78" Canvas.Top="29" Width="36" Height="58" RadiusX="4" RadiusY="4" Fill="{StaticResource Blau}" />
+            <Path Stroke="{StaticResource NachtNeben}" StrokeThickness="1" Data="M12,30 V86 M24,30 V86 M51,30 V86 M63,30 V86 M90,30 V86 M102,30 V86" />
+            <StackPanel Canvas.Left="130" Canvas.Top="24" Width="134">
+              <TextBlock Classes="name" Text="Solar" />
+              <TextBlock Name="Solar" Classes="zahl" Text="{Binding Solar}" />
+            </StackPanel>
+
+            <!-- Batterie, gefüllt nach Ladestand -->
+            <Border Canvas.Left="0" Canvas.Top="209" Width="114" Height="46" CornerRadius="6" BorderThickness="2"
+                    BorderBrush="{StaticResource Rahmen}" Padding="4">
+              <Viewbox Stretch="Fill">
+                <Canvas Width="141" Height="46">
+                  <Rectangle Width="{Binding Batteriefuellung}" Height="46" Fill="{StaticResource Sonne}" />
+                </Canvas>
+              </Viewbox>
+            </Border>
+            <TextBlock Canvas.Left="0" Canvas.Top="260" Width="114" Classes="name" TextAlignment="Center" Text="{Binding Batteriestand}" />
+            <StackPanel Canvas.Left="130" Canvas.Top="198" Width="134">
+              <TextBlock Classes="name" Text="Batterie" />
+              <TextBlock Classes="zahl" Text="{Binding Batterie}" />
+              <TextBlock Classes="name" Foreground="{StaticResource TinteNeben}" Text="{Binding Batterierichtung}" />
+            </StackPanel>
+
+            <Border Canvas.Left="370" Canvas.Top="96" Width="140" Height="108" CornerRadius="10" Background="{StaticResource Nacht}">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Classes="zahl" FontSize="28" Foreground="{StaticResource Flaeche}" TextAlignment="Center" Text="{Binding Geraet}" />
+                <TextBlock Classes="name" Foreground="{StaticResource NachtNeben}" TextAlignment="Center" Text="{Binding Zustand}" />
+              </StackPanel>
+            </Border>
+
+            <StackPanel Canvas.Left="640" Canvas.Top="24" Width="220">
+              <TextBlock Classes="name" Text="Netz" />
+              <TextBlock Classes="zahl" Text="{Binding Netz}" />
+              <TextBlock Classes="name" Foreground="{StaticResource TinteNeben}" Text="{Binding Netzrichtung}" />
+            </StackPanel>
+            <StackPanel Canvas.Left="640" Canvas.Top="198" Width="220">
+              <TextBlock Classes="name" Text="Verbraucher" />
+              <TextBlock Classes="zahl" Text="{Binding Haus}" />
+            </StackPanel>
+          </Canvas>
+        </Viewbox>
+      </Border>
+
+      <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="8" AlignItems="Center">
+        <TextBlock Classes="feld" Text="{Binding Stand, StringFormat='Stand {0}'}" />
+        <TextBlock Classes="neben" Flex.Basis="420" Flex.Grow="1"
+                   Text="Werte und Richtungen sind noch an keinem echten Gerät bestätigt. Vergleiche sie beim ersten Mal mit dem Display." />
+      </FlexPanel>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

@@ -11,13 +11,15 @@ public sealed class DeyeAttrappe : IAsyncDisposable
 {
     public const uint Serie = 4_000_000_001;
 
-    private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+    private readonly TcpListener _listener;
     private readonly CancellationTokenSource _ende = new();
     private readonly bool _solarman;
     private readonly Task _lauf;
 
-    public DeyeAttrappe(bool solarman, IDictionary<ushort, ushort>? register = null)
+    public DeyeAttrappe(bool solarman, IDictionary<ushort, ushort>? register = null,
+        IPAddress? ip = null, int port = 0)
     {
+        _listener = new TcpListener(ip ?? IPAddress.Loopback, port);
         _solarman = solarman;
         Register = new ConcurrentDictionary<ushort, ushort>(register ?? new Dictionary<ushort, ushort>());
         _listener.Start();

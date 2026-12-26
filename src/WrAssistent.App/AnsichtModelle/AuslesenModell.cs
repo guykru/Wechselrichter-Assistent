@@ -1,0 +1,528 @@
+using System.Globalization;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using WrAssistent.Daten;
+using WrAssistent.DeyeLesen;
+using WrAssistent.Kern;
+using WrAssistent.Verbindung;
+
+namespace WrAssistent.App.AnsichtModelle;
+
+/// <summary>Ein Eintrag einer Auswahlliste. Ohne Id entscheidet die App.</summary>
+public sealed record Listenwahl(string? Id, string Name)
+{
+    public override string ToString() => Name;
+}
+
+/// <summary>Ein Gerät aus der Suche, wenn mehrere in Frage kommen.</summary>
+public sealed record Treffer(string Name, string Zusatz, IAsyncRelayCommand Waehle);
+
+/// <summary>Ein Rat nach einem Fehler, mit dem Weg zum passenden Feld.</summary>
+public sealed record Tippzeile(string Text, bool HatFeld, IRelayCommand Eingeben);
+
+/// <summary>
+/// Findet das Gerät im Netz, liest seine Einstellungen und vergleicht sie mit den Sollwerten. Gespeichert
+/// wird erst, wenn der Installateur die Werte am Display verglichen hat. Auf das Gerät schreibt hier nichts.
+/// </summary>
+public sealed partial class AuslesenModell : ObservableObject, IDisposable
+{
+    private const string Inbetriebnahme = "netzladung.strom.inbetriebnahme";
+
+    private readonly HauptModell _haupt;
+    private readonly AnlageModell _anlage;
+    private readonly Geraetezugang _zugang;
+    private readonly CancellationTokenSource _ende = new();
+    private CancellationTokenSource? _lauf;
+    private Auslesung? _auslesung;
+
+    public AuslesenModell(HauptModell haupt, AnlageModell anlage, Geraetezugang zugang)
+    {
+        _haupt = haupt;
+        _anlage = anlage;
+        _zugang = zugang;
+        Modelle = [new(null, "automatisch"), .. haupt.Dienste.Modul.Modelle.Select(m => new Listenwahl(m.Id, m.Name))];
+
+        var bekannt = zugang.Bekannt(anlage.Id) ?? new Verbindungsangaben();
+        IpText = bekannt.Ip?.ToString() ?? "";
+        SerieText = bekannt.LoggerSerie?.ToString(CultureInfo.InvariantCulture) ?? "";
+        AdresseText = bekannt.ModbusAdresse.ToString(CultureInfo.InvariantCulture);
+        ArtWahl = Arten.First(a => a.Id == bekannt.Art.ToString());
+        FirmwareText = bekannt.LoggerFirmware ?? "";
+        ModellWahl = Modelle.FirstOrDefault(m => m.Id == bekannt.ModellId) ?? Modelle[0];
+    }
+
+    /// <summary>Die Ansicht soll dieses Feld zeigen und den Fokus darauf setzen.</summary>
+    public event Action<Angabe>? FeldGewuenscht;
+
+    // Angaben zur Verbindung
+
+    [ObservableProperty]
+    public partial bool FormularOffen { get; set; }
+
+    [ObservableProperty]
+    public partial string IpText { get; set; }
+
+    [ObservableProperty]
+    public partial string SerieText { get; set; }
+
+    [ObservableProperty]
+    public partial string AdresseText { get; set; }
+
+    [ObservableProperty]
+    public partial Listenwahl ArtWahl { get; set; }
+
+    [ObservableProperty]
+    public partial string FirmwareText { get; set; }
+
+    [ObservableProperty]
+    public partial Listenwahl ModellWahl { get; set; }
+
+    [ObservableProperty]
+    public partial string? IpFehler { get; private set; }
+
+    [ObservableProperty]
+    public partial string? SerieFehler { get; private set; }
+
+    [ObservableProperty]
+    public partial string? AdresseFehler { get; private set; }
+
+    public IReadOnlyList<Listenwahl> Arten { get; } =
+    [
+        new(nameof(Verbindungsart.Automatisch), "automatisch"),
+        new(nameof(Verbindungsart.ModbusTcp), "Modbus TCP, Port 502"),
+        new(nameof(Verbindungsart.Solarman), "Solarman, Port 8899"),
+    ];
+
+    public IReadOnlyList<Listenwahl> Modelle { get; }
+
+    // Ablauf
+
+    /// <summary>Was gerade läuft, null in Ruhe.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Laeuft), nameof(ZeigtAnfang))]
+    [NotifyCanExecuteChangedFor(nameof(SucheCommand), nameof(VerbindeCommand), nameof(UebernehmenCommand))]
+    public partial string? Taetigkeit { get; private set; }
+
+    public bool Laeuft => Taetigkeit is not null;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ZeigtAnfang))]
+    public partial Hilfe? Hilfe { get; private set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<Tippzeile> Tipps { get; private set; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HatTreffer), nameof(ZeigtAnfang))]
+    public partial IReadOnlyList<Treffer> Treffer { get; private set; } = [];
+
+    public bool HatTreffer => Treffer.Count > 0;
+
+    /// <summary>Noch nichts gesucht und nichts gelesen.</summary>
+    public bool ZeigtAnfang => !Laeuft && Hilfe is null && !HatTreffer && Geraetename is null;
+
+    // Ergebnis
+
+    /// <summary>Null, solange kein bekanntes Gerät gelesen ist.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ZeigtAnfang), nameof(HatGeraet))]
+    public partial string? Geraetename { get; private set; }
+
+    public bool HatGeraet => Geraetename is not null;
+
+    [ObservableProperty]
+    public partial string Geraetezusatz { get; private set; } = "";
+
+    /// <summary>Gerät und Eckdaten nennen verschiedene Modelle. Dann gibt es keinen Vergleich.</summary>
+    [ObservableProperty]
+    public partial string? Modellkonflikt { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HatZeilen))]
+    [NotifyCanExecuteChangedFor(nameof(UebernehmenCommand))]
+    public partial IReadOnlyList<Lesezeile> Zeilen { get; private set; } = [];
+
+    public bool HatZeilen => Zeilen.Count > 0;
+
+    [ObservableProperty]
+    public partial string Zusammenfassung { get; private set; } = "";
+
+    /// <summary>Felder, für die es keine gesicherte Quelle zum Auslesen gibt.</summary>
+    [ObservableProperty]
+    public partial string VonHand { get; private set; } = "";
+
+    /// <summary>Der Installateur hat die Werte am Display verglichen.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UebernehmenCommand))]
+    public partial bool Verglichen { get; set; }
+
+    [ObservableProperty]
+    public partial string? Uebernommen { get; private set; }
+
+    /// <summary>Ohne Seriennummern und IP-Adresse, zum Weitergeben. Null, solange nichts gelesen ist.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HatTestbericht))]
+    public partial string? Testbericht { get; private set; }
+
+    public bool HatTestbericht => Testbericht is not null;
+
+    public string TestberichtName => $"Testbericht {_haupt.Dienste.Jetzt:yyyy-MM-dd HHmm}.txt";
+
+    public bool KannZurPruefung => _haupt.Reiter.Any(r => r.Id == ReiterId.Pruefung);
+
+    public void Dispose() => _ende.Cancel();
+
+    [RelayCommand(CanExecute = nameof(InRuhe))]
+    private Task Suche() => Fuehre("Sucht Wechselrichter im Netz", async ct =>
+    {
+        // Gesucht wird frisch. Eine alte Adresse soll die Suche nicht einengen.
+        if (LiesFormular() is not { } angaben)
+        {
+            return;
+        }
+
+        var ohneIp = angaben with { Ip = null };
+        var funde = await _zugang.SucheAsync(ct);
+        if (funde.Count == 0)
+        {
+            ZeigeHilfe(Verbindungshilfe.Rate(null, ohneIp));
+        }
+        else if (funde.Count == 1)
+        {
+            await Lies(funde[0], ohneIp, ct);
+        }
+        else
+        {
+            await Waehle(funde, ohneIp, ct);
+        }
+    });
+
+    [RelayCommand(CanExecute = nameof(InRuhe))]
+    private Task Verbinde() => Fuehre("Verbindet mit dem Gerät", async ct =>
+    {
+        if (LiesFormular() is not { } angaben)
+        {
+            return;
+        }
+
+        if (angaben.Ip is null)
+        {
+            IpFehler = "Bitte die IP-Adresse des Loggers eingeben oder zuerst suchen.";
+            return;
+        }
+
+        await Lies(null, angaben, ct);
+    });
+
+    private bool InRuhe => !Laeuft;
+
+    [RelayCommand]
+    private void Abbrechen() => _lauf?.Cancel();
+
+    [RelayCommand]
+    private void EckdatenAnpassen()
+    {
+        if (_auslesung?.Geraet.ModellId is { } id)
+        {
+            _anlage.Modelle.First(w => w.Id == id).Gewaehlt = true;
+            ZeigeWerte();
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(KannUebernehmen))]
+    private void Uebernehmen()
+    {
+        var gewaehlt = Zeilen.Where(z => z is { Uebernehmen: true, Wert: not null }).ToList();
+        try
+        {
+            foreach (var zeile in gewaehlt)
+            {
+                _haupt.Dienste.Anlagen.SpeichereIstwert(new Istwert(_anlage.Id, zeile.SollwertId, zeile.Wert!,
+                    _haupt.Dienste.Jetzt, Herkunft.Ausgelesen));
+            }
+        }
+        catch (Exception e) when (HauptModell.IstSpeicherfehler(e))
+        {
+            _haupt.Meldung = $"Die Werte sind nicht vollständig gespeichert: {e.Message}";
+            return;
+        }
+
+        // Nur ergänzen. Was im Feld steht, hat der Installateur eingegeben.
+        var geraet = _auslesung!.Geraet;
+        if (string.IsNullOrWhiteSpace(_anlage.Seriennummer))
+        {
+            _anlage.Seriennummer = geraet.Seriennummer;
+        }
+
+        if (string.IsNullOrWhiteSpace(_anlage.Firmware))
+        {
+            _anlage.Firmware = geraet.Firmware;
+        }
+
+        _anlage.Aktualisiere();
+        Uebernommen = gewaehlt.Count == 1 ? "1 Wert übernommen." : $"{gewaehlt.Count} Werte übernommen.";
+    }
+
+    private bool KannUebernehmen => !Laeuft && Verglichen && HatZeilen;
+
+    [RelayCommand]
+    private void ZurPruefung() => _haupt.OeffneReiter(ReiterId.Pruefung);
+
+    [RelayCommand]
+    private void ZuLive() => _haupt.OeffneReiter(ReiterId.Live);
+
+    // Es läuft immer nur eines. Abbrechen und Verlassen enden ohne Meldung.
+    private async Task Fuehre(string taetigkeit, Func<CancellationToken, Task> arbeit)
+    {
+        Leere();
+        Taetigkeit = taetigkeit;
+        using var lauf = CancellationTokenSource.CreateLinkedTokenSource(_ende.Token);
+        _lauf = lauf;
+        try
+        {
+            await arbeit(lauf.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Leere();
+        }
+        catch (VerbindungsFehler e)
+        {
+            ZeigeHilfe(Verbindungshilfe.Rate(null, LiesFormular() ?? new Verbindungsangaben(), e));
+        }
+        catch (Exception e) when (e is SocketException or NetworkInformationException)
+        {
+            ZeigeHilfe(new Hilfe("Windows erlaubt gerade keinen Zugriff auf das Netz.",
+                [new Tipp("Prüfen, ob der Laptop mit dem Netz verbunden ist, und nochmals suchen.")]));
+        }
+        finally
+        {
+            _lauf = null;
+            Taetigkeit = null;
+        }
+    }
+
+    private void Leere()
+    {
+        _auslesung = null;
+        Hilfe = null;
+        Tipps = [];
+        Treffer = [];
+        Geraetename = null;
+        Geraetezusatz = "";
+        Modellkonflikt = null;
+        Zeilen = [];
+        Zusammenfassung = "";
+        Verglichen = false;
+        Uebernommen = null;
+        Testbericht = null;
+    }
+
+    private Verbindungsangaben? LiesFormular()
+    {
+        var angaben = Verbindungsangaben.Lies(IpText, SerieText, AdresseText,
+            Enum.Parse<Verbindungsart>(ArtWahl.Id!), FirmwareText, ModellWahl.Id, out var fehler);
+        IpFehler = fehler.GetValueOrDefault(Angabe.IpAdresse);
+        SerieFehler = fehler.GetValueOrDefault(Angabe.LoggerSeriennummer);
+        AdresseFehler = fehler.GetValueOrDefault(Angabe.ModbusAdresse);
+        FormularOffen |= angaben is null;
+        return angaben;
+    }
+
+    // Mehrere Geräte: Antwortet genau ein bekannter Wechselrichter, ist die Wahl klar.
+    private async Task Waehle(IReadOnlyList<Fund> funde, Verbindungsangaben angaben, CancellationToken ct)
+    {
+        var geprueft = new List<(Fund Fund, Geraet? Geraet, Hilfe? Hilfe)>();
+        foreach (var fund in funde)
+        {
+            Taetigkeit = $"Prüft Gerät {geprueft.Count + 1} von {funde.Count}";
+
+            // Ein von Hand gewähltes Modell würde hier jedes fremde Gerät zum Deye machen.
+            var versuch = await _zugang.VerbindeAsync(fund, FuerFund(fund, angaben) with { ModellId = null }, ct);
+            geprueft.Add((fund, versuch.Sitzung?.Geraet, versuch.Hilfe));
+            if (versuch.Sitzung is { } sitzung)
+            {
+                await sitzung.DisposeAsync();
+            }
+        }
+
+        var bekannte = geprueft.Where(g => g.Geraet?.ModellId is not null).ToList();
+        if (bekannte.Count == 1)
+        {
+            await Lies(bekannte[0].Fund, angaben, ct);
+            return;
+        }
+
+        Treffer =
+        [
+            .. geprueft.Select(g => new Treffer(
+                g.Geraet?.ModellId is { } id ? Modellname(id) : "Nicht erkannt",
+                string.Join(", ", new[]
+                {
+                    g.Fund.Ip.ToString(), g.Geraet is { ModellId: not null } ? g.Geraet.Seriennummer : g.Hilfe?.Meldung,
+                }.Where(t => !string.IsNullOrEmpty(t))),
+                new AsyncRelayCommand(() => Fuehre("Liest die Einstellungen",
+                    abbruch => Lies(g.Fund, angaben, abbruch))))),
+        ];
+    }
+
+    // Eine eingetippte Seriennummer hilft nur dort, wo der Logger keine nennt.
+    private static Verbindungsangaben FuerFund(Fund fund, Verbindungsangaben angaben) =>
+        angaben with { Ip = fund.Ip, LoggerSerie = fund.LoggerSerie ?? angaben.LoggerSerie };
+
+    private async Task Lies(Fund? fund, Verbindungsangaben angaben, CancellationToken ct)
+    {
+        Taetigkeit = "Verbindet und liest die Einstellungen";
+        if (fund is not null)
+        {
+            angaben = FuerFund(fund, angaben);
+            IpText = angaben.Ip!.ToString();
+            SerieText = angaben.LoggerSerie?.ToString(CultureInfo.InvariantCulture) ?? "";
+        }
+
+        _zugang.Merke(_anlage.Id, angaben);
+        var versuch = await _zugang.VerbindeAsync(fund, angaben, ct);
+        if (versuch.Hilfe is { } hilfe)
+        {
+            ZeigeHilfe(hilfe);
+        }
+
+        if (versuch.Sitzung is not { } sitzung)
+        {
+            return;
+        }
+
+        await using (sitzung)
+        {
+            var auslesung = await sitzung.LiesAsync(ct);
+            Livewerte? live = null;
+            if (sitzung.Geraet.ModellId is not null)
+            {
+                try
+                {
+                    live = await sitzung.LiveAsync(ct);
+                }
+                catch (VerbindungsFehler)
+                {
+                    // Die Einstellungen sind da. Im Testbericht fehlen dann nur die Live-Werte.
+                }
+            }
+
+            ct.ThrowIfCancellationRequested();
+            _auslesung = auslesung;
+            Testbericht = DeyeLesen.Testbericht.Schreibe(auslesung, live, Registerkarte.Eingebettet,
+                _haupt.Dienste.Jetzt, angaben);
+        }
+
+        ZeigeWerte();
+    }
+
+    private void ZeigeHilfe(Hilfe hilfe)
+    {
+        Hilfe = hilfe;
+        Tipps = [.. hilfe.Tipps.Select(t => new Tippzeile(t.Text, t.Feld is not null, new RelayCommand(() =>
+        {
+            FormularOffen = true;
+            FeldGewuenscht?.Invoke(t.Feld!.Value);
+        })))];
+        FormularOffen |= hilfe.Tipps.Any(t => t.Feld is not null);
+    }
+
+    private void ZeigeWerte()
+    {
+        if (_auslesung is not { Geraet: { ModellId: { } id } geraet } auslesung)
+        {
+            return;
+        }
+
+        Geraetename = Modellname(id);
+        Geraetezusatz = string.Join(", ", new[]
+        {
+            geraet.ModellVonHand ? "Modell von Hand gewählt" : "",
+            geraet.Seriennummer.Length > 0 ? $"Seriennummer {geraet.Seriennummer}" : "",
+        }.Where(t => t.Length > 0));
+
+        if (_anlage.Eckdaten.ModellId != id)
+        {
+            Zeilen = [];
+            Modellkonflikt = $"In den Eckdaten steht {Anzeige.Geraet(_haupt.Dienste.Modul, _anlage.Eckdaten)}. "
+                + "Mit den Sollwerten eines anderen Modells wird nicht verglichen.";
+            return;
+        }
+
+        Modellkonflikt = null;
+        var modul = _haupt.Dienste.Modul;
+        var orte = Orte();
+        var soll = modul.Berechne(_anlage.Eckdaten).Werte.ToDictionary(w => w.Id);
+        var pruefung = modul.Pruefe(_anlage.Eckdaten, Istwertleser.FuerPruefung(auslesung.Werte));
+        var abweichend = pruefung.Vorschlaege.Select(v => v.SollwertId).ToHashSet();
+        var ungeprueft = pruefung.NichtGeprueft.ToHashSet();
+        var erfasst = _haupt.Dienste.Anlagen.Istwerte(_anlage.Id).ToDictionary(i => i.SollwertId);
+
+        // In der Reihenfolge der Menüs, damit man am Display von oben nach unten vergleichen kann.
+        Zeilen = [.. auslesung.Werte.OrderBy(w => orte.Keys.ToList().IndexOf(w.SollwertId)).Select(Baue)];
+        Zusammenfassung = Fasse(Zeilen.Count(z => z.WeichtAb),
+            Zeilen.Count(z => z.Zustand is Lesezustand.KeinVergleich or Lesezustand.NichtGelesen));
+        VonHand = string.Join("; ", orte
+            .Where(o => Registerkarte.Eingebettet.VonHand.Contains(o.Key) && o.Key != Inbetriebnahme)
+            .GroupBy(o => o.Value.Seite)
+            .Select(g => $"{g.Key}: {string.Join(", ", g.Select(o => o.Value.Feld))}"));
+
+        Lesezeile Baue(Lesewert w)
+        {
+            var wert = w.Stand == Lesestand.Gelesen ? w.Wert : null;
+            var ziel = soll.GetValueOrDefault(w.SollwertId);
+            var bestaetigt = ziel is { Wert: not null, Status: RegelStatus.Bestaetigt };
+            var zustand = w.Stand == Lesestand.Uneinheitlich ? Lesezustand.Uneinheitlich
+                : wert is null ? Lesezustand.NichtGelesen
+                : abweichend.Contains(w.SollwertId) ? Lesezustand.Abweichung
+                : ungeprueft.Contains(w.SollwertId) || !bestaetigt ? Lesezustand.KeinVergleich
+                : Lesezustand.Stimmt;
+            var vonHand = erfasst.GetValueOrDefault(w.SollwertId) is { Herkunft: Herkunft.Abgetippt } ist
+                && ist.Wert != wert ? ist.Wert : null;
+            var (seite, feld) = orte.GetValueOrDefault(w.SollwertId, ("", w.SollwertId));
+            return new Lesezeile(w.SollwertId, feld, seite, wert,
+                wert is null ? "–" : Anzeige.Wert(wert, w.Einheit),
+                bestaetigt ? Anzeige.Wert(ziel!.Wert!, ziel.Einheit) : "offen", zustand,
+                vonHand is null ? w.Hinweis : $"Von Hand erfasst: {Anzeige.Wert(vonHand, w.Einheit)}",
+                uebernehmen: wert is not null && vonHand is null);
+        }
+    }
+
+    private static string Fasse(int abweichend, int offen) => (abweichend switch
+    {
+        0 => "Keine Abweichung gefunden",
+        1 => "1 Wert weicht ab",
+        _ => $"{abweichend} Werte weichen ab",
+    }) + (offen switch
+    {
+        0 => "",
+        1 => ", 1 Wert ohne Vergleich",
+        _ => $", {offen} Werte ohne Vergleich",
+    });
+
+    // Wo ein Wert am Gerät steht, in der Reihenfolge der Einrichtung.
+    private Dictionary<string, (string Seite, string Feld)> Orte()
+    {
+        var orte = new Dictionary<string, (string Seite, string Feld)>();
+        foreach (var schritt in _anlage.Schritte)
+        {
+            foreach (var feld in schritt.Felder)
+            {
+                orte.TryAdd(feld.SollwertId, (schritt.Seite, feld.Name));
+
+                // Am Gerät ist es ein einziges Feld. Bei Niedervolt hat der Betriebsstrom keinen eigenen Schritt.
+                if (feld.SollwertId == Inbetriebnahme)
+                {
+                    orte.TryAdd("netzladung.strom.betrieb", (schritt.Seite, feld.Name));
+                }
+            }
+        }
+
+        return orte;
+    }
+
+    private string Modellname(string id) => _haupt.Dienste.Modul.Modelle.First(m => m.Id == id).Name;
+}

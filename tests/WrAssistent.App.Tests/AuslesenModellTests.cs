@@ -1,0 +1,267 @@
+using System.Net;
+using System.Net.Sockets;
+using WrAssistent.App.AnsichtModelle;
+using WrAssistent.Attrappe;
+using WrAssistent.Daten;
+using WrAssistent.DeyeLesen;
+using WrAssistent.DeyeLesen.Tests;
+using WrAssistent.Kern;
+using WrAssistent.Verbindung;
+
+namespace WrAssistent.App.Tests;
+
+public sealed class AuslesenModellTests : IAsyncDisposable
+{
+    private static readonly Eckdaten Fuenfzehn = new("lv-15", "lv-5", 4, 14500, 0.92m, false, false);
+
+    private readonly DeyeAttrappe _geraet = new(false, Beispiel.Lv15());
+    private readonly Testumgebung _t;
+    private AuslesenModell? _modell;
+
+    public AuslesenModellTests() => _t = new Testumgebung(zugang: Zugang(modbus: _geraet));
+
+    public async ValueTask DisposeAsync()
+    {
+        _modell?.Dispose();
+        _t.Dispose();
+        await _geraet.DisposeAsync();
+    }
+
+    // Sucht nur auf 127.0.0.1, wo das nachgebaute Gerät wartet.
+    internal static Geraetezugang Zugang(DeyeAttrappe? solarman = null, DeyeAttrappe? modbus = null) => new(
+        () => [new Netz(IPAddress.Parse("127.0.0.2"), 29)],
+        new Suchports(FreierPort(), solarman?.Port ?? FreierPort(), modbus?.Port ?? FreierPort()),
+        TimeSpan.FromMilliseconds(400));
+
+    internal static int FreierPort()
+    {
+        using var horcher = new TcpListener(IPAddress.Loopback, 0);
+        horcher.Start();
+        return ((IPEndPoint)horcher.LocalEndpoint).Port;
+    }
+
+    private AuslesenModell Oeffne(Anlage anlage, Geraetezugang? zugang = null)
+    {
+        _t.Oeffne(anlage);
+        return _modell = new AuslesenModell(_t.Haupt, _t.Haupt.Gewaehlt!, zugang ?? Zugang(modbus: _geraet));
+    }
+
+    [Fact]
+    public async Task Suchen_verbindet_und_vergleicht_von_selbst()
+    {
+        _geraet.Register[109] = 100;
+        var m = Oeffne(_t.Lege(Fuenfzehn with { ModellId = "lv-15" }));
+
+        await m.SucheCommand.ExecuteAsync(null);
+
+        Assert.Null(m.Hilfe);
+        Assert.Null(m.Taetigkeit);
+        Assert.Equal("Deye 15 kW Niedervolt", m.Geraetename);
+        Assert.Equal("127.0.0.1", m.IpText);
+        Assert.Equal(15, m.Zeilen.Count);
+        Assert.Equal(("Batt Capacity", "400 Ah", "400 Ah", Lesezustand.Stimmt), Kurz(m, "batterie.kapazitaet"));
+        // Für 15 kW ist der Strom noch offen, darum kein Urteil.
+        Assert.Equal(Lesezustand.KeinVergleich, Zeile(m, "batterie.entladestrom").Zustand);
+        Assert.All(m.Zeilen, z => Assert.NotEqual("", z.Seite));
+        Assert.Equal(m.Zeilen.Count, m.Zeilen.Select(z => (z.Seite, z.Feld)).Distinct().Count());
+        Assert.Contains("Grid Set1: Grid Mode, Phase Type, Grid Level", m.VonHand);
+        Assert.Empty(_t.Speicher.Istwerte(_t.Haupt.Gewaehlt!.Id));
+    }
+
+    [Fact]
+    public async Task Abweichung_wird_gezeigt()
+    {
+        _geraet.Register[142] = 0;
+        var m = Oeffne(_t.Lege(Fuenfzehn));
+
+        await m.SucheCommand.ExecuteAsync(null);
+
+        var zeile = Zeile(m, "arbeitsmodus");
+        Assert.Equal((Lesezustand.Abweichung, "Selling First", "Zero Export To CT"),
+            (zeile.Zustand, zeile.Gelesen, zeile.Soll));
+    }
+
+    [Fact]
+    public async Task Uebernehmen_erst_nach_dem_Vergleich_am_Display()
+    {
+        var anlage = _t.Lege(Fuenfzehn);
+        _t.Speicher.SpeichereIstwert(new Istwert(anlage.Id, "batterie.ladestrom", "180", _t.Haupt.Dienste.Jetzt,
+            Herkunft.Abgetippt));
+        var m = Oeffne(anlage);
+        await m.SucheCommand.ExecuteAsync(null);
+
+        Assert.False(m.UebernehmenCommand.CanExecute(null));
+        m.Verglichen = true;
+        // Was von Hand erfasst ist, bleibt, solange man die Zeile nicht selbst anwählt.
+        Assert.False(Zeile(m, "batterie.ladestrom").Uebernehmen);
+        Assert.Contains("180 A", Zeile(m, "batterie.ladestrom").Hinweis.Replace('\u00a0', ' '));
+        m.UebernehmenCommand.Execute(null);
+
+        var ist = _t.Speicher.Istwerte(anlage.Id).ToDictionary(i => i.SollwertId);
+        Assert.Equal(("180", Herkunft.Abgetippt), (ist["batterie.ladestrom"].Wert, ist["batterie.ladestrom"].Herkunft));
+        Assert.Equal(("400", Herkunft.Ausgelesen), (ist["batterie.kapazitaet"].Wert, ist["batterie.kapazitaet"].Herkunft));
+        Assert.Equal("14 Werte übernommen.", m.Uebernommen);
+        Assert.Equal("TEST000001", _t.Speicher.Alle().Single().Seriennummer);
+    }
+
+    [Fact]
+    public async Task Vorhandene_Seriennummer_bleibt()
+    {
+        var m = Oeffne(_t.Lege(Fuenfzehn));
+        _t.Haupt.Gewaehlt!.Seriennummer = "VON-HAND";
+        await m.SucheCommand.ExecuteAsync(null);
+        m.Verglichen = true;
+        m.UebernehmenCommand.Execute(null);
+
+        Assert.Equal("VON-HAND", _t.Speicher.Alle().Single().Seriennummer);
+    }
+
+    // Mit den Regeln eines anderen Modells darf nichts verglichen werden.
+    [Fact]
+    public async Task Anderes_Modell_in_den_Eckdaten_sperrt_den_Vergleich()
+    {
+        var m = Oeffne(_t.Lege());
+
+        await m.SucheCommand.ExecuteAsync(null);
+
+        Assert.Empty(m.Zeilen);
+        Assert.Contains("12 kW", m.Modellkonflikt!.Replace('\u00a0', ' '));
+        Assert.False(m.UebernehmenCommand.CanExecute(null));
+
+        m.EckdatenAnpassenCommand.Execute(null);
+
+        Assert.Null(m.Modellkonflikt);
+        Assert.Equal("lv-15", _t.Speicher.Alle().Single().Eckdaten.ModellId);
+        Assert.Equal(15, m.Zeilen.Count);
+    }
+
+    [Fact]
+    public async Task Nichts_gefunden_oeffnet_das_Formular()
+    {
+        var m = Oeffne(_t.Lege(Fuenfzehn), Zugang());
+
+        await m.SucheCommand.ExecuteAsync(null);
+
+        Assert.Equal("Es wurde kein Logger gefunden.", m.Hilfe!.Meldung);
+        Assert.True(m.FormularOffen);
+        Angabe? gewuenscht = null;
+        m.FeldGewuenscht += a => gewuenscht = a;
+        m.Tipps.Single(t => t.HatFeld).Eingeben.Execute(null);
+        Assert.Equal(Angabe.IpAdresse, gewuenscht);
+    }
+
+    [Fact]
+    public async Task Fehlende_Seriennummer_laesst_sich_nachtragen()
+    {
+        await using var logger = new DeyeAttrappe(true, Beispiel.Lv15());
+        var zugang = Zugang(solarman: logger);
+        var anlage = _t.Lege(Fuenfzehn);
+        var m = Oeffne(anlage, zugang);
+        await m.SucheCommand.ExecuteAsync(null);
+        Assert.Contains("Seriennummer", m.Hilfe!.Meldung);
+
+        m.SerieText = "12x";
+        await m.VerbindeCommand.ExecuteAsync(null);
+        Assert.NotNull(m.SerieFehler);
+
+        m.SerieText = $"{DeyeAttrappe.Serie}";
+        m.FirmwareText = "DYDA_WiBLE_1.7";
+        await m.VerbindeCommand.ExecuteAsync(null);
+
+        Assert.Null(m.SerieFehler);
+        Assert.Null(m.Hilfe);
+        Assert.Equal(15, m.Zeilen.Count);
+        Assert.Contains("DYDA_WiBLE_1.7", m.Testbericht);
+        Assert.DoesNotContain("127.0.0.1", m.Testbericht);
+
+        // Beim nächsten Öffnen steht alles noch da.
+        using var nochmals = new AuslesenModell(_t.Haupt, _t.Haupt.Gewaehlt!, zugang);
+        Assert.Equal(($"{DeyeAttrappe.Serie}", "DYDA_WiBLE_1.7", "127.0.0.1"),
+            (nochmals.SerieText, nochmals.FirmwareText, nochmals.IpText));
+    }
+
+    [Fact]
+    public async Task Unbekanntes_Geraet_ohne_Werte_aber_mit_Testbericht()
+    {
+        _geraet.Register[0] = 0x0ABC;
+        (_geraet.Register[20], _geraet.Register[21]) = (0, 0);
+        var m = Oeffne(_t.Lege(Fuenfzehn));
+
+        await m.SucheCommand.ExecuteAsync(null);
+
+        Assert.Equal("Das Modell wurde nicht erkannt.", m.Hilfe!.Meldung);
+        Assert.Empty(m.Zeilen);
+        Assert.Contains("Modell: unbekannt", m.Testbericht);
+
+        m.ModellWahl = m.Modelle.Single(w => w.Id == "lv-15");
+        await m.VerbindeCommand.ExecuteAsync(null);
+
+        Assert.Null(m.Hilfe);
+        Assert.Equal(15, m.Zeilen.Count);
+        Assert.Contains("von Hand gewählt", m.Geraetezusatz);
+    }
+
+    // Auch eine Wärmepumpe antwortet auf Port 502. Sie darf nie als Deye gelten, auch nicht mit Modell von Hand.
+    [Fact]
+    public async Task Aus_mehreren_Geraeten_waehlt_es_den_Deye()
+    {
+        await using var fremd = new DeyeAttrappe(false, new Dictionary<ushort, ushort> { [0] = 0x0ABC },
+            IPAddress.Parse("127.0.0.3"), _geraet.Port);
+        var m = Oeffne(_t.Lege(Fuenfzehn));
+        m.ModellWahl = m.Modelle.Single(w => w.Id == "lv-15");
+
+        await m.SucheCommand.ExecuteAsync(null);
+
+        Assert.Equal("127.0.0.1", m.IpText);
+        Assert.False(m.HatTreffer);
+        Assert.Equal(15, m.Zeilen.Count);
+    }
+
+    [Fact]
+    public async Task Bei_zwei_Wechselrichtern_waehlt_der_Installateur()
+    {
+        await using var zweiter = new DeyeAttrappe(false, Beispiel.Lv15(), IPAddress.Parse("127.0.0.3"), _geraet.Port);
+        var m = Oeffne(_t.Lege(Fuenfzehn));
+
+        await m.SucheCommand.ExecuteAsync(null);
+
+        Assert.Empty(m.Zeilen);
+        Assert.Equal(2, m.Treffer.Count);
+        await m.Treffer.Single(t => t.Zusatz.Contains("127.0.0.3")).Waehle.ExecuteAsync(null);
+        Assert.Equal(("127.0.0.3", 15), (m.IpText, m.Zeilen.Count));
+    }
+
+    [Fact]
+    public async Task Abbrechen_beendet_die_Suche()
+    {
+        var m = Oeffne(_t.Lege(Fuenfzehn));
+        var suche = m.SucheCommand.ExecuteAsync(null);
+        Assert.NotNull(m.Taetigkeit);
+        Assert.False(m.SucheCommand.CanExecute(null));
+
+        m.AbbrechenCommand.Execute(null);
+        await suche;
+
+        Assert.Null(m.Taetigkeit);
+        Assert.Null(m.Hilfe);
+        Assert.Empty(m.Zeilen);
+    }
+
+    [Fact]
+    public async Task Verlassen_waehrend_der_Suche()
+    {
+        var m = Oeffne(_t.Lege(Fuenfzehn));
+        var suche = m.SucheCommand.ExecuteAsync(null);
+
+        m.Dispose();
+        await suche;
+
+        Assert.Empty(m.Zeilen);
+    }
+
+    private static Lesezeile Zeile(AuslesenModell m, string id) => m.Zeilen.Single(z => z.SollwertId == id);
+
+    private static (string, string, string, Lesezustand) Kurz(AuslesenModell m, string id) =>
+        Zeile(m, id) is var z ? (z.Feld, z.Gelesen.Replace('\u00a0', ' '), z.Soll.Replace('\u00a0', ' '), z.Zustand)
+            : default;
+}
