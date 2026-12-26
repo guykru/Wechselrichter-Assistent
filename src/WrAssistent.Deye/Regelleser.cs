@@ -20,26 +20,7 @@ public static class Regelleser
 
     public static Regelwerk Lade(Stream json)
     {
-        using var puffer = new MemoryStream();
-        json.CopyTo(puffer);
-        // JsonDocument prüft Texte erst beim Lesen und wirft dann keine JsonException.
-        if (!Utf8.IsValid(puffer.GetBuffer().AsSpan(0, (int)puffer.Length)))
-        {
-            throw new RegelFehler(Wurzel, "Kein gültiges UTF-8.");
-        }
-
-        puffer.Position = 0;
-        JsonDocument dokument;
-        try
-        {
-            dokument = JsonDocument.Parse(puffer);
-        }
-        catch (JsonException fehler)
-        {
-            throw new RegelFehler(Wurzel, $"Kein gültiges JSON. {fehler.Message}");
-        }
-
-        using (dokument)
+        using (var dokument = Parse(json, Wurzel))
         {
             var werk = new Objekt(dokument.RootElement, Wurzel);
             werk.NurErlaubt("version", "modelle", "batterien", "regeln");
@@ -53,6 +34,28 @@ public static class Regelleser
             PruefeStromtabellen(regeln, modelle, batterien);
 
             return new Regelwerk(version, modelle, batterien, regeln);
+        }
+    }
+
+    // Gemeinsam mit dem Schrittleser.
+    internal static JsonDocument Parse(Stream json, string wurzel)
+    {
+        using var puffer = new MemoryStream();
+        json.CopyTo(puffer);
+        // JsonDocument prüft Texte erst beim Lesen und wirft dann keine JsonException.
+        if (!Utf8.IsValid(puffer.GetBuffer().AsSpan(0, (int)puffer.Length)))
+        {
+            throw new RegelFehler(wurzel, "Kein gültiges UTF-8.");
+        }
+
+        puffer.Position = 0;
+        try
+        {
+            return JsonDocument.Parse(puffer);
+        }
+        catch (JsonException fehler)
+        {
+            throw new RegelFehler(wurzel, $"Kein gültiges JSON. {fehler.Message}");
         }
     }
 
@@ -181,14 +184,14 @@ public static class Regelleser
         return new Quelle(quelle.Text("dokument"), quelle.Text("stelle"));
     }
 
-    private static RegelStatus LiesStatus(Objekt o) => o.Text("status") switch
+    internal static RegelStatus LiesStatus(Objekt o, string name = "status") => o.Text(name) switch
     {
         "bestätigt" => RegelStatus.Bestaetigt,
         "offen" => RegelStatus.Offen,
         var anderer => throw o.Fehler($"Unbekannter Status «{anderer}»."),
     };
 
-    private static Batterieart LiesBatterieart(Objekt o) => o.Text("art") switch
+    internal static Batterieart LiesBatterieart(Objekt o, string name = "art") => o.Text(name) switch
     {
         "niedervolt" => Batterieart.Niedervolt,
         "hochvolt" => Batterieart.Hochvolt,
@@ -271,7 +274,7 @@ public static class Regelleser
     }
 
     // Ein JSON-Objekt und die Id, unter der seine Fehler gemeldet werden.
-    private sealed record Objekt
+    internal sealed record Objekt
     {
         private readonly JsonElement _element;
 
@@ -308,6 +311,15 @@ public static class Regelleser
         }
 
         public bool Hat(string name) => _element.TryGetProperty(name, out _);
+
+        public bool IstObjekt(string name) =>
+            _element.TryGetProperty(name, out var wert) && wert.ValueKind == JsonValueKind.Object;
+
+        public bool Wahrheitswert(string name) =>
+            _element.TryGetProperty(name, out var wert)
+            && wert.ValueKind is JsonValueKind.True or JsonValueKind.False
+                ? wert.GetBoolean()
+                : throw Fehler($"«{name}» fehlt oder ist weder true noch false.");
 
         public string Text(string name, string? fehlerId = null) =>
             _element.TryGetProperty(name, out var wert)
