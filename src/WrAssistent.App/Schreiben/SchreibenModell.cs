@@ -94,6 +94,10 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
     [ObservableProperty]
     public partial string? GemeinsamerGrund { get; private set; }
 
+    /// <summary>Was das Gerät beim Auslesen nicht lieferte, null wenn alles da ist.</summary>
+    [ObservableProperty]
+    public partial string? Unvollstaendig { get; private set; }
+
     /// <summary>Was die letzte Änderung ergab.</summary>
     [ObservableProperty]
     public partial string? Ergebnis { get; private set; }
@@ -208,6 +212,7 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
         Geraetename = null;
         Geraetezusatz = "";
         GemeinsamerGrund = null;
+        Unvollstaendig = null;
         Zeilen = [];
         LiesVerlauf();
     }
@@ -235,6 +240,8 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
         Geraetename = _haupt.Dienste.Modul.Modelle.FirstOrDefault(m => m.Id == geraet.ModellId)?.Name
             ?? "Unbekanntes Gerät";
         Geraetezusatz = geraet.Seriennummer.Length > 0 ? $"Seriennummer {geraet.Seriennummer}" : "";
+
+        Unvollstaendig = auslesung.Fehler.Count > 0 ? string.Join(" ", auslesung.Fehler) : null;
 
         var orte = Menueorte.Lies(_anlage.Schritte);
         var ziele = Ziele();
@@ -310,7 +317,8 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
                     : posten.Ziel.Status == RegelStatus.Offen
                         ? "Den neuen Wert hast du selbst eingegeben, er stammt nicht aus den Regeln." : "",
                 posten.Grenze.Length > 0 ? $"Erlaubt sind {posten.Grenze}." : "",
-                posten.Ziel.SollwertId == "wochentage" ? "Das Register enthält auch den Schalter «Time of use», er ändert sich mit." : "",
+                posten.Ziel.SollwertId == "wochentage" && ((posten.Vorher[0] ^ posten.Nachher[0]) & 1) != 0 ? "Das Register enthält auch den Schalter «Time of use», er ändert sich mit." : "",
+                Unvollstaendig is null ? "" : "Das Gerät hat nicht alle Werte geliefert, die Sicherung vor der Änderung hat also Lücken.",
                 "Die App schreibt nur diesen einen Wert und liest ihn danach zurück.",
             }.Where(t => t.Length > 0)),
             "Schreiben", () =>
@@ -397,7 +405,7 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
         var zusatz = "";
         try
         {
-            ergebnis = await ablauf.FuehreAusAsync(posten, Bezug, _ende.Token, machtRueckgaengig);
+            ergebnis = await ablauf.FuehreAusAsync(posten, Bezug, _ende.Token, machtRueckgaengig, _auslesung);
         }
         catch (ErgebnisNichtGespeichert e)
         {

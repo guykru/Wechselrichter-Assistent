@@ -13,18 +13,22 @@ public enum Stromart { Laden, Entladen }
 /// <param name="Maske">Nur diese Bits ändert die App, die übrigen bleiben.</param>
 /// <param name="Max">Null bei Strömen, dort gilt die Stromgrenze von Batterie und Wechselrichter.</param>
 /// <param name="Texte">Wert der Regeln und die Zahl dazu. Ohne sie ist der Wert selbst eine Zahl.</param>
+/// <param name="Bits">Was die Bits eines einzelnen Registers schalten, ab Bit 0.</param>
 /// <param name="RestMussNullSein">Steht ausserhalb der Maske etwas, ist das Register anders belegt als bekannt.</param>
 public sealed record Schreibeintrag(string Id, ushort Start, ushort Anzahl, int Min, IReadOnlyList<Quelle> Quellen,
     int? Max = null, Stromart? Strom = null, string? Einheit = null, ushort Maske = 0xFFFF,
-    IReadOnlyDictionary<string, int>? Texte = null, bool RestMussNullSein = false)
+    IReadOnlyDictionary<string, int>? Texte = null, bool RestMussNullSein = false,
+    IReadOnlyList<string>? Bits = null)
 {
+    private const string AlleEin = "alle ein";
+
     /// <summary>Die Rohwerte so, wie sie der Installateur liest.</summary>
     public string Text(IReadOnlyList<ushort> roh)
     {
         var texte = roh.Select(r => Text(r & Maske)).Distinct().ToList();
         return texte.Count == 1 ? texte[0]
             : Texte is null ? string.Join(", ", roh.Select(r => Text(r & Maske)))
-            : "nicht alle ein";
+            : "ein nur bei " + string.Join(", ", Enumerable.Range(0, roh.Count).Where(i => (roh[i] & Maske) != 0).Select(i => i + 1));
     }
 
     /// <summary>Der eine Wert im Format der Regeln, null wenn die Register verschieden sind oder etwas Unbekanntes
@@ -32,14 +36,22 @@ public sealed record Schreibeintrag(string Id, ushort Start, ushort Anzahl, int 
     public string? Regelwert(IReadOnlyList<ushort> roh)
     {
         var werte = roh.Select(r => r & Maske).Distinct().ToList();
-        return werte.Count != 1 ? null
-            : Texte is null ? werte[0].ToString(CultureInfo.InvariantCulture)
-            : Texte.FirstOrDefault(t => t.Value == werte[0]).Key;
+        return Texte is null ? werte.Count == 1 ? werte[0].ToString(CultureInfo.InvariantCulture) : null
+            : (werte.Count == 1 ? Texte.FirstOrDefault(t => t.Value == werte[0]).Key : null)
+                ?? (Texte.ContainsKey(AlleEin) ? "nicht alle ein" : null);
     }
 
     private string Text(int wert) => Texte is null
         ? $"{wert.ToString(CultureInfo.InvariantCulture)} {Einheit}".TrimEnd()
-        : Texte.FirstOrDefault(t => t.Value == wert).Key ?? (Texte.ContainsKey("alle ein") ? "nicht alle ein" : $"unbekannt ({wert})");
+        : Texte.FirstOrDefault(t => t.Value == wert).Key ??
+            (!Texte.ContainsKey(AlleEin) ? $"unbekannt ({wert})" : wert == 0 ? "alle aus" : Bittext(wert));
+
+    // Das erste Bit ist der Hauptschalter, er steht immer da.
+    private string Bittext(int wert)
+    {
+        var ein = Enumerable.Range(1, Bits!.Count - 1).Where(b => (wert & (1 << b)) != 0).Select(b => Bits[b]).ToList();
+        return $"{Bits[0]} {((wert & 1) != 0 ? "ein" : "aus")}, {(ein.Count > 0 ? string.Join(", ", ein) : "kein Tag")}";
+    }
 }
 
 /// <summary>Was für ein Modell geschrieben werden darf.</summary>

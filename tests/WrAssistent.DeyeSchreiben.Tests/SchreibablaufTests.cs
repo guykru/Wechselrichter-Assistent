@@ -279,6 +279,24 @@ public sealed class SchreibablaufTests
         Assert.Equal(2, LesungenNachDemSchreiben(geraet));
     }
 
+    // Der gespeicherte Stand ist die Sicherung. Fehlt darin etwas, das der Installateur vorher noch sah, wird nicht geschrieben.
+    [Fact]
+    public async Task Diesmal_unvollstaendig_gelesen()
+    {
+        await using var geraet = Geraet();
+        await using var sitzung = await Oeffne(geraet);
+        var gezeigt = await sitzung.LiesAsync(Ct);
+        var posten = await Freigabe(sitzung);
+        geraet.Gesperrt.Add(178);
+
+        var e = await Assert.ThrowsAsync<SchreibenAbgebrochen>(() =>
+            Ablauf(sitzung).FuehreAusAsync(posten, Fall.Anlage, Ct, gezeigt: gezeigt));
+
+        Assert.Contains("nicht alle Werte", e.Message, StringComparison.Ordinal);
+        Assert.Equal(0, Befehle(geraet));
+        Assert.Null(_buch.Begonnen);
+    }
+
     // Lesen geht, nur der Schreibbefehl wird abgelehnt.
     private static void LehntSchreibenAb(DeyeAttrappe geraet, byte code = 3)
     {

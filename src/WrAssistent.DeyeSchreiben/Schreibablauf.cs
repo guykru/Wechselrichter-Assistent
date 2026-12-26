@@ -39,10 +39,11 @@ public sealed class Schreibablauf(Sitzung sitzung, Schreibplan plan, IAenderungs
     /// <param name="ct">Wirkt nur, bis die Änderung festgehalten ist. Danach läuft sie zu Ende.</param>
     /// <param name="machtRueckgaengig">Die Änderung, deren alter Wert zurückkommt. Der Posten stammt dann aus
     /// <see cref="Schreibplan.Rueckweg"/>.</param>
+    /// <param name="gezeigt">Was der Installateur bei der Freigabe sah. Der gespeicherte Stand darf nicht lückenhafter sein.</param>
     /// <exception cref="SchreibenAbgebrochen"/>
     /// <exception cref="ErgebnisNichtGespeichert"/>
     public async Task<Schreibergebnis> FuehreAusAsync(Schreibposten posten, Anlagenbezug anlage, CancellationToken ct,
-        Guid? machtRueckgaengig = null)
+        Guid? machtRueckgaengig = null, Auslesung? gezeigt = null)
     {
         if (posten.Stand != Postenstand.Schreibbar)
         {
@@ -57,6 +58,12 @@ public sealed class Schreibablauf(Sitzung sitzung, Schreibplan plan, IAenderungs
         catch (VerbindungsFehler e)
         {
             throw new SchreibenAbgebrochen("Das Gerät liess sich vor dem Schreiben nicht auslesen. " + e.Message, e);
+        }
+
+        if (gezeigt is not null && gezeigt.Register.Keys.Any(r => !stand.Register.ContainsKey(r)))
+        {
+            throw new SchreibenAbgebrochen(
+                "Das Gerät hat diesmal nicht alle Werte geliefert, der Stand vor der Änderung wäre unvollständig. Bitte neu auslesen.");
         }
 
         var frisch = machtRueckgaengig is null

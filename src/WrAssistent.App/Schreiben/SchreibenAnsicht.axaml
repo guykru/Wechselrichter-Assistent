@@ -55,6 +55,14 @@
       </StackPanel>
     </Border>
 
+    <Border Classes="warnung" IsVisible="{Binding Unvollstaendig, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="feld" Text="Das Gerät hat nicht alle Werte geliefert" />
+        <TextBlock Name="Unvollstaendig" Classes="text" Text="{Binding Unvollstaendig}" />
+        <TextBlock Classes="text" Text="Die Sicherung vor einer Änderung hätte Lücken. Lies das Gerät am besten nochmals aus." />
+      </StackPanel>
+    </Border>
+
     <Border Classes="warnung" IsVisible="{Binding GemeinsamerGrund, Converter={x:Static ObjectConverters.IsNotNull}}">
       <StackPanel Spacing="4">
         <TextBlock Classes="feld" Text="An diesem Gerät schreibt die App nichts" />

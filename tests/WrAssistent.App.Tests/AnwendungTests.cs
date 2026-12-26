@@ -24,4 +24,20 @@ public sealed class AnwendungTests
         Assert.Equal(Name.EndsWith("Schreibtest", StringComparison.Ordinal),
             fenster.Sichtbar<Border>().Any(b => b.Name == "Testversion"));
     }
+
+    // Beide Versionen dürfen denselben Stick benutzen. Keine zeigt oder löscht die Backups der anderen.
+    [Fact]
+    public void Backups_tragen_die_Version_im_Namen()
+    {
+        using var t = new Testumgebung();
+        var ziel = Directory.CreateDirectory(Path.Combine(t.Ordner, "Stick")).FullName;
+        var normal = Name == "Wechselrichter-Assistent";
+        File.WriteAllText(Path.Combine(ziel, normal ? "wra-schreibtest-20260101-080000-anlagen-1.wrsicherung"
+            : "wra-20260101-080000-anlagen-1.wrsicherung"), "");
+
+        var pfad = t.Haupt.Dienste.Sicherung.Erstelle(ziel, "ein langes Passwort").Pfad!;
+
+        Assert.Matches(normal ? @"^wra-\d{8}-" : @"^wra-schreibtest-\d{8}-", Path.GetFileName(pfad));
+        Assert.Equal(pfad, Assert.Single(t.Haupt.Dienste.Sicherung.Vorhandene(ziel)).Pfad);
+    }
 }

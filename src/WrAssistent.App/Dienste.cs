@@ -36,7 +36,7 @@ public sealed class Dienste(Datenbank db, IHerstellerModul modul, TimeProvider? 
 
     public DateTimeOffset Jetzt => Uhr.GetLocalNow();
 
-    public Sicherung Sicherung => new(db, Fotoordner, Uhr);
+    public Sicherung Sicherung => new(db, Fotoordner, Uhr, Anwendung.Backupstamm);
 
     /// <summary>Der Ordner mit Datenbank und Fotos.</summary>
     public string Datenordner => Path.GetDirectoryName(Fotoordner)!;

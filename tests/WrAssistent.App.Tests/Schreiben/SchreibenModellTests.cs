@@ -332,6 +332,37 @@ public sealed class SchreibenModellTests : IAsyncDisposable
         Assert.Contains("Time of use", _t.Haupt.Rueckfrage!.Text);
     }
 
+    // Ändert sich nur ein Tag, steht genau das in der Rückfrage, und «Time of use» bleibt unerwähnt.
+    [Fact]
+    public async Task Wochentage_nennen_die_Tage()
+    {
+        _geraet.Register[146] = 0x3F;
+        var m = await Lies();
+
+        Zeile(m, "wochentage").Schreibe.Execute(null);
+
+        Assert.Contains("von Time of use ein, Mo, Di, Mi, Do, Fr auf alle ein", _t.Haupt.Rueckfrage!.Titel);
+        Assert.DoesNotContain("Schalter «Time of use»", _t.Haupt.Rueckfrage.Text);
+    }
+
+    [Fact]
+    public async Task Unvollstaendig_gelesen_steht_da_und_in_der_Rueckfrage()
+    {
+        _geraet.Register[117] = 9;
+        _geraet.Gesperrt.Add(178);
+        var m = await Lies();
+
+        Assert.Contains("Register 178 bis 193", m.Unvollstaendig);
+        Zeile(m, "batterie.schwach").Schreibe.Execute(null);
+        Assert.Contains("nicht alle Werte", _t.Haupt.Rueckfrage!.Text);
+
+        _geraet.Gesperrt.Clear();
+        await m.AuslesenCommand.ExecuteAsync(null);
+        Assert.Null(m.Unvollstaendig);
+        Zeile(m, "batterie.schwach").Schreibe.Execute(null);
+        Assert.DoesNotContain("nicht alle Werte", _t.Haupt.Rueckfrage!.Text);
+    }
+
     [Fact]
     public async Task Fremde_Seriennummer_sperrt_alles_mit_einem_Grund()
     {

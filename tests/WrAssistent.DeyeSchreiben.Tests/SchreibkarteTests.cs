@@ -66,7 +66,22 @@ public class SchreibkarteTests
         [("SE-G5.1 Pro-B", "lv-5", 50, 50), ("SE-F16-A", "lv-16", 95, 157)],
         Karte.Batterien.Select(b => (b.Typenschild, b.BatterieId, b.LadenJeModulA, b.EntladenJeModulA)));
 
+    // Die Rückfrage muss zeigen, was sich ändert. «nicht alle ein» auf «nicht alle ein» sagt nichts.
     [Theory]
+    [InlineData("wochentage", "alle ein", 0xFF)]
+    [InlineData("wochentage", "alle aus", 0x100)]
+    [InlineData("wochentage", "Time of use aus, Mo, Di, Mi, Do, Fr, Sa, So", 0xFE)]
+    [InlineData("wochentage", "Time of use ein, Mo, So", 0x83)]
+    [InlineData("wochentage", "Time of use ein, kein Tag", 0x01)]
+    [InlineData("nutzungszeiten.netz", "alle ein", 1, 1, 3, 1, 1, 1)]
+    [InlineData("nutzungszeiten.netz", "alle aus", 0, 0, 2, 0, 0, 0)]
+    [InlineData("nutzungszeiten.netz", "ein nur bei 1, 3", 1, 0, 1, 0, 2, 0)]
+    public void Text_nennt_was_ein_ist(string id, string text, params int[] roh) => Assert.Equal(text,
+        Schreibkarte.Eingebettet.Register.Single(e => e.Id == id).Text([.. roh.Select(r => (ushort)r)]));
+
+    [Theory]
+    [InlineData("wochentage", "nicht alle ein", 0x3F)]
+    [InlineData("nutzungszeiten.netz", "nicht alle ein", 1, 0, 1, 1, 1, 1)]
     [InlineData("solarverkauf", "ein", 1)]
     [InlineData("solarverkauf", null, 7)]
     [InlineData("wochentage", "alle ein", 0x01FF)]
