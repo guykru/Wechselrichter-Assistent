@@ -38,8 +38,10 @@ public class AnlagenSpeicher(Datenbank db)
         .OrderBy(a => a.Name, StringComparer.CurrentCulture)
         .ToList();
 
+    public void Speichere(Anlage a) => db.Transaktion(t => Schreibe(t, a));
+
     // Kein REPLACE INTO: Das würde die Zeile löschen und damit alles Zugehörige mitreissen.
-    public void Speichere(Anlage a) => Schreibe(
+    internal static int Schreibe(SqliteTransaction t, Anlage a) => t.Fuehre(
         """
         INSERT INTO anlagen (id, name, ort, art, modell_id, batterie_id, module, wp, cos_phi,
             weiterer_wechselrichter, generator, geraetetyp, seriennummer, firmware, geaendert,
@@ -64,7 +66,13 @@ public class AnlagenSpeicher(Datenbank db)
         ("$geaendert", Text(a.Geaendert)), ("$batterietyp", a.Batterietyp));
 
     // Schritte, Istwerte und Entscheidungen löscht die Datenbank über die Fremdschlüssel mit.
-    public void Loesche(Guid id) => Schreibe("DELETE FROM anlagen WHERE id = $id", ("$id", Text(id)));
+    /// <returns>Die Dateinamen ihrer Fotos, für <see cref="FotoSpeicher.LoescheDateien"/>.</returns>
+    public IReadOnlyList<string> Loesche(Guid id) => db.Loesche(t =>
+    {
+        var fotos = t.Lies(z => z.GetString(0), "SELECT dateiname FROM fotos WHERE anlage_id = $id", ("$id", Text(id)));
+        t.Fuehre("DELETE FROM anlagen WHERE id = $id", ("$id", Text(id)));
+        return fotos;
+    });
 
     // Eigene Methoden, nicht Teil von «Anlage»: So kann Speichere die Bemerkung nicht überschreiben.
     public void SetzeBemerkung(Guid anlageId, string text)

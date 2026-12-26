@@ -17,7 +17,7 @@ public sealed class AnlageModellTests : IDisposable
     [Fact]
     public void Neue_Anlage_ist_sofort_gespeichert()
     {
-        _t.Haupt.NeueAnlage();
+        _t.LegeNeue();
 
         var anlage = Assert.Single(_t.Speicher.Alle());
         Assert.Equal((Anlagenart.Neu, 0, null), (anlage.Art, anlage.Eckdaten.Wp, anlage.Eckdaten.CosPhi));
@@ -32,11 +32,11 @@ public sealed class AnlageModellTests : IDisposable
     {
         if (art == Anlagenart.Neu)
         {
-            _t.Haupt.NeueAnlage();
+            _t.LegeNeue();
         }
         else
         {
-            _t.Haupt.BestehendePruefen();
+            _t.LegeNeue(bestand: true);
         }
 
         var m = _t.Haupt.Gewaehlt!;
@@ -76,7 +76,7 @@ public sealed class AnlageModellTests : IDisposable
     [Fact]
     public void Unvollstaendige_Auswahl_uebersteht_Neustart_und_Startseite()
     {
-        _t.Haupt.NeueAnlage();
+        _t.LegeNeue();
         var m = _t.Haupt.Gewaehlt!;
         m.WpText = "9600";
         m.Modelle.Single(w => w.Id == "lv-12").Gewaehlt = true;
@@ -86,7 +86,7 @@ public sealed class AnlageModellTests : IDisposable
 
         var start = Assert.IsType<StartModell>(_t.Haupt.Inhalt);
         Assert.False(start.HatLaufende);
-        Assert.Equal("Eckdaten fehlen noch", start.Anlagen.Single().Stand);
+        Assert.Equal("Eckdaten fehlen noch", start.Gruppen.Single().Anlagen.Single().Zeile.Stand);
         m = _t.Oeffne(_t.Speicher.Alle().Single());
         Assert.Equal(("lv-12", "lv-16", 0), (m.Eckdaten.ModellId, m.Eckdaten.BatterieId, m.Eckdaten.Module));
         PruefeGesperrt(m);
@@ -96,7 +96,7 @@ public sealed class AnlageModellTests : IDisposable
     [Fact]
     public void Einzige_Batterie_ist_keine_Vorauswahl()
     {
-        _t.Haupt.NeueAnlage();
+        _t.LegeNeue();
         var m = _t.Haupt.Gewaehlt!;
 
         m.Modelle.Single(w => w.Id == "hv-30").Gewaehlt = true;
@@ -135,7 +135,7 @@ public sealed class AnlageModellTests : IDisposable
     [Fact]
     public void Anderes_Modell_ohne_weitere_Auswahl()
     {
-        _t.Haupt.NeueAnlage();
+        _t.LegeNeue();
         var m = _t.Haupt.Gewaehlt!;
 
         m.Modelle.Single(w => w.Id == AnlageModell.AnderesModell).Gewaehlt = true;

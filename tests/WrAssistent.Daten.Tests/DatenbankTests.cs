@@ -183,7 +183,7 @@ public sealed class DatenbankTests : IDisposable
         var version = Datenbank.Migrationen.Count;
         string[] migrationen = [.. Datenbank.Migrationen, "DELETE FROM einstellungen; CREATE TABLE neu(x); KAPUTT;"];
 
-        Assert.Throws<SqliteException>(() => Datenbank.Oeffne(pfad, migrationen));
+        Assert.Throws<UmstellungFehler>(() => Datenbank.Oeffne(pfad, migrationen));
 
         using var wieder = Datenbank.Oeffne(pfad);
         Assert.Equal(version, wieder.SchemaVersion);

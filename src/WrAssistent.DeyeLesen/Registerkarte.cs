@@ -8,16 +8,12 @@ public enum Deutung { Zahl, Auswahl, Bits, Adresse }
 
 // Woher ein Lesewert kommt. Anzahl über 1: gleiche Einstellung mehrfach, z. B. sechs Nutzungszeiten.
 public sealed record Registereintrag(string Id, ushort Start, ushort Anzahl, Deutung Deutung, Quelle Quelle,
-    string Status, string? Einheit = null, ushort Maske = 0xFFFF, int FaktorHochvolt = 1,
-    IReadOnlyDictionary<string, string>? Auswahl = null)
+    string? Einheit = null, ushort Maske = 0xFFFF, int FaktorHochvolt = 1,
+    IReadOnlyDictionary<string, string>? Auswahl = null, IReadOnlyDictionary<string, Quelle>? BestaetigtFuer = null)
 {
-    [JsonIgnore]
-    public RegelStatus Bestaetigung => Status switch
-    {
-        "offen" => RegelStatus.Offen,
-        "bestätigt" => RegelStatus.Bestaetigt,
-        _ => throw new InvalidDataException($"{Id}: Unbekannter Status «{Status}»."),
-    };
+    /// <summary>«Offen», bis der Wert am Display genau dieses Modells verglichen ist.</summary>
+    public RegelStatus Bestaetigung(string modellId) =>
+        BestaetigtFuer?.ContainsKey(modellId) == true ? RegelStatus.Bestaetigt : RegelStatus.Offen;
 }
 
 public sealed record Registerkarte(string Version, IReadOnlyList<Registereintrag> Register,

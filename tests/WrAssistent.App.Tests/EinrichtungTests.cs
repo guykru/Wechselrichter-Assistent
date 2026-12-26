@@ -468,13 +468,21 @@ public sealed class EinrichtungTests : IDisposable
     public async Task Fotofehler_nach_dem_Verlassen()
     {
         var m = Einrichtung(_t.Lege());
-        var kopie = m.Aktuell.Fotos.Uebernimm([Path.Combine(_t.Ordner, "fehlt.jpg")]);
+        // Das Kopieren wartet, bis die Seite weg ist, sonst wäre es manchmal schon vorher gescheitert.
+        using var verlassen = new ManualResetEventSlim();
+        _t.Haupt.Dienste.Fotos.VorDemEintrag = _ =>
+        {
+            verlassen.Wait(TimeSpan.FromSeconds(30));
+            throw new IOException("Testfehler");
+        };
+        var kopie = m.Aktuell.Fotos.Uebernimm([Testbild.Schreibe(_t.Ordner, "foto.jpg", SKColors.SteelBlue)]);
         _t.Haupt.OeffneBereich(BereichId.Anlagen);
         _t.Haupt.Rueckfrage!.Ja.Execute(null);
 
+        verlassen.Set();
         await kopie;
 
-        Assert.Contains("fehlt.jpg", _t.Haupt.Meldung);
+        Assert.Contains("foto.jpg: Testfehler", _t.Haupt.Meldung);
     }
 
     [AvaloniaFact]

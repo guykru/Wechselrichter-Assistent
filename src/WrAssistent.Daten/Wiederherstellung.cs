@@ -433,7 +433,7 @@ public partial class Wiederherstellung(TimeProvider uhr)
     private static void BereiteVor(string pfad, SicherungsManifest inhalt,
         List<(string Schluessel, string Wert)> vomRechner)
     {
-        using (var db = Datenbank.Oeffne(pfad))
+        using (var db = Datenbank.Oeffne(pfad, Datenbank.Migrationen, mitKopie: false))
         {
             db.Transaktion(t =>
             {

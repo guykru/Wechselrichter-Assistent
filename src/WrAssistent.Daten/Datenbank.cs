@@ -13,6 +13,13 @@ public class DatenbankUnlesbar(string meldung, Exception? ursache = null) : Exce
         e is DatenbankUnlesbar or SqliteException { SqliteErrorCode: 11 or 26 }; // CORRUPT, NOTADB
 }
 
+/// <summary>Eine neue Version konnte die Daten nicht umstellen. Sie sind noch im alten Stand und unverändert.</summary>
+/// <param name="kopie">Ordner mit der Kopie von vorher, null ohne Kopie.</param>
+public class UmstellungFehler(string meldung, string? kopie, Exception ursache) : Exception(meldung, ursache)
+{
+    public string? Kopie { get; } = kopie;
+}
+
 /// <summary>SQLite hat den WAL-Modus abgelehnt, etwa auf einem Laufwerk, das ihn nicht unterstützt.</summary>
 public class DatenbankOhneWal(string meldung) : Exception(meldung);
 
@@ -40,7 +47,9 @@ public sealed class Datenbank : IDisposable
 
     public static Datenbank Oeffne(string pfad) => Oeffne(pfad, Migrationen);
 
-    internal static Datenbank Oeffne(string pfad, IReadOnlyList<string> migrationen)
+    /// <param name="mitKopie">Falsch nur im Arbeitsordner einer Wiederherstellung: Dort ist die Sicherung selbst
+    /// die Kopie.</param>
+    internal static Datenbank Oeffne(string pfad, IReadOnlyList<string> migrationen, bool mitKopie = true)
     {
         pfad = Path.GetFullPath(pfad);
         // Sonst entstünde hier eine leere Datenbank, während die richtige noch im Arbeitsordner liegt.
@@ -61,6 +70,11 @@ public sealed class Datenbank : IDisposable
             else
             {
                 PruefeVorhandeneDatei(pfad, migrationen.Count);
+                if (mitKopie && db.SchemaVersion is > 0 and var version && version < migrationen.Count)
+                {
+                    db.StelleUm(migrationen, version);
+                    return db;
+                }
             }
             db.Migriere(migrationen);
             return db;
@@ -84,6 +98,23 @@ public sealed class Datenbank : IDisposable
         using var transaktion = verbindung.BeginTransaction();
         var ergebnis = arbeit(transaktion);
         transaktion.Commit();
+        return ergebnis;
+    }
+
+    /// <summary>Wie <see cref="Transaktion{T}"/>, wenn die Arbeit Kundendaten löscht: Danach stehen sie auch nicht
+    /// mehr im WAL. In der Datei selbst überschreibt sie «secure_delete».</summary>
+    internal T Loesche<T>(Func<SqliteTransaction, T> arbeit)
+    {
+        var ergebnis = Transaktion(arbeit);
+        try
+        {
+            using var verbindung = Verbinde();
+            verbindung.Fuehre("PRAGMA wal_checkpoint(TRUNCATE)");
+        }
+        catch (SqliteException)
+        {
+            // Gelöscht ist es schon. Den WAL leert SQLite spätestens beim Schliessen.
+        }
         return ergebnis;
     }
 
@@ -123,6 +154,8 @@ public sealed class Datenbank : IDisposable
             verbindung.Open();
             // FULL: Ein bestätigter Schritt übersteht auch einen Stromausfall.
             verbindung.Fuehre("PRAGMA synchronous = FULL");
+            // Gelöschte Kundendaten überschreibt SQLite mit Nullen, sonst blieben sie in der Datei lesbar.
+            verbindung.Fuehre("PRAGMA secure_delete = ON");
             return verbindung;
         }
         catch
@@ -153,6 +186,24 @@ public sealed class Datenbank : IDisposable
             });
         }
         while (offen);
+    }
+
+    private void StelleUm(IReadOnlyList<string> migrationen, int version)
+    {
+        var altkopien = new Altkopien(Path.GetDirectoryName(Pfad)!);
+        string? kopie = null;
+        try
+        {
+            altkopien.KopiereVorUmstellung(this, version);
+            kopie = altkopien.Umstellungen;
+            Migriere(migrationen);
+        }
+        // Eine beschädigte Datei hat ihre eigene Meldung, dort hilft ein Backup.
+        catch (Exception e) when (e is not (DatenbankZuNeu or DatenbankOhneWal) && !DatenbankUnlesbar.Trifft(e))
+        {
+            throw new UmstellungFehler((kopie is null ? "Vor der Umstellung liess sich keine Kopie der Daten anlegen. "
+                : "Die Umstellung der Daten ist gescheitert. ") + "Es wurde nichts verändert. " + e.Message, kopie, e);
+        }
     }
 
     internal static void SchalteWalEin(SqliteConnection verbindung)

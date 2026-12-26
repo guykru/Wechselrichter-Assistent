@@ -6,13 +6,17 @@ namespace WrAssistent.App;
 
 /// <summary>Alles, was die Ansichtsmodelle ausserhalb der Oberfläche brauchen.</summary>
 public sealed class Dienste(Datenbank db, IHerstellerModul modul, TimeProvider? uhr = null,
-    IPasswortTresor? tresor = null) : IDisposable
+    IPasswortTresor? tresor = null, IFestplattenschutz? schutz = null) : IDisposable
 {
     public IHerstellerModul Modul { get; } = modul;
 
     public AnlagenSpeicher Anlagen { get; } = new(db);
 
-    public FotoSpeicher Fotos { get; } = new(db);
+    public KundenSpeicher Kunden { get; } = new(db);
+
+    public VerlaufSpeicher Verlauf { get; } = new(db);
+
+    public FotoSpeicher Fotos { get; } = new(db, uhr);
 
     public Einstellungen Einstellungen { get; } = new(db);
 
@@ -23,6 +27,8 @@ public sealed class Dienste(Datenbank db, IHerstellerModul modul, TimeProvider? 
     public Pruefentscheide Entscheide { get; } = new(new AnlagenSpeicher(db), new Einstellungen(db));
 
     public IPasswortTresor Tresor { get; } = tresor ?? Sitzungstresor.Passend(db);
+
+    public IFestplattenschutz Schutz { get; } = schutz ?? new Festplattenschutz();
 
     public TimeProvider Uhr { get; } = uhr ?? TimeProvider.System;
 

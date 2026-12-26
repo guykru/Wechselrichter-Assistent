@@ -15,8 +15,8 @@ public sealed class Istwertleser(Registerkarte karte)
 
     // Leer bei einem unbekannten Modell: Dort ist nicht sicher, was die Register bedeuten.
     public IReadOnlyList<Lesewert> Deute(Geraet geraet, IReadOnlyDictionary<ushort, ushort> register) =>
-        geraet is { ModellId: not null, Art: { } art }
-            ? [.. karte.Register.Select(e => Deute(e, art, register))]
+        geraet is { ModellId: { } modell, Art: { } art }
+            ? [.. karte.Register.Select(e => Deute(e, modell, art, register))]
             : [];
 
     // Nur eindeutige Werte. Was fehlt, meldet die Prüfung als «nicht geprüft».
@@ -24,7 +24,8 @@ public sealed class Istwertleser(Registerkarte karte)
         werte.Where(w => w is { Stand: Lesestand.Gelesen, Wert: not null })
             .ToDictionary(w => w.SollwertId, w => w.Wert!, StringComparer.Ordinal);
 
-    private static Lesewert Deute(Registereintrag e, Batterieart art, IReadOnlyDictionary<ushort, ushort> register)
+    private static Lesewert Deute(Registereintrag e, string modell, Batterieart art,
+        IReadOnlyDictionary<ushort, ushort> register)
     {
         if (!register.Lies(e.Start, e.Anzahl, out var roh))
         {
@@ -53,11 +54,13 @@ public sealed class Istwertleser(Registerkarte karte)
             : Ergebnis(null, Lesestand.Uneinheitlich, $"Verschieden eingestellt: {string.Join(", ", texte)}");
 
         Lesewert Ergebnis(string? wert, Lesestand stand, string hinweis) =>
-            new(e.Id, wert, e.Einheit, stand, hinweis, e.Bestaetigung, string.Join(" ", roh), e.Quelle);
+            new(e.Id, wert, e.Einheit, stand, hinweis, e.Bestaetigung(modell), string.Join(" ", roh), e.Quelle);
     }
 
     private static string? Text(Registereintrag e, Batterieart art, ushort roh) => e.Deutung switch
     {
+        // Mehr als 100 % gibt es nicht. Dann steht im Register etwas anderes, als die Karte annimmt.
+        Deutung.Zahl when e.Einheit == "%" && roh > 100 => null,
         Deutung.Zahl => (roh * (art == Batterieart.Hochvolt ? e.FaktorHochvolt : 1))
             .ToString(CultureInfo.InvariantCulture),
         Deutung.Adresse => roh.ToString("00", CultureInfo.InvariantCulture),

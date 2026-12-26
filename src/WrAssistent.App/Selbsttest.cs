@@ -24,6 +24,7 @@ internal sealed class Selbsttest : IDisposable
     private readonly TextWriter _protokoll;
     private Dienste? _dienste;
     private Anlage? _anlage;
+    private Kunde? _kunde;
 
     private Selbsttest(TextWriter protokoll) => _protokoll = protokoll;
 
@@ -144,6 +145,10 @@ internal sealed class Selbsttest : IDisposable
         _anlage = new Anlage(Guid.NewGuid(), "Selbsttest", "Beispielort", Anlagenart.Neu, Beispiel(modul), "", "", "",
             _dienste.Jetzt);
         _dienste.Anlagen.Speichere(_anlage);
+        _kunde = new Kunde(Guid.NewGuid(), "Familie Beispiel", "", "", "", "");
+        _dienste.Kunden.Speichere(_kunde);
+        _dienste.Kunden.OrdneZu(_anlage.Id, _kunde.Id);
+        _dienste.Verlauf.NotiereBesuch(_kunde.Id, _anlage.Id, _dienste.Jetzt, "Beispielbesuch");
         _dienste.Fotos.Importiere(_anlage.Id, modul.Schritte(_anlage.Eckdaten)[0].Id, Fotopfad);
     }
 
@@ -181,6 +186,9 @@ internal sealed class Selbsttest : IDisposable
     private void PruefeInhalt(Dienste dienste)
     {
         Verlange(dienste.Anlagen.Alle().SingleOrDefault() == _anlage, "Die Anlage kam nicht gleich zurück.");
+        Verlange(dienste.Kunden.Alle().SingleOrDefault() == _kunde
+            && dienste.Kunden.Zuordnung().GetValueOrDefault(_anlage!.Id) == _kunde!.Id, "Der Kunde kam nicht gleich zurück.");
+        Verlange(dienste.Verlauf.Kunde(_kunde!.Id).SingleOrDefault() is { Text: "Beispielbesuch" }, "Der Verlauf fehlt.");
         var foto = dienste.Fotos.Fotos(_anlage!.Id).SingleOrDefault();
         Verlange(foto is not null && File.Exists(dienste.Fotos.Pfad(foto)), "Das Foto fehlt.");
     }
