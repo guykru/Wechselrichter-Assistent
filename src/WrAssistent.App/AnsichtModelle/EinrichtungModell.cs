@@ -171,28 +171,6 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
         }
     }
 
-    [RelayCommand]
-    private async Task WaehleFotos()
-    {
-        // Der Schritt von jetzt, auch wenn er während des Kopierens weiterblättert.
-        var fotos = Aktuell.Fotos;
-        IReadOnlyList<string> pfade = [];
-        try
-        {
-            pfade = _haupt.Dialoge is { } dialoge ? await dialoge.WaehleFotos() : [];
-        }
-        // Ein Dateifenster, das nicht aufgeht, soll die App nicht beenden.
-        catch (Exception e)
-        {
-            fotos.MeldeFehler($"Die Fotos lassen sich nicht auswählen: {e.Message}");
-        }
-
-        if (pfade.Count > 0)
-        {
-            await fotos.Uebernimm(pfade);
-        }
-    }
-
     // Steht der Schritt nicht mehr da, sähe den Fehler niemand.
     private void ZeigeFotofehler(string schrittId, string fehler)
     {
@@ -211,6 +189,13 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
             [.. schritt.Felder.Where(f => f.Entscheidung is not null).Select(f =>
                 new Entscheidung(_anlageId, f.Id, f.Entscheidung!.Value.Entscheid, f.Entscheidung.Value.Begruendung))]);
         _nachpruefung.Bestaetigt(_anlageId, schritt.Id);
+
+        // Gemerkt wird erst, was am Gerät eingestellt und bestätigt ist.
+        var e = _anlage.Eckdaten;
+        foreach (var f in schritt.Felder.Where(f => f.Istwert is not null && Vorgabewerte.Passt(f.Soll)))
+        {
+            _haupt.Dienste.Vorgaben.Speichere(new Vorgabe(e.ModellId, e.BatterieId, e.Module, f.Id, f.Istwert!, jetzt));
+        }
     }
 
     // Zum nächsten Schritt, der noch etwas braucht, am Ende zum Protokoll. Dort steht, was offen blieb.
@@ -245,7 +230,7 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
 
     private Einrichtungsschritt Baue(Schrittzelle zelle) => new(_schritte.First(s => s.Id == zelle.Id), _schritte.Count,
         _satz, _istwerte, _entscheidungen, _hoechstensA, zelle.Stand == Schrittstand.Erledigt, zelle.Nachpruefen,
-        _anlage.Geaendert, Fotos(zelle.Id));
+        _anlage.Geaendert, Vorgabewerte.Lies(_haupt.Dienste, _anlage.Eckdaten, _satz), Fotos(zelle.Id));
 
     private Fotoliste Fotos(string schrittId) => _fotos.TryGetValue(schrittId, out var fotos) ? fotos
         : _fotos[schrittId] = new Fotoliste(_haupt, _anlageId, schrittId, f => ZeigeFotofehler(schrittId, f));

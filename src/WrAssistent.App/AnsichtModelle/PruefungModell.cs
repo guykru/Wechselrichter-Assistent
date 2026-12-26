@@ -33,9 +33,10 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
         _satz = Auswahl.Berechne(_dienste.Modul, _anlage.Eckdaten);
 
         var ist = _dienste.Anlagen.Istwerte(_anlage.Id).ToDictionary(i => i.SollwertId, StringComparer.Ordinal);
+        var vorgaben = Vorgabewerte.Lies(_dienste, _anlage.Eckdaten, _satz);
         var gruppen = Pruefziele.Baue(_schritte, _satz)
             .Select(g => (g.Schritt, Felder: g.Ziele
-                .Select(z => new Pruefwert(z, ist.GetValueOrDefault(z.Id), Hinweis(z, ist), Speichere, PruefeNeu)).ToList()))
+                .Select(z => new Pruefwert(z, ist.GetValueOrDefault(z.Id), Hinweis(z, ist, vorgaben), Speichere, PruefeNeu)).ToList()))
             .ToList();
         Felder = [.. gruppen.SelectMany(g => g.Felder)];
         Wichtigste = [.. Pruefziele.Wichtigste.SelectMany(id => Felder.Where(f => f.Ziel.Id == id))];
@@ -190,10 +191,16 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
     });
 
     // Bei Niedervolt ist es am Gerät dasselbe Feld. Geprüft ist es trotzdem erst, wenn es jemand abliest.
-    private static string Hinweis(Pruefziel ziel, Dictionary<string, Istwert> ist) =>
-        ziel.Id == Pruefziele.Betriebsstrom && ist.GetValueOrDefault(Pruefziele.Inbetriebnahmestrom) is { } i
-            ? $"Bei der Inbetriebnahme gespeichert: {Anzeige.Wert(i.Wert, ziel.Einheit)}. Lies den heutigen Wert ab."
-            : "";
+    private static string Hinweis(Pruefziel ziel, Dictionary<string, Istwert> ist,
+        IReadOnlyDictionary<string, Vorgabe> vorgaben) => string.Join(" ", new[]
+        {
+            ziel.Id == Pruefziele.Betriebsstrom && ist.GetValueOrDefault(Pruefziele.Inbetriebnahmestrom) is { } i
+                ? $"Bei der Inbetriebnahme gespeichert: {Anzeige.Wert(i.Wert, ziel.Einheit)}. Lies den heutigen Wert ab."
+                : "",
+            vorgaben.GetValueOrDefault(ziel.Id) is { } v
+                ? $"{Vorgabewerte.Text(v, ziel.Einheit)}. Das ist kein Sollwert, die App kann den Wert nicht prüfen."
+                : "",
+        }.Where(t => t.Length > 0));
 
     private void PruefeNeu()
     {

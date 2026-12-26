@@ -18,7 +18,9 @@ public sealed partial class Feldeingabe : ObservableObject
     private readonly (bool Abweichend, string Eingabe, string Begruendung) _anfang;
 
     /// <param name="veraltet">Der Istwert gehört zu früheren Eckdaten.</param>
-    public Feldeingabe(Feld feld, Sollwert? soll, Istwert? ist, Entscheidung? entscheidung, int hoechstensA, bool veraltet)
+    /// <param name="vorgabe">Was er bei derselben Kombination zuletzt eingestellt hat.</param>
+    public Feldeingabe(Feld feld, Sollwert? soll, Istwert? ist, Entscheidung? entscheidung, int hoechstensA, bool veraltet,
+        Vorgabe? vorgabe = null)
     {
         Id = feld.SollwertId;
         Name = feld.Name;
@@ -27,6 +29,7 @@ public sealed partial class Feldeingabe : ObservableObject
         KannAbweichen = soll is { Wert: not null, Status: RegelStatus.Bestaetigt };
         IstOffen = Soll is not null && (Soll.Wert is null || Soll.Status == RegelStatus.Offen);
         _hoechstensA = hoechstensA;
+        Vorgabe = IstOffen ? vorgabe : null;
         _gespeichert = ist?.Wert;
         _warAbgelehnt = entscheidung?.Entscheid == Entscheid.Abgelehnt;
 
@@ -54,6 +57,17 @@ public sealed partial class Feldeingabe : ObservableObject
 
     public string Beschriftung => Einheit.Length == 0 ? Name : $"{Name}, in {Einheit}";
 
+    /// <summary>Ein Vorschlag aus einer früheren Anlage. Eingetragen wird er nur auf Knopfdruck.</summary>
+    public Vorgabe? Vorgabe { get; }
+
+    public string? VorgabeText => Vorgabe is null ? null : Vorgabewerte.Text(Vorgabe, Soll!.Einheit);
+
+    public string VorgabeName => $"{Name}, {VorgabeText}, übernehmen";
+
+    /// <summary>Steht der Wert schon im Feld, braucht es den Vorschlag nicht mehr.</summary>
+    public bool ZeigtVorgabe => Vorgabe is not null
+        && !(Getippt.Wert is { } wert && Werteingabe.Gleich(Vorgabe.Wert, wert));
+
     /// <summary>Was die Anleitung zu einem offenen Wert schon sagt.</summary>
     public string? OffenerHinweis => !IstOffen ? null
         : Id is "qu.q1" or "qu.q4" ? "Vorgabe des Netzbetreibers. Mit dem cos φ bei der Anlage rechnet die App den Wert."
@@ -67,7 +81,7 @@ public sealed partial class Feldeingabe : ObservableObject
     public bool ZeigtAbweichen => KannAbweichen && !Abweichend;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Anzeigewert), nameof(Groesse), nameof(ZeigtOffen))]
+    [NotifyPropertyChangedFor(nameof(Anzeigewert), nameof(Groesse), nameof(ZeigtOffen), nameof(ZeigtVorgabe))]
     public partial string Eingabe { get; set; }
 
     [ObservableProperty]
@@ -146,6 +160,9 @@ public sealed partial class Feldeingabe : ObservableObject
 
         return Fehler is null && BegruendungFehler is null;
     }
+
+    [RelayCommand]
+    private void UebernimmVorgabe() => Eingabe = Vorgabe?.Wert ?? Eingabe;
 
     [RelayCommand]
     private void WeicheAb() => Abweichend = true;

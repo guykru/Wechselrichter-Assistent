@@ -19,9 +19,9 @@ public sealed class BilderTests
         var faelle = new TheoryData<string, int, int>();
         foreach (var name in new[]
                  {
-                     "start", "leer", "anlage", "anlage-offen", "anlage-warnung", "neu", "neu-gewaehlt", "hochvolt", "unbekannt",
+                     "start", "leer", "anlage", "anlage-offen", "anlage-warnung", "anlage-gemerkt", "neu", "neu-gewaehlt", "hochvolt", "unbekannt",
                      "loeschen", "startfehler", "fokus-knopf", "fokus-feld",
-                     "einrichtung", "einrichtung-offen", "einrichtung-abweichung", "einrichtung-sicherheit",
+                     "einrichtung", "einrichtung-offen", "einrichtung-vorschlag", "pruefung-gemerkt", "einrichtung-abweichung", "einrichtung-sicherheit",
                      "einrichtung-erledigt", "einrichtung-nachpruefen", "einrichtung-nachpruefen-offen",
                      "einrichtung-hochvolt", "protokoll", "protokoll-fertig", "protokoll-nachpruefen",
                      "pruefung", "pruefung-leer", "pruefung-ordnung", "pruefung-nochmals",
@@ -83,6 +83,40 @@ public sealed class BilderTests
                 m.Sollwerte.First(z => z.Feld == "Max A Charge").Eingabe = "180";
                 m.Sollwerte.First(z => z.Feld == "Max A Discharge").Eingabe = "400";
                 t.Haupt.UebernimmEingaben();
+                break;
+            case "anlage-gemerkt" or "einrichtung-vorschlag" or "pruefung-gemerkt":
+                foreach (var (id, wert) in new[] { ("batterie.ladestrom", "180"), ("batterie.entladestrom", "200") })
+                {
+                    t.Haupt.Dienste.Vorgaben.Speichere(new Vorgabe("lv-15", "lv-5", 4, id, wert, t.Haupt.Dienste.Jetzt));
+                }
+
+                var gleiche = t.Lege(Testumgebung.Zwoelf with { ModellId = "lv-15" }, erledigt: 1,
+                    art: name == "pruefung-gemerkt" ? Anlagenart.Bestand : Anlagenart.Neu);
+                if (name == "pruefung-gemerkt")
+                {
+                    t.Haupt.OeffneAnlage(gleiche.Id, ReiterId.Pruefung);
+                    break;
+                }
+
+                foreach (var (id, farbe) in new[]
+                         { ("typenschild-wechselrichter", SKColors.SteelBlue), ("typenschild-batterie", SKColors.DarkSeaGreen) })
+                {
+                    t.Haupt.Dienste.Fotos.Importiere(gleiche.Id, id, Testbild.Schreibe(t.Ordner, "foto.jpg", farbe));
+                }
+
+                var g = t.Oeffne(gleiche);
+                g.ZeigeGemerkteCommand.Execute(null);
+                for (var i = 0; i < 500 && (g.FotosWechselrichter.Kacheln[0].Bild ?? g.FotosBatterie.Kacheln[0].Bild) is null; i++)
+                {
+                    Testumgebung.Ruhe();
+                    Thread.Sleep(10);
+                }
+
+                if (name == "einrichtung-vorschlag")
+                {
+                    t.Haupt.OeffneReiter(ReiterId.Einrichtung);
+                }
+
                 break;
             case "anlage-warnung":
                 var w = t.Oeffne(t.Lege(erledigt: 5));

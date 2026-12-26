@@ -62,6 +62,11 @@ public static class Sollwerttabelle
         return zeilen;
     }
 
+    /// <summary>Der Name in dieser Tabelle, auch für einen einzelnen Wert.</summary>
+    public static string Name(string id, IReadOnlyList<Schritt> schritte) =>
+        Vorlage.FirstOrDefault(v => v.Ids is [var einzige] && einzige == id).Feld
+            ?? schritte.SelectMany(s => s.Felder).FirstOrDefault(f => f.SollwertId == id)?.Name ?? "Weiterer Wert";
+
     private static bool IstOffen(Sollwert w) => w.Wert is null || w.Status == RegelStatus.Offen;
 
     private static Sollwertinhalt Einzeln(string feld, Sollwert w, IHerstellerModul modul, Eckdaten e) =>

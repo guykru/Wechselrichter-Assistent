@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WrAssistent.Daten;
 using WrAssistent.Kern;
+using WrAssistent.Protokoll;
 
 namespace WrAssistent.App.AnsichtModelle;
 
@@ -37,7 +38,7 @@ public sealed partial class Wahl(string id, string titel, string untertitel, Act
 /// <see cref="UebernimmEingaben"/>. Von einer ungültigen Eingabe bleibt der letzte gültige Wert stehen, und
 /// das Feld sagt warum.
 /// </summary>
-public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMitEingaben
+public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMitEingaben, IDisposable
 {
     public const int MaxModule = 32;
     private const int MaxWp = 1_000_000;
@@ -58,6 +59,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
     private string _modellId;
     private string _batterieId;
     private bool _bereit;
+    private bool _geschlossen;
     private bool _getippt;
 
     public AnlageModell(HauptModell haupt, Anlage anlage)
@@ -73,6 +75,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
         Name = anlage.Name;
         Ort = anlage.Ort;
         Geraetetyp = anlage.Geraetetyp;
+        Batterietyp = anlage.Batterietyp;
         Seriennummer = anlage.Seriennummer;
         Firmware = anlage.Firmware;
         Module = anlage.Eckdaten.Module;
@@ -86,11 +89,14 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
             .. Modul.Modelle.Select(m => new Wahl(m.Id, $"{m.LeistungKw} kW", Anzeige.Art(m.Art), WaehleModell)),
             new Wahl(AnderesModell, "Anderes", "Modell", WaehleModell),
         ];
+        FotosWechselrichter = Fotos(Typenschild.Wechselrichter);
+        FotosBatterie = Fotos(Typenschild.Batterie);
         _staende = _dienste.Anlagen.Schritte(Id);
         _satz = Auswahl.Berechne(Modul, Eckdaten);
         Schritte = Auswahl.Schritte(Modul, Eckdaten);
         MarkiereWahl();
         Berechne();
+        LiesGemerkte();
         _bereit = true;
     }
 
@@ -117,6 +123,14 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
     /// <summary>Genaue Bezeichnung auf dem Typenschild, frei getippt.</summary>
     [ObservableProperty]
     public partial string Geraetetyp { get; set; }
+
+    /// <summary>Genaue Bezeichnung auf dem Typenschild der Batterie, frei getippt.</summary>
+    [ObservableProperty]
+    public partial string Batterietyp { get; set; }
+
+    public Fotoliste FotosWechselrichter { get; }
+
+    public Fotoliste FotosBatterie { get; }
 
     [ObservableProperty]
     public partial string Seriennummer { get; set; }
@@ -164,6 +178,20 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
     public partial Eckdaten Eckdaten { get; private set; }
 
     public ObservableCollection<SollwertZeile> Sollwerte { get; } = [];
+
+    /// <summary>Alle Werte, die sich die App für offene Sollwerte gemerkt hat, auch von anderen Kombinationen.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GemerkteText))]
+    public partial IReadOnlyList<GemerkterWert> GemerkteWerte { get; private set; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GemerkteText))]
+    public partial bool ZeigtGemerkte { get; private set; }
+
+    public string GemerkteText => ZeigtGemerkte ? "Gemerkte Werte ausblenden" : $"Gemerkte Werte ansehen ({GemerkteWerte.Count})";
+
+    [RelayCommand]
+    private void ZeigeGemerkte() => ZeigtGemerkte = !ZeigtGemerkte;
 
     [ObservableProperty]
     public partial IReadOnlyList<Hinweis> Hinweise { get; private set; } = [];
@@ -245,6 +273,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
         : NameFehler is not null ? "Der Name fehlt. Gespeichert bleibt der bisherige."
         : WpFehler is not null ? "Die Leistung der Solarmodule ist keine gültige Zahl und nicht gespeichert."
         : Sollwerte.FirstOrDefault(z => z.HatFehler || z.IstGetippt) is { } z ? $"Der Wert bei «{z.Feld}» ist nicht gespeichert."
+        : FotosWechselrichter.Laufend + FotosBatterie.Laufend > 0 ? "Ein Foto wird noch übernommen."
         : _getippt ? "Die letzte Eingabe ist noch nicht gespeichert."
         : null;
 
@@ -261,6 +290,22 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
         }
     }
 
+    public void Dispose()
+    {
+        _geschlossen = true;
+        FotosWechselrichter.Dispose();
+        FotosBatterie.Dispose();
+    }
+
+    private Fotoliste Fotos(string id) => new(_haupt, Id, id, fehler =>
+    {
+        // Steht die Seite nicht mehr da, sähe den Fehler niemand.
+        if (_geschlossen || _haupt.Inhalt != this)
+        {
+            _haupt.Meldung = $"{Typenschild.Name(id)}: {fehler}";
+        }
+    }, $"{Typenschild.Name(id)}, Foto hinzufügen");
+
     /// <summary>Liest den Stand der Schritte und die abgetippten Werte neu, etwa nach der Einrichtung.</summary>
     public void Aktualisiere()
     {
@@ -271,6 +316,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
         }
 
         Berechne();
+        LiesGemerkte();
     }
 
     [RelayCommand(CanExecute = nameof(KannWeniger))]
@@ -300,6 +346,8 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
     partial void OnOrtChanged(string value) => PruefeText();
 
     partial void OnGeraetetypChanged(string value) => PruefeText();
+
+    partial void OnBatterietypChanged(string value) => PruefeText();
 
     partial void OnSeriennummerChanged(string value) => PruefeText();
 
@@ -405,6 +453,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
             Name = NameFehler is null ? Name.Trim() : _gespeichert.Name,
             Ort = Ort.Trim(),
             Geraetetyp = Geraetetyp.Trim(),
+            Batterietyp = Batterietyp.Trim(),
             Seriennummer = Seriennummer.Trim(),
             Firmware = Firmware.Trim(),
             Eckdaten = new Eckdaten(_modellId, _batterieId, Module, wp ?? Eckdaten.Wp,
@@ -529,6 +578,18 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
         WeiterCommand.NotifyCanExecuteChanged();
     }
 
+    private void LiesGemerkte() => GemerkteWerte = Vorgabewerte.Liste(Modul, _dienste.Vorgaben.Alle(), FrageVergessen);
+
+    private void FrageVergessen(Vorgabe v) => _haupt.Frage("Gemerkten Wert löschen?",
+        "Die App schlägt ihn dann nicht mehr vor. Bei den Anlagen ändert sich nichts.", "Wert löschen", () =>
+        {
+            _haupt.Meldung = Versuche(() =>
+            {
+                _dienste.Vorgaben.Loesche(v.ModellId, v.BatterieId, v.Module, v.SollwertId);
+                LiesGemerkte();
+            }, "Nicht gelöscht");
+        });
+
     // Unveränderte Zeilen bleiben dieselben Objekte, damit eine halbe Eingabe darin nicht verloren geht.
     private List<SollwertZeile> BaueZeilen()
     {
@@ -537,10 +598,12 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
         var istwerte = inhalte.Any(i => i.Offen is not null)
             ? _dienste.Anlagen.Istwerte(Id).ToDictionary(i => i.SollwertId)
             : [];
+        var alte = istwerte.Count > 0 ? _dienste.Eckdatenwechsel.Nochmals(Id, Eckdaten) : new HashSet<string>();
         return [.. inhalte.Select(i =>
-            Sollwerte.FirstOrDefault(z => z.Inhalt == i && z.HoechstensA == hoechstensA)
+            Sollwerte.FirstOrDefault(z => z.Inhalt == i && z.HoechstensA == hoechstensA
+                && z.IstAlt == (i.Offen is { } offen && alte.Contains(offen.Id)))
             ?? new SollwertZeile(i, i.Offen is { } o ? istwerte.GetValueOrDefault(o.Id) : null, hoechstensA,
-                SpeichereIstwert))];
+                i.Offen is { } a && alte.Contains(a.Id), SpeichereIstwert))];
     }
 
     private string? SpeichereIstwert(string sollwertId, string wert) => Versuche(() =>
@@ -550,7 +613,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
         _dienste.Eckdatenwechsel.Bestaetigt(Id, sollwertId);
     });
 
-    private static string? Versuche(Action speichern)
+    private static string? Versuche(Action speichern, string was = "Nicht gespeichert")
     {
         try
         {
@@ -559,7 +622,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
         }
         catch (Exception e) when (HauptModell.IstSpeicherfehler(e))
         {
-            return $"Nicht gespeichert: {e.Message}";
+            return $"{was}: {e.Message}";
         }
     }
 }

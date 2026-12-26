@@ -87,6 +87,36 @@ public sealed class ProtokollTests : IDisposable
     }
 
     [Fact]
+    public void Typenschilder_stehen_vor_den_Schritten()
+    {
+        var d = Daten();
+        var schritt = Foto(d, "sperre");
+        var batterie = Foto(d, Typenschild.Batterie);
+        var geraet = Foto(d, Typenschild.Wechselrichter);
+        d = d with
+        {
+            Anlage = d.Anlage with { Batterietyp = "MUSTER-LV" },
+            Fotos = [schritt.Item1, batterie.Item1, geraet.Item1],
+            FotoDateien = [schritt.Item2, batterie.Item2, geraet.Item2],
+        };
+
+        var text = Text(d);
+
+        Assert.Contains("Batterie, Typenschild MUSTER-LV", text);
+        int[] orte =
+        [
+            text.IndexOf("Typenschild Wechselrichter", StringComparison.Ordinal),
+            text.IndexOf("Typenschild Batterie", StringComparison.Ordinal),
+            text.LastIndexOf("Sperre aufheben", StringComparison.Ordinal),
+        ];
+        Assert.True(orte[0] > 0);
+        Assert.Equal(orte.Order(), orte);
+        Assert.DoesNotContain("Weiteres Foto", text);
+        Assert.DoesNotContain(Modul.Modelle.SelectMany(m => Modul.Schritte(d.Anlage.Eckdaten with { ModellId = m.Id })),
+            s => Typenschild.Name(s.Id) is not null);
+    }
+
+    [Fact]
     public void Offener_Wert()
     {
         var d = Daten("lv-15");
