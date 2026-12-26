@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using WrAssistent.App.Ansichten;
 using WrAssistent.App.AnsichtModelle;
 using WrAssistent.Daten;
 using WrAssistent.Deye;
@@ -19,26 +20,26 @@ public sealed class Testumgebung : IDisposable
     private readonly TimeProvider? _uhr;
     private readonly IPasswortTresor _tresor;
 
-    public Testumgebung(bool mitEinrichtung = false, TimeProvider? uhr = null, IPasswortTresor? tresor = null)
+    /// <param name="mitEinrichtung">Falsch: nur Startseite und Eckdaten, wie in einer App ohne diese Reiter.</param>
+    public Testumgebung(bool mitEinrichtung = true, TimeProvider? uhr = null, IPasswortTresor? tresor = null,
+        Geraetezugang? zugang = null)
     {
         _uhr = uhr;
         // Nie der echte Tresor von Windows, sonst hinge ein Test am anderen.
         _tresor = tresor ?? new Testtresor();
-        Register = Registrierung.Standard();
-        if (mitEinrichtung)
-        {
-            Register.Reiter<Platzhalter, TextBlock>(ReiterId.Einrichtung, "Einrichtung", 20,
-                (_, _) => new Platzhalter(), a => a is { Art: Anlagenart.Neu, EinrichtungMoeglich: true });
-        }
-
+        Register = mitEinrichtung
+            ? Registrierung.Standard(zugang)
+            : new Ansichtsregister()
+                .Bereich<StartModell, StartAnsicht>(BereichId.Anlagen, "Anlagen", 10, h => new StartModell(h))
+                .Reiter<AnlageModell, AnlageAnsicht>(ReiterId.Anlage, "Anlage", 10, (_, a) => a);
         Haupt = Starte();
     }
 
     public Ansichtsregister Register { get; }
 
-    public string Pfad => Path.Combine(_ordner, "daten.db");
-
     public string Ordner => _ordner;
+
+    public string Pfad => Path.Combine(_ordner, "daten.db");
 
     public HauptModell Haupt { get; private set; }
 
@@ -66,13 +67,6 @@ public sealed class Testumgebung : IDisposable
         return Haupt.Gewaehlt!;
     }
 
-    private HauptModell Starte() =>
-        Anwendungsstart.Starte(Pfad, Register, uhr: _uhr, tresor: _ => _tresor) switch
-        {
-            HauptModell haupt => haupt,
-            var fehler => throw new InvalidOperationException(fehler.ToString()),
-        };
-
     // Nach dem Wiederherstellen hat das Fenster ein neues Modell.
     public void Uebernimm() => Haupt = (HauptModell)Fenster!.DataContext!;
 
@@ -84,6 +78,14 @@ public sealed class Testumgebung : IDisposable
         Haupt.Dispose();
         Haupt = Starte();
     }
+
+    // Startet die App nicht, soll der Test sagen, warum.
+    private HauptModell Starte() => Anwendungsstart.Starte(Pfad, Register, uhr: _uhr, tresor: _ => _tresor) switch
+    {
+        HauptModell haupt => haupt,
+        StartfehlerModell fehler => throw new InvalidOperationException($"{fehler.Titel}: {fehler.Text} {fehler.Einzelheiten}"),
+        var anderes => throw new InvalidOperationException($"Unerwartet: {anderes}"),
+    };
 
     public Window Zeige(double breite = 1360, double hoehe = 900)
     {
@@ -108,8 +110,6 @@ public sealed class Testumgebung : IDisposable
         Haupt.Dispose();
         Directory.Delete(_ordner, recursive: true);
     }
-
-    public sealed class Platzhalter;
 }
 
 public static class Suche

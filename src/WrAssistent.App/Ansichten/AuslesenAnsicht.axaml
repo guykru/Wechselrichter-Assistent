@@ -1,0 +1,212 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             x:Class="WrAssistent.App.Ansichten.AuslesenAnsicht"
+             x:DataType="m:AuslesenModell">
+  <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="24" AlignItems="FlexStart">
+
+    <!-- Verbindung -->
+    <Border Classes="karte" Flex.Basis="340" Flex.Grow="1">
+      <StackPanel Spacing="16">
+        <TextBlock Classes="titel-karte" Text="Verbindung" AutomationProperties.HeadingLevel="2" />
+        <TextBlock Classes="neben" Text="Laptop und Wechselrichter müssen im gleichen Netz sein. Die App liest nur und stellt am Gerät nichts um." />
+
+        <Button Name="Suchen" Classes="primaer gross" HorizontalAlignment="Stretch" Content="Wechselrichter suchen"
+                Command="{Binding SucheCommand}" />
+
+        <StackPanel Name="Ablauf" Spacing="10" IsVisible="{Binding Laeuft}">
+          <TextBlock Classes="feld" Text="{Binding Taetigkeit}" AutomationProperties.LiveSetting="Polite" />
+          <ProgressBar IsIndeterminate="{Binding Laeuft}" Height="6" MinWidth="0" Foreground="{StaticResource Sonne}"
+                       Background="{StaticResource Linie}" AutomationProperties.Name="{Binding Taetigkeit}" />
+          <Button Classes="link" Content="Abbrechen" Command="{Binding AbbrechenCommand}" />
+        </StackPanel>
+
+        <CheckBox Name="FormularSchalter" Content="Angaben von Hand eingeben" IsChecked="{Binding FormularOffen}" />
+
+        <StackPanel Name="Formular" Spacing="16" IsVisible="{Binding FormularOffen}">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="feld" Text="IP-Adresse des Loggers" />
+            <TextBox Name="IpAdresse" Text="{Binding IpText}" MaxLength="15" PlaceholderText="z. B. 192.168.1.20"
+                     Classes.ungueltig="{Binding IpFehler, Converter={x:Static ObjectConverters.IsNotNull}}"
+                     AutomationProperties.Name="IP-Adresse des Loggers" />
+            <TextBlock Classes="fehler" Text="{Binding IpFehler}" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding IpFehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+          <StackPanel Spacing="6">
+            <TextBlock Classes="feld" Text="Seriennummer des Loggers" />
+            <TextBox Name="LoggerSeriennummer" Text="{Binding SerieText}" MaxLength="12"
+                     Classes.ungueltig="{Binding SerieFehler, Converter={x:Static ObjectConverters.IsNotNull}}"
+                     AutomationProperties.Name="Seriennummer des Loggers" />
+            <TextBlock Classes="fehler" Text="{Binding SerieFehler}" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding SerieFehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+          <StackPanel Spacing="6">
+            <TextBlock Classes="feld" Text="Firmware-Version des Loggers" />
+            <TextBox Name="LoggerFirmware" Text="{Binding FirmwareText}" MaxLength="60"
+                     AutomationProperties.Name="Firmware-Version des Loggers" />
+          </StackPanel>
+          <StackPanel Spacing="6">
+            <TextBlock Classes="feld" Text="Modell des Wechselrichters" />
+            <ComboBox Name="Modell" ItemsSource="{Binding Modelle}" SelectedItem="{Binding ModellWahl}"
+                      AutomationProperties.Name="Modell des Wechselrichters" />
+          </StackPanel>
+          <StackPanel Spacing="6">
+            <TextBlock Classes="feld" Text="Verbindungsart" />
+            <ComboBox Name="Verbindungsart" ItemsSource="{Binding Arten}" SelectedItem="{Binding ArtWahl}"
+                      AutomationProperties.Name="Verbindungsart" />
+          </StackPanel>
+          <StackPanel Spacing="6">
+            <Grid ColumnDefinitions="*,100" ColumnSpacing="12">
+              <TextBlock Classes="feld" VerticalAlignment="Center" Text="Modbus-Adresse" />
+              <TextBox Name="ModbusAdresse" Grid.Column="1" Text="{Binding AdresseText}" MaxLength="3"
+                       Classes.ungueltig="{Binding AdresseFehler, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       AutomationProperties.Name="Modbus-Adresse" />
+            </Grid>
+            <TextBlock Classes="fehler" Text="{Binding AdresseFehler}" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding AdresseFehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+          <Button Name="Verbinden" Classes="sekundaer" HorizontalAlignment="Stretch" Content="Mit diesen Angaben verbinden"
+                  Command="{Binding VerbindeCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- Ergebnis -->
+    <StackPanel Flex.Basis="560" Flex.Grow="2.2" Spacing="24">
+
+      <Border Classes="karte" IsVisible="{Binding ZeigtAnfang}">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="titel-karte" Text="Noch nichts ausgelesen" AutomationProperties.HeadingLevel="2" />
+          <TextBlock Classes="text" MaxWidth="620" HorizontalAlignment="Left"
+                     Text="Die App sucht den Wechselrichter, liest seine Einstellungen und stellt sie neben die Sollwerte. Du vergleichst sie mit dem Display und entscheidest, was gespeichert wird." />
+        </StackPanel>
+      </Border>
+
+      <Border Name="Hilfe" Classes="warnung" CornerRadius="16" Padding="26,24" AutomationProperties.LiveSetting="Assertive"
+              IsVisible="{Binding Hilfe, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="titel-karte" Text="{Binding Hilfe.Meldung, FallbackValue=''}" AutomationProperties.HeadingLevel="2" />
+          <ItemsControl ItemsSource="{Binding Tipps}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="12" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20" MinHeight="48">
+                  <TextBlock Classes="text" VerticalAlignment="Center" Text="{Binding Text}" />
+                  <Button Grid.Column="1" Classes="link" Content="Eingeben" Command="{Binding Eingeben}"
+                          IsVisible="{Binding HatFeld}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <Border Name="Treffer" Classes="karte" IsVisible="{Binding HatTreffer}">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="titel-karte" Text="Mehrere Geräte gefunden" AutomationProperties.HeadingLevel="2" />
+          <ItemsControl Classes="tabelle" ItemsSource="{Binding Treffer}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Classes="zeile">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Classes="feld" Text="{Binding Name}" />
+                      <TextBlock Classes="neben klein" Text="{Binding Zusatz}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="sekundaer" Content="Auslesen" Command="{Binding Waehle}"
+                            AutomationProperties.Name="{Binding Zusatz, StringFormat='{}{0} auslesen'}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <Border Name="Geraet" Classes="nacht" CornerRadius="16" Padding="26,20" IsVisible="{Binding HatGeraet}">
+        <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="12" AlignItems="Center" JustifyContent="SpaceBetween">
+          <StackPanel>
+            <TextBlock Classes="titel-abschnitt" Text="{Binding Geraetename}" AutomationProperties.HeadingLevel="2" />
+            <TextBlock Classes="text auf-nacht" Text="{Binding Geraetezusatz}" />
+          </StackPanel>
+          <Button Classes="sekundaer" Content="Live ansehen"
+                  Command="{Binding ZuLiveCommand}" />
+        </FlexPanel>
+      </Border>
+
+      <Border Name="Konflikt" Classes="warnung" IsVisible="{Binding Modellkonflikt, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="text" Text="{Binding Modellkonflikt}" />
+          <Button Classes="sekundaer" HorizontalAlignment="Left" Command="{Binding EckdatenAnpassenCommand}"
+                  IsVisible="{Binding KannAnpassen}">
+            <TextBlock Text="{Binding Geraetename, StringFormat='{}{0} in die Eckdaten übernehmen'}" />
+          </Button>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="karte" Padding="26,20,26,24" IsVisible="{Binding HatZeilen}">
+        <StackPanel>
+          <TextBlock Name="Zusammenfassung" Classes="titel-karte" Text="{Binding Zusammenfassung}" AutomationProperties.HeadingLevel="2" />
+          <Border Classes="hinweis" Margin="0,10,0,4">
+            <TextBlock Classes="text" Text="Ausgelesen, aber noch nicht am Display bestätigt. Vergleiche jeden Wert mit dem Display, bevor du ihn übernimmst." />
+          </Border>
+          <Border Classes="tabellenkopf">
+            <Grid ColumnDefinitions="36,34*,23*,22*,21*" ColumnSpacing="12">
+              <TextBlock Grid.Column="1" Text="Feld am Gerät" />
+              <TextBlock Grid.Column="2" Text="Ausgelesen" />
+              <TextBlock Grid.Column="3" Text="Sollwert" />
+              <TextBlock Grid.Column="4" Text="Vergleich" />
+            </Grid>
+          </Border>
+          <ItemsControl Name="Zeilen" Classes="tabelle" ItemsSource="{Binding Zeilen}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Classes="zeile">
+                  <Grid ColumnDefinitions="36,34*,23*,22*,21*" ColumnSpacing="12">
+                    <CheckBox IsChecked="{Binding Uebernehmen}" IsVisible="{Binding Waehlbar}"
+                              AutomationProperties.Name="{Binding WahlName}" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                      <TextBlock Classes="feld" Text="{Binding Feld}" />
+                      <TextBlock Classes="neben klein" Text="{Binding Seite}" />
+                      <TextBlock Classes="neben klein" Text="{Binding Hinweis}" IsVisible="{Binding HatHinweis}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Classes="wert" FontSize="19" VerticalAlignment="Center" Text="{Binding Gelesen}" />
+                    <TextBlock Grid.Column="3" Classes="neben" VerticalAlignment="Center" Text="{Binding Soll}" />
+                    <Panel Grid.Column="4" VerticalAlignment="Center">
+                      <TextBlock Classes="neben" Text="{Binding ZustandText}" IsVisible="{Binding !WeichtAb}" />
+                      <TextBlock Classes="fehler" FontSize="17" Text="{Binding ZustandText}" IsVisible="{Binding WeichtAb}" />
+                    </Panel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <StackPanel Spacing="4" Margin="0,16,0,0">
+            <TextBlock Classes="feld" Text="Am Display nachschauen" />
+            <TextBlock Name="VonHand" Classes="neben" Text="{Binding VonHand, StringFormat='Diese Felder kann die App nicht auslesen: {0}.'}" />
+          </StackPanel>
+
+          <CheckBox Name="Verglichen" Margin="0,16,0,8" Content="Ich habe die angewählten Werte mit dem Display verglichen"
+                    IsChecked="{Binding Verglichen}" />
+          <FlexPanel Wrap="Wrap" ColumnSpacing="20" RowSpacing="10" AlignItems="Center">
+            <Button Name="Uebernehmen" Classes="primaer" Content="Werte übernehmen" Command="{Binding UebernehmenCommand}" />
+            <TextBlock Classes="feld" Text="{Binding Uebernommen}" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding Uebernommen, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <Button Classes="link" Content="Zur Prüfung" Command="{Binding ZurPruefungCommand}" IsVisible="{Binding KannZurPruefung}" />
+          </FlexPanel>
+        </StackPanel>
+      </Border>
+
+      <FlexPanel Wrap="Wrap" ColumnSpacing="20" RowSpacing="6" AlignItems="Center" IsVisible="{Binding HatTestbericht}">
+        <Button Name="Bericht" Classes="sekundaer" Content="Testbericht speichern" Command="{Binding SpeichereBerichtCommand}" />
+        <TextBlock Name="Berichtstand" Classes="neben" Flex.Basis="260" Flex.Grow="1" AutomationProperties.LiveSetting="Polite"
+                   Text="{Binding Berichtstand}" />
+      </FlexPanel>
+    </StackPanel>
+  </FlexPanel>
+</UserControl>

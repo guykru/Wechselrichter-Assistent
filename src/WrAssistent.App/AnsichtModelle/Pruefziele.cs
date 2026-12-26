@@ -68,20 +68,23 @@ public static class Pruefziele
 
     public static string Name(string id, string amGeraet) => Namen.GetValueOrDefault(id, amGeraet);
 
+    /// <summary>Wie man den Wert eingibt, und was zur Auswahl steht.</summary>
+    public static (Eingabeart Art, IReadOnlyList<string> Auswahl) Art(Sollwert soll) => soll.Wert switch
+    {
+        _ when soll.Id == "modbus.adresse" => (Eingabeart.Adresse, []),
+        _ when Andere.TryGetValue(soll.Id, out var andere) && soll.Wert is not null =>
+            (Eingabeart.Auswahl, [soll.Wert, .. andere]),
+        "ein" or "aus" => (Eingabeart.Auswahl, ["ein", "aus"]),
+        "alle ein" => (Eingabeart.Auswahl, ["alle ein", "nicht alle ein"]),
+        { } w when w.Contains('/') => (Eingabeart.Folge, []),
+        { } w when !decimal.TryParse(w, NumberStyles.Number, CultureInfo.InvariantCulture, out _) =>
+            (Eingabeart.Auswahl, [w, "anderer Wert"]),
+        _ => (Eingabeart.Zahl, []),
+    };
+
     private static Pruefziel Ziel(Sollwert soll, string name, string ort)
     {
-        var (art, auswahl) = soll.Wert switch
-        {
-            _ when soll.Id == "modbus.adresse" => (Eingabeart.Adresse, (string[])[]),
-            _ when Andere.TryGetValue(soll.Id, out var andere) && soll.Wert is not null =>
-                (Eingabeart.Auswahl, [soll.Wert, .. andere]),
-            "ein" or "aus" => (Eingabeart.Auswahl, ["ein", "aus"]),
-            "alle ein" => (Eingabeart.Auswahl, ["alle ein", "nicht alle ein"]),
-            { } w when w.Contains('/') => (Eingabeart.Folge, []),
-            { } w when !decimal.TryParse(w, NumberStyles.Number, CultureInfo.InvariantCulture, out _) =>
-                (Eingabeart.Auswahl, [w, "anderer Wert"]),
-            _ => (Eingabeart.Zahl, []),
-        };
+        var (art, auswahl) = Art(soll);
         return new Pruefziel(soll.Id, name, ort, art == Eingabeart.Folge ? null : soll.Einheit, art, auswahl,
             soll.Wert is null || soll.Status == RegelStatus.Offen);
     }

@@ -1,11 +1,21 @@
 namespace WrAssistent.App.AnsichtModelle;
 
-/// <summary>Fragt nach Dateien und Ordnern. Null heisst abgebrochen.</summary>
+/// <summary>
+/// Die Dateifenster des Betriebssystems, über <see cref="HauptModell.Dialoge"/>. Null heisst abgebrochen.
+/// </summary>
 public interface IDateidialoge
 {
     Task<string?> SpeicherePdf(string titel, string dateiname);
 
+    Task<string?> SpeichereText(string titel, string dateiname);
+
     Task<string?> WaehleOrdner(string titel);
 
     Task<string?> WaehleSicherung();
+
+    /// <summary>Pfade der gewählten Fotos, leer beim Abbrechen.</summary>
+    Task<IReadOnlyList<string>> WaehleFotos();
+
+    /// <summary>Öffnet eine Datei im zugehörigen Programm. Falsch, wenn es keines gibt.</summary>
+    Task<bool> Oeffne(string pfad);
 }

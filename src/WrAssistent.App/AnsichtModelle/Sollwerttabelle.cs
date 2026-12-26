@@ -135,7 +135,7 @@ public static class Sollwerttabelle
     private static string Module(Eckdaten e) => e.Module == 1 ? "1\u00a0Modul" : $"{e.Module}\u00a0Modulen";
 
     // «S. 7» entfällt neben «S. 7, Minus abgeleitet».
-    private static string Quellen(List<Sollwert> teile)
+    internal static string Quellen(IEnumerable<Sollwert> teile)
     {
         var alle = teile.Select(t => Anzeige.Quelle(t.Quelle)).Distinct().ToList();
         return string.Join(" / ", alle.Where(q => !alle.Any(a => a != q && a.StartsWith(q, StringComparison.Ordinal))));

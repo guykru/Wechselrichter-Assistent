@@ -4,8 +4,10 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
+using SkiaSharp;
 using WrAssistent.App.AnsichtModelle;
 using WrAssistent.Daten;
+using WrAssistent.Kern;
 
 namespace WrAssistent.App.Tests;
 
@@ -17,8 +19,11 @@ public sealed class BilderTests
         var faelle = new TheoryData<string, int, int>();
         foreach (var name in new[]
                  {
-                     "start", "leer", "anlage", "anlage-offen", "anlage-warnung", "neu", "hochvolt", "unbekannt",
+                     "start", "leer", "anlage", "anlage-offen", "anlage-warnung", "neu", "neu-gewaehlt", "hochvolt", "unbekannt",
                      "loeschen", "startfehler", "fokus-knopf", "fokus-feld",
+                     "einrichtung", "einrichtung-offen", "einrichtung-abweichung", "einrichtung-sicherheit",
+                     "einrichtung-erledigt", "einrichtung-nachpruefen", "einrichtung-hochvolt", "protokoll",
+                     "protokoll-fertig",
                      "pruefung", "pruefung-leer", "pruefung-ordnung",
                      "backup-leer", "backup-gesichert", "backup-fehler", "backup-passwort", "backup-rueckfrage",
                  })
@@ -34,7 +39,7 @@ public sealed class BilderTests
     [MemberData(nameof(Faelle))]
     public async Task Zustand_laesst_sich_zeichnen(string name, int breite, int hoehe)
     {
-        using var t = new Testumgebung(mitEinrichtung: true, uhr: new Testuhr());
+        using var t = new Testumgebung(uhr: new Testuhr());
         await SicherungAnsichtTests.Bereite(t, name);
         var fenster = Bereite(t, name, breite, hoehe);
         Halte(fenster, $"{name}-{breite}x{hoehe}");
@@ -64,6 +69,7 @@ public sealed class BilderTests
                 t.Lege(Testumgebung.Zwoelf with { Module = 2, Wp = 7200, CosPhi = 0.9m }, "Hof Vorlage",
                     ort: "Hinwil", erledigt: 11);
                 t.Lege(name: "Haus Bestand", art: Anlagenart.Bestand, ort: "Stäfa");
+                PruefungTests.Bereite(t, "pruefung-umstellen");
                 t.StarteNeu();
                 t.Haupt.Sicherung = new Sicherungsstand("Backup heute, 07:42", true);
                 break;
@@ -85,6 +91,10 @@ public sealed class BilderTests
                 break;
             case "neu":
                 t.Haupt.NeueAnlage();
+                break;
+            case "neu-gewaehlt":
+                t.Haupt.NeueAnlage();
+                t.Haupt.Gewaehlt!.Modelle[0].Gewaehlt = true;
                 break;
             case "hochvolt":
                 t.Oeffne(t.Lege(new("hv-30", "hv-5", 8, 28000, 0.95m, false, false), "Werkstatt Muster"));
@@ -113,18 +123,125 @@ public sealed class BilderTests
                 }
 
                 return mitFokus;
+            case "einrichtung":
+                Einrichtung(t, erledigt: 5);
+                break;
+            case "einrichtung-offen":
+                var offen = Einrichtung(t, Testumgebung.Zwoelf with { ModellId = "lv-15" }, erledigt: 1);
+                offen.Aktuell.Felder[2].Eingabe = "180";
+                offen.Bestaetige();
+                break;
+            case "einrichtung-abweichung":
+                var anders = Einrichtung(t, erledigt: 3).Aktuell;
+                anders.Felder[0].WeicheAbCommand.Execute(null);
+                anders.Felder[0].Eingabe = "15";
+                break;
+            case "einrichtung-sicherheit":
+                var sicher = Einrichtung(t, erledigt: 7);
+                ZeigeFotos(t, sicher, "netzcode");
+                break;
+            case "einrichtung-erledigt":
+                var zurueck = Einrichtung(t, erledigt: 1);
+                zurueck.Bestaetige();
+                zurueck.Zurueck();
+                break;
+            case "einrichtung-nachpruefen":
+                var vorher = Einrichtung(t, erledigt: 1);
+                vorher.Bestaetige();
+                var eck = t.Oeffne(t.Speicher.Alle().Single());
+                eck.WenigerModuleCommand.Execute(null);
+                eck.WenigerModuleCommand.Execute(null);
+                t.Haupt.OeffneReiter(ReiterId.Einrichtung);
+                ((EinrichtungModell)t.Haupt.Inhalt!).Oeffne("batterie");
+                break;
+            case "einrichtung-hochvolt":
+                Einrichtung(t, new("hv-30", "hv-5", 8, 28000, 0.92m, true, false), erledigt: 12);
+                break;
+            case "protokoll" or "protokoll-fertig":
+                Protokoll(t, fertig: name == "protokoll-fertig");
+                break;
             case "pruefung" or "pruefung-leer" or "pruefung-ordnung":
                 PruefungTests.Bereite(t, name);
                 break;
             case "startfehler":
                 var fehler = new Hauptfenster(() => StartfehlerModell.Aus(
                     new DatenbankUnlesbar("Die Datei «daten.db» ist keine lesbare Datenbank."), @"C:\Daten\daten.db"))
-                    { Width = breite, Height = hoehe };
+                { Width = breite, Height = hoehe };
                 fehler.Show();
                 return fehler;
         }
 
         return t.Zeige(breite, hoehe);
+    }
+
+    private static EinrichtungModell Einrichtung(Testumgebung t, Eckdaten? eckdaten = null, int erledigt = 0)
+    {
+        t.Haupt.OeffneAnlage(t.Lege(eckdaten, erledigt: erledigt).Id, ReiterId.Einrichtung);
+        return (EinrichtungModell)t.Haupt.Inhalt!;
+    }
+
+    private static void ZeigeFotos(Testumgebung t, EinrichtungModell m, string schritt)
+    {
+        foreach (var farbe in new[] { SKColors.SteelBlue, SKColors.DarkSeaGreen })
+        {
+            var pfad = Testbild.Schreibe(t.Ordner, "foto.jpg", farbe);
+            t.Haupt.Dienste.Fotos.Importiere(t.Speicher.Alle().Single().Id, schritt, pfad);
+        }
+
+        t.Haupt.OeffneReiter(ReiterId.Einrichtung);
+        m = (EinrichtungModell)t.Haupt.Inhalt!;
+        for (var i = 0; i < 500 && m.Aktuell.Fotos.Kacheln.Any(k => k.Bild is null); i++)
+        {
+            Testumgebung.Ruhe();
+            Thread.Sleep(10);
+        }
+
+        Assert.All(m.Aktuell.Fotos.Kacheln, k => Assert.NotNull(k.Bild));
+    }
+
+    private static void Protokoll(Testumgebung t, bool fertig)
+    {
+        var m = Einrichtung(t);
+        var id = t.Speicher.Alle().Single().Id;
+        while (t.Haupt.Inhalt == m)
+        {
+            if (fertig && m.Aktuell.Sicherheitsrelevant)
+            {
+                t.Haupt.Dienste.Fotos.Importiere(id, m.Aktuell.Id,
+                    Testbild.Schreibe(t.Ordner, "foto.jpg", SKColors.SteelBlue));
+            }
+
+            if (m.Aktuell.Id == "batterie-schwach")
+            {
+                m.Aktuell.Felder[0].WeicheAbCommand.Execute(null);
+                m.Aktuell.Felder[0].Eingabe = "15";
+                m.Aktuell.Felder[0].Begruendung = "Wunsch des Kunden";
+            }
+
+            if (!fertig && m.Aktuell.Id == "cosphi")
+            {
+                m.Spaeter();
+            }
+            else
+            {
+                m.Bestaetige();
+            }
+        }
+
+        var a = (AbschlussModell)t.Haupt.Inhalt!;
+        if (fertig)
+        {
+            a.Bemerkung = "Zählerschrank beschriftet.\nKunde eingewiesen.";
+            t.Haupt.Dialoge = new Testdialoge { Pdf = Path.Combine(t.Ordner, "Protokoll_Haus-Beispiel_2026-12-26.pdf") };
+            var speichern = a.SpeicherePdfCommand.ExecuteAsync(null);
+            for (var i = 0; i < 1000 && !speichern.IsCompleted; i++)
+            {
+                Testumgebung.Ruhe();
+                Thread.Sleep(10);
+            }
+
+            Assert.True(a.PdfGespeichert);
+        }
     }
 
     private static void Halte(Window fenster, string name)

@@ -169,11 +169,8 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
 
     private void LegeAn(string name, Anlagenart art) => Verlasse(anlageBleibt: false, () => Versuche(() =>
     {
-        // Vorgeschlagen ist das häufigste Gerät. Solarleistung und cos φ bleiben leer.
-        var modell = Dienste.Modul.Modelle[0];
-        var batterie = Dienste.Modul.Batterien.First(b => b.Art == modell.Art);
-        var anlage = new Anlage(Guid.NewGuid(), name, "", art,
-            new Eckdaten(modell.Id, batterie.Id, 4, 0, null, false, false), "", "", "", Dienste.Jetzt);
+        // Ohne Vorauswahl: Bliebe sie unbemerkt stehen, wären die Sollwerte falsch.
+        var anlage = new Anlage(Guid.NewGuid(), name, "", art, Auswahl.Leer, "", "", "", Dienste.Jetzt);
         Dienste.Anlagen.Speichere(anlage);
         ZeigeAnlage(anlage.Id, ReiterId.Anlage);
     }));
@@ -193,7 +190,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
 
         Dienste.Anlagen.Loesche(id);
         new Nachpruefung(Dienste.Einstellungen).Vergiss(id);
-        new Pruefentscheide(Dienste.Anlagen, Dienste.Einstellungen).Vergiss(id);
+        Dienste.Entscheide.Vergiss(id);
         ZeigeBereich(BereichId.Anlagen);
         Meldung = rest;
     });
@@ -290,7 +287,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     private void LadeAnlagen() => Anlagen =
     [
         .. Dienste.Anlagen.Alle().Select(a =>
-            new Anlagenzeile(this, a, Dienste.Modul.Schritte(a.Eckdaten), Dienste.Anlagen.Schritte(a.Id))),
+            new Anlagenzeile(this, a, Auswahl.Schritte(Dienste.Modul, a.Eckdaten), Dienste.Anlagen.Schritte(a.Id))),
     ];
 
     private void Versuche(Action aktion)

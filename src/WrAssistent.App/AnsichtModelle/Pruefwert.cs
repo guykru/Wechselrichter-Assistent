@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using WrAssistent.Daten;
 using WrAssistent.Kern;
@@ -102,7 +101,7 @@ public sealed partial class Pruefwert : ObservableObject
     {
         if (_bereit)
         {
-            var (wert, fehler) = Lies(value ?? "");
+            var (wert, fehler) = Werteingabe.Lies(value ?? "", Ziel.Id, Ziel.Einheit, Ziel.Art);
             Uebernimm(wert, fehler);
         }
     }
@@ -119,66 +118,4 @@ public sealed partial class Pruefwert : ObservableObject
         Fehler = fehler;
         _pruefe();
     }
-
-    private (string? Wert, string? Fehler) Lies(string text)
-    {
-        text = text.Trim();
-        if (text.Length == 0)
-        {
-            return (null, null);
-        }
-
-        if (Ziel.Art == Eingabeart.Folge)
-        {
-            var folge = Zahlenfolge().Match(text);
-            return folge.Success
-                ? ($"{folge.Groups[1].Value}/{folge.Groups[2].Value}", null)
-                : (null, "Schreibe zwei Zahlen mit Schrägstrich, zum Beispiel 230/400.");
-        }
-
-        if (!Zahleneingabe.Lies(text, out var wert))
-        {
-            return (null, "Das ist keine gültige Zahl.");
-        }
-
-        // «1.000» kann auch tausend heissen. Nur beim Leistungsfaktor schreibt das Gerät es so.
-        if (Ziel.Id != "pf" && Math.Abs(wert) == 1 && text.Contains("000", StringComparison.Ordinal))
-        {
-            return (null, "Das kann 1 oder 1000 heissen. Schreibe es ohne Punkt.");
-        }
-
-        var einheit = Einheitszeichen().Match(text).Value;
-        if (einheit.Length > 0 && !Passt(einheit))
-        {
-            return (null, Ziel.Einheit is null ? "Hier gehört nur eine Zahl hin." : $"Hier gehört ein Wert in {Ziel.Einheit} hin.");
-        }
-
-        if (Ziel.Art == Eingabeart.Adresse)
-        {
-            return wert != decimal.Truncate(wert) || wert is < 0 or > 247
-                ? (null, "Die Adresse liegt zwischen 00 und 247.")
-                : (wert.ToString("00", CultureInfo.InvariantCulture), null);
-        }
-
-        // Nur Q1 und Q4 können negativ sein.
-        if (wert < 0 && !Ziel.Id.StartsWith("qu.q", StringComparison.Ordinal))
-        {
-            return (null, "Dieser Wert kann nicht negativ sein.");
-        }
-
-        return Ziel.Einheit == "%" && Math.Abs(wert) > 100
-            ? (null, "Mehr als 100\u00a0% ist nicht möglich.")
-            : (wert.ToString(CultureInfo.InvariantCulture), null);
-    }
-
-    // Die Solarleistung heisst am Gerät W, in den Regeln Wp.
-    private bool Passt(string einheit) =>
-        string.Equals(einheit, Ziel.Einheit, StringComparison.OrdinalIgnoreCase)
-        || (Ziel.Einheit == "Wp" && string.Equals(einheit, "W", StringComparison.OrdinalIgnoreCase));
-
-    [GeneratedRegex(@"\A([0-9]{2,3})\s*V?\s*/\s*([0-9]{2,3})\s*V?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex Zahlenfolge();
-
-    [GeneratedRegex(@"[A-Za-z%]+\z")]
-    private static partial Regex Einheitszeichen();
 }

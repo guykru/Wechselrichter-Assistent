@@ -486,4 +486,95 @@
   <Style Selector="Border.zelle.erledigt > Border.streifen">
     <Setter Property="IsVisible" Value="True" />
   </Style>
+
+  <!-- Einrichtung: Schrittleiste, Zeilen auf dunklem Grund, Fotos -->
+  <Style Selector="Border.zelle.gross">
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="CornerRadius" Value="5" />
+  </Style>
+  <Style Selector="Border.zelle.aktuell > Border.streifen">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Button.schrittzelle">
+    <Setter Property="Height" Value="62" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Button.schrittzelle:pointerover Border.zelle">
+    <Setter Property="BorderBrush" Value="{StaticResource TinteNeben}" />
+  </Style>
+  <Style Selector="TextBlock.zellnummer">
+    <Setter Property="FontFamily" Value="{StaticResource SchriftTitel}" />
+    <Setter Property="FontWeight" Value="ExtraBold" />
+    <Setter Property="FontSize" Value="19" />
+    <Setter Property="Foreground" Value="{StaticResource TinteNeben}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.zellnummer.erledigt">
+    <Setter Property="Foreground" Value="{StaticResource Flaeche}" />
+  </Style>
+  <Style Selector="TextBlock.zellnummer.aktuell">
+    <Setter Property="Foreground" Value="{StaticResource Tinte}" />
+  </Style>
+  <Style Selector="Border.nacht Border.karte">
+    <Setter Property="TextElement.Foreground" Value="{StaticResource Tinte}" />
+  </Style>
+  <Style Selector="Border.nachtzeile">
+    <Setter Property="BorderBrush" Value="{StaticResource NachtLinie}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="0,8" />
+  </Style>
+  <Style Selector="TextBlock.geraetefeld">
+    <Setter Property="FontSize" Value="22" />
+    <Setter Property="LineHeight" Value="29" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.wert.auf-nacht">
+    <Setter Property="Foreground" Value="{StaticResource Sonne}" />
+  </Style>
+  <Style Selector="TextBlock.wert.auf-nacht.offen">
+    <Setter Property="Foreground" Value="{StaticResource Flaeche}" />
+  </Style>
+  <Style Selector="Button.link.auf-nacht">
+    <Setter Property="Foreground" Value="{StaticResource NachtNeben}" />
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="TextBlock.TextDecorations" Value="Underline" />
+  </Style>
+  <Style Selector="Button.link.auf-nacht:pointerover">
+    <Setter Property="Foreground" Value="{StaticResource Flaeche}" />
+  </Style>
+  <Style Selector="Border.fotokachel">
+    <Setter Property="Width" Value="112" />
+    <Setter Property="Height" Value="84" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="Background" Value="{StaticResource Linie}" />
+  </Style>
+
+  <!-- Protokoll: mehrzeilige Bemerkung und die Vorschau als Blatt Papier -->
+  <Style Selector="TextBox.mehrzeilig">
+    <Setter Property="AcceptsReturn" Value="True" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Height" Value="NaN" />
+    <Setter Property="MinHeight" Value="104" />
+    <Setter Property="MaxHeight" Value="240" />
+    <Setter Property="Padding" Value="14,12" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+  </Style>
+  <Style Selector="Border.blatt">
+    <Setter Property="Background" Value="{StaticResource Flaeche}" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="BoxShadow" Value="0 2 0 0 #C5CDE0" />
+    <Setter Property="Padding" Value="44,40,44,34" />
+  </Style>
+  <Style Selector="Border.blattzeile">
+    <Setter Property="BorderBrush" Value="{StaticResource Linie}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="0,7" />
+  </Style>
 </Styles>

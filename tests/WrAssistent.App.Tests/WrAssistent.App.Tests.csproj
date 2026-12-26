@@ -2,6 +2,12 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless.XUnit" />
+    <PackageReference Include="PdfPig" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Gemeinsam/DeyeAttrappe.cs" />
+    <Compile Include="../WrAssistent.DeyeLesen.Tests/Beispiel.cs" />
   </ItemGroup>
 
   <ItemGroup>

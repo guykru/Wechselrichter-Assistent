@@ -9,7 +9,7 @@ namespace WrAssistent.App.Tests;
 
 public sealed class HauptModellTests : IDisposable
 {
-    private readonly Testumgebung _t = new(mitEinrichtung: true);
+    private readonly Testumgebung _t = new();
 
     public void Dispose() => _t.Dispose();
 
@@ -38,14 +38,14 @@ public sealed class HauptModellTests : IDisposable
         Assert.Contains("Haus Beispiel, Schritt 6 von 11", fenster.Texte());
         Assert.Contains("5 von 11 Schritten", fenster.Texte());
         fenster.Knopf("Einrichtung fortsetzen").Command!.Execute(null);
-        Assert.IsType<Testumgebung.Platzhalter>(_t.Haupt.Inhalt);
+        Assert.IsType<EinrichtungModell>(_t.Haupt.Inhalt);
         Assert.Equal("Haus Beispiel", _t.Haupt.Gewaehlt!.Name);
     }
 
     [AvaloniaFact]
     public void Ohne_angemeldete_Einrichtung_kein_toter_Knopf()
     {
-        using var t = new Testumgebung();
+        using var t = new Testumgebung(mitEinrichtung: false);
         var anlage = t.Lege(erledigt: 2);
         t.StarteNeu();
         var fenster = t.Zeige();
@@ -54,7 +54,7 @@ public sealed class HauptModellTests : IDisposable
         t.Oeffne(anlage);
         Testumgebung.Ruhe();
 
-        Assert.Equal(["Anlage", "Prüfung"], t.Haupt.Reiter.Select(r => r.Name));
+        Assert.DoesNotContain("Einrichtung", t.Haupt.Reiter.Select(r => r.Name));
         Assert.DoesNotContain(fenster.Sichtbar<Button>(), b => b.Name == "Weiter");
     }
 
@@ -64,7 +64,7 @@ public sealed class HauptModellTests : IDisposable
     {
         var register = Registrierung.Standard()
             .Bereich<Testbereich, TextBlock>("test", "Testbereich", 50, _ => new Testbereich())
-            .Reiter<Testreiter, CheckBox>("live", "Live", 50, (_, a) => new Testreiter(a.Name));
+            .Reiter<Testreiter, CheckBox>("testreiter", "Testreiter", 50, (_, a) => new Testreiter(a.Name));
         var anlage = _t.Lege();
         using var dienste = new Dienste(Datenbank.Oeffne(_t.Pfad), new Deye.DeyeModul());
         using var haupt = new HauptModell(dienste, register);
@@ -77,7 +77,7 @@ public sealed class HauptModellTests : IDisposable
         Testumgebung.Ruhe();
         Assert.True(bereich.Geschlossen);
 
-        fenster.Knopf("Live").Command!.Execute(null);
+        fenster.Knopf("Testreiter").Command!.Execute(null);
         Testumgebung.Ruhe();
         Assert.Equal("Haus Beispiel", Assert.IsType<Testreiter>(haupt.Inhalt).Name);
         Assert.Single(fenster.Sichtbar<CheckBox>());

@@ -24,6 +24,7 @@ internal static class Bezeichnungen
         ["solarverkauf"] = "Solarüberschuss verkaufen",
         ["lastzuerst"] = "Haus vor Batterie",
         ["solar.max"] = "Maximale Solarleistung",
+        ["nutzungszeiten.aktiv"] = "Nutzungszeiten",
         ["nutzungszeiten.soc"] = "Untergrenze der Nutzungszeiten",
         ["nutzungszeiten.netz"] = "Netzladung je Zeitfenster",
         ["wochentage"] = "Wochentage",
@@ -35,6 +36,7 @@ internal static class Bezeichnungen
         ["qu.q1"] = "Blindleistung Q1",
         ["qu.q4"] = "Blindleistung Q4",
         ["mikro-inverter"] = "Weiterer Wechselrichter",
+        ["generator"] = "Betrieb mit Generator",
         ["signalinsel"] = "Signalinsel-Modus",
         ["modbus.adresse"] = "Modbus-Adresse",
     };

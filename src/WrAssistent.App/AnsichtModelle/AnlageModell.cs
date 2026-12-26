@@ -83,8 +83,8 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
             new Wahl(AnderesModell, "Anderes", "Modell", WaehleModell),
         ];
         _staende = _dienste.Anlagen.Schritte(Id);
-        _satz = Modul.Berechne(Eckdaten);
-        Schritte = Modul.Schritte(Eckdaten);
+        _satz = Auswahl.Berechne(Modul, Eckdaten);
+        Schritte = Auswahl.Schritte(Modul, Eckdaten);
         MarkiereWahl();
         Berechne();
         _bereit = true;
@@ -122,7 +122,10 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(WenigerModuleCommand), nameof(MehrModuleCommand))]
+    [NotifyPropertyChangedFor(nameof(ModuleText))]
     public partial int Module { get; set; }
+
+    public string ModuleText => Module == 0 ? "–" : Module.ToString(CultureInfo.InvariantCulture);
 
     [ObservableProperty]
     public partial string WpText { get; set; }
@@ -167,10 +170,18 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
 
     /// <summary>Gibt es für das gewählte Modell Regeln?</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ModellUnbekannt))]
+    [NotifyPropertyChangedFor(nameof(ModellUnbekannt), nameof(ZeigtSollwerte))]
     public partial bool ModellBekannt { get; private set; }
 
-    public bool ModellUnbekannt => !ModellBekannt;
+    /// <summary>«Anderes Modell» ist gewählt, oder eine Id, die diese Regeln nicht kennen.</summary>
+    public bool ModellUnbekannt => !ModellBekannt && Eckdaten.ModellId.Length > 0;
+
+    /// <summary>Sagt, was noch zu wählen ist. Null, sobald gerechnet werden kann.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ZeigtSollwerte))]
+    public partial string? Auswahlhinweis { get; private set; }
+
+    public bool ZeigtSollwerte => ModellBekannt && Auswahlhinweis is null;
 
     [ObservableProperty]
     public partial string Beschreibung { get; private set; } = "";
@@ -296,8 +307,10 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
         if (Modul.Modelle.FirstOrDefault(m => m.Id == id) is { } modell
             && Modul.Batterien.FirstOrDefault(b => b.Id == _batterieId)?.Art != modell.Art)
         {
+            // Gibt es nur eine passende Batterie, ist nichts zu wählen. Sonst bleibt die Wahl offen.
+            var passend = Modul.Batterien.Where(b => b.Art == modell.Art).ToList();
             _batterieId = _letzteBatterie.GetValueOrDefault(modell.Art)
-                ?? Modul.Batterien.First(b => b.Art == modell.Art).Id;
+                ?? (passend.Count == 1 ? passend[0].Id : "");
         }
 
         MarkiereWahl();
@@ -321,7 +334,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
         var modell = Modul.Modelle.FirstOrDefault(m => m.Id == _modellId);
         foreach (var wahl in Modelle)
         {
-            wahl.Gewaehlt = wahl.Id == (modell?.Id ?? AnderesModell);
+            wahl.Gewaehlt = _modellId.Length > 0 && wahl.Id == (modell?.Id ?? AnderesModell);
         }
 
         var passend = Modul.Batterien.Where(b => b.Art == modell?.Art).ToList();
@@ -373,7 +386,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
             if (neu.Eckdaten != _gespeichert.Eckdaten)
             {
                 var alt = _gespeichert.Eckdaten;
-                _nachpruefung.Merke(Id, Modul.Schritte(alt), Modul.Berechne(alt), _staende);
+                _nachpruefung.Merke(Id, Auswahl.Schritte(Modul, alt), Auswahl.Berechne(Modul, alt), _staende);
             }
 
             neu = neu with { Geaendert = _dienste.Jetzt };
@@ -385,6 +398,10 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
         Speicherfehler ??= Versuche(Berechne);
         _haupt.AnlageGeaendert(this);
     }
+
+    private static string Aufzaehlung(IReadOnlyList<string> teile) => teile.Count < 2
+        ? string.Concat(teile)
+        : $"{string.Join(", ", teile.Take(teile.Count - 1))} und {teile[^1]}";
 
     private int? LiesWp()
     {
@@ -404,9 +421,11 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
 
     private void Berechne()
     {
-        _satz = Modul.Berechne(Eckdaten);
-        Schritte = Modul.Schritte(Eckdaten);
+        _satz = Auswahl.Berechne(Modul, Eckdaten);
+        Schritte = Auswahl.Schritte(Modul, Eckdaten);
         ModellBekannt = Modell is not null;
+        var fehlt = Auswahl.Fehlt(Modul, Eckdaten);
+        Auswahlhinweis = fehlt.Count == 0 ? null : $"Wähle links noch: {Aufzaehlung(fehlt)}.";
 
         // Das unbekannte Modell hat schon eine eigene grosse Warnung.
         Hinweise = [.. _satz.Hinweise.Where(h => h.Code != "MODELL_UNBEKANNT")];
@@ -426,6 +445,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
                  {
                      nameof(SchemaLeistung), nameof(SchemaArt), nameof(SchemaSolar), nameof(SchemaBatterie),
                      nameof(SchemaName), nameof(Batteriezellen), nameof(WeiterText), nameof(ZeigtWeiter), nameof(Fortschritt),
+                     nameof(ModellUnbekannt),
                  })
         {
             OnPropertyChanged(name);

@@ -7,14 +7,33 @@ namespace WrAssistent.App.Ansichten;
 /// <summary>Die Auswahlfenster des Betriebssystems.</summary>
 public sealed class Dateidialoge(TopLevel fenster) : IDateidialoge
 {
-    public async Task<string?> SpeicherePdf(string titel, string dateiname)
+    public Task<string?> SpeicherePdf(string titel, string dateiname) =>
+        Speichere(titel, dateiname, "pdf", new FilePickerFileType("PDF") { Patterns = ["*.pdf"] });
+
+    public Task<string?> SpeichereText(string titel, string dateiname) =>
+        Speichere(titel, dateiname, "txt", FilePickerFileTypes.TextPlain);
+
+    public async Task<IReadOnlyList<string>> WaehleFotos() => Pfade(await fenster.StorageProvider
+        .OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Fotos auswählen",
+            AllowMultiple = true,
+            FileTypeFilter = [new FilePickerFileType("Fotos (JPEG, PNG)") { Patterns = ["*.jpg", "*.jpeg", "*.png"] }],
+        }));
+
+    public Task<bool> Oeffne(string pfad) => fenster.Launcher.LaunchFileInfoAsync(new FileInfo(pfad));
+
+    public static IReadOnlyList<string> Pfade(IEnumerable<IStorageItem> dateien) =>
+        [.. dateien.Select(d => d.TryGetLocalPath()).OfType<string>()];
+
+    private async Task<string?> Speichere(string titel, string dateiname, string endung, FilePickerFileType art)
     {
         var datei = await fenster.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = titel,
             SuggestedFileName = dateiname,
-            DefaultExtension = "pdf",
-            FileTypeChoices = [new FilePickerFileType("PDF") { Patterns = ["*.pdf"] }],
+            DefaultExtension = endung,
+            FileTypeChoices = [art],
             ShowOverwritePrompt = true,
         });
         return Pfad(datei);

@@ -15,16 +15,12 @@ public sealed record Luecke(string Titel, string Text);
 /// </summary>
 public sealed partial class PruefungModell : ObservableObject, IUngespeichert, IDisposable
 {
-    // Die Sperre schaltet das Gerät nach einigen Minuten selbst wieder ein. Sie ist keine Einstellung.
-    private const string Sperre = "sperre";
-    private const string Generator = "generator";
-
     private readonly HauptModell _haupt;
     private readonly Dienste _dienste;
     private readonly Anlage _anlage;
     private readonly IReadOnlyList<Schritt> _schritte;
     private readonly Sollwertsatz _satz;
-    private readonly Pruefentscheide _entscheide;
+    private Pruefstand _stand = null!;
     private bool _geschlossen;
 
     public PruefungModell(HauptModell haupt, AnlageModell anlage)
@@ -32,9 +28,8 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
         _haupt = haupt;
         _dienste = haupt.Dienste;
         _anlage = anlage.Gespeichert;
-        _schritte = _dienste.Modul.Schritte(_anlage.Eckdaten);
-        _satz = _dienste.Modul.Berechne(_anlage.Eckdaten);
-        _entscheide = new Pruefentscheide(_dienste.Anlagen, _dienste.Einstellungen);
+        _schritte = Auswahl.Schritte(_dienste.Modul, _anlage.Eckdaten);
+        _satz = Auswahl.Berechne(_dienste.Modul, _anlage.Eckdaten);
 
         var ist = _dienste.Anlagen.Istwerte(_anlage.Id).ToDictionary(i => i.SollwertId, StringComparer.Ordinal);
         var gruppen = Pruefziele.Baue(_schritte, _satz)
@@ -124,7 +119,7 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
         string? pfad = null;
         try
         {
-            var daten = Berichtsdaten();
+            var daten = Protokollablage.Pruefung(_dienste, _anlage, _satz, _stand);
             pfad = _haupt.Dialoge is { } dialoge
                 ? await dialoge.SpeicherePdf("Prüfbericht speichern", ProtokollErsteller.Dateiname(daten))
                 : null;
@@ -134,7 +129,7 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
             }
 
             BerichtLaeuft = true;
-            await Task.Run(() => Pruefbericht.Schreibe(daten, pfad));
+            await Task.Run(() => Protokollablage.Schreibe(daten, pfad));
             Berichtsmeldung = $"Der Prüfbericht ist gespeichert: {pfad}";
         }
         // Jeder Fehler gehört auf die Seite: Sonst glaubt der Installateur, der Bericht sei da.
@@ -153,17 +148,12 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
         }
     }
 
-    private ProtokollDaten Berichtsdaten() => Pruefbericht.Daten(_dienste, _anlage, _satz, _schritte,
-        [.. _dienste.Anlagen.Istwerte(_anlage.Id).Where(i => i.SollwertId != Sperre)],
-        [.. _entscheide.Gueltige(_anlage.Id, [.. Vorschlaege.Select(v => v.Vorschlag)]).Values],
-        [.. Vorschlaege.Select(v => v.Vorschlag)], NichtGeprueft);
-
     private string? Speichere(Pruefziel ziel, string? wert) => Versuche(() =>
     {
         var bisher = _dienste.Anlagen.Istwerte(_anlage.Id).FirstOrDefault(i => i.SollwertId == ziel.Id);
         if (wert != bisher?.Wert)
         {
-            _entscheide.SetzeZurueck(_anlage.Id, ziel.Id);
+            _dienste.Entscheide.SetzeZurueck(_anlage.Id, ziel.Id);
         }
 
         if (wert is null)
@@ -194,15 +184,10 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
     private void Pruefe()
     {
         var ungueltig = Felder.Where(f => f.HatFehler).Select(f => f.Ziel.Id).ToHashSet(StringComparer.Ordinal);
-        var ist = _dienste.Anlagen.Istwerte(_anlage.Id)
-            .Where(i => i.SollwertId != Sperre && !ungueltig.Contains(i.SollwertId))
-            .ToDictionary(i => i.SollwertId, i => i.Wert, StringComparer.Ordinal);
-        var ergebnis = _dienste.Modul.Pruefe(_anlage.Eckdaten, ist);
-
-        // Für den Betrieb mit Generator gibt es keine Regeln, darum ist er nie geprüft.
-        NichtGeprueft = _anlage.Eckdaten.Generator && !ergebnis.NichtGeprueft.Contains(Generator)
-            ? [.. ergebnis.NichtGeprueft, Generator]
-            : ergebnis.NichtGeprueft;
+        var ergebnis = _stand = Pruefstand.Lies(_dienste, _anlage, ungueltig)
+            ?? throw new InvalidOperationException("Ohne vollständige Eckdaten gibt es keine Prüfung.");
+        var ist = ergebnis.Ist;
+        NichtGeprueft = ergebnis.NichtGeprueft;
         Vorschlaege = BaueKarten(ergebnis.Vorschlaege);
 
         var auffaellig = NichtGeprueft.Concat(ergebnis.Vorschlaege.Select(v => v.SollwertId))
@@ -223,7 +208,7 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
     // Unveränderte Karten bleiben, damit eine angefangene Begründung nicht verloren geht.
     private List<Vorschlagskarte> BaueKarten(IReadOnlyList<Vorschlag> vorschlaege)
     {
-        var gueltig = _entscheide.Gueltige(_anlage.Id, vorschlaege);
+        var gueltig = _dienste.Entscheide.Gueltige(_anlage.Id, _satz, vorschlaege);
         var karten = new List<Vorschlagskarte>();
         foreach (var v in vorschlaege)
         {
@@ -246,7 +231,7 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
         return karten;
     }
 
-    private List<Luecke> BaueLuecken(Dictionary<string, string> ist, HashSet<string> ungueltig)
+    private List<Luecke> BaueLuecken(IReadOnlyDictionary<string, string> ist, HashSet<string> ungueltig)
     {
         var offen = Felder.Where(f => f.Ziel.SollOffen).Select(f => f.Ziel.Id).ToHashSet(StringComparer.Ordinal);
         var bekannt = Felder.Select(f => f.Ziel.Id).ToHashSet(StringComparer.Ordinal);
@@ -265,7 +250,7 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
 
     private string? Entscheide(Vorschlagskarte karte, Entscheid entscheid, string begruendung)
     {
-        var fehler = Versuche(() => _entscheide.Speichere(_anlage.Id, karte.Vorschlag, entscheid, begruendung));
+        var fehler = Versuche(() => _dienste.Entscheide.Speichere(_anlage.Id, karte.Vorschlag, entscheid, begruendung));
         if (fehler is not null)
         {
             return fehler;

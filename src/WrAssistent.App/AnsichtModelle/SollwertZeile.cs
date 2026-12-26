@@ -90,26 +90,7 @@ public sealed partial class SollwertZeile : ObservableObject
             return (null, _gespeichert is null ? null : "Das Feld ist leer." + bleibt);
         }
 
-        if (!Zahleneingabe.Lies(text, out var wert))
-        {
-            return (null, "Das ist keine gültige Zahl." + bleibt);
-        }
-
-        if (offen.Einheit is "A" or "Ah" && wert <= 0)
-        {
-            return (null, "Der Wert muss grösser als 0 sein." + bleibt);
-        }
-
-        if (offen.Einheit == "A" && wert > HoechstensA)
-        {
-            return (null, $"Dieses Gerät kann höchstens {HoechstensA}\u00a0A." + bleibt);
-        }
-
-        if (offen.Einheit == "%" && Math.Abs(wert) > 100)
-        {
-            return (null, "Mehr als 100\u00a0% ist nicht möglich." + bleibt);
-        }
-
-        return (wert.ToString(System.Globalization.CultureInfo.InvariantCulture), null);
+        var (zahl, fehler) = Werteingabe.Pruefe(text, offen, HoechstensA);
+        return (zahl, fehler is null ? null : fehler + bleibt);
     }
 }

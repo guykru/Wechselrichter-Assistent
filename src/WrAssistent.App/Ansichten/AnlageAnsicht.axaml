@@ -88,7 +88,7 @@
               <Button Grid.Column="1" Classes="sekundaer quadrat" Content="−" Command="{Binding WenigerModuleCommand}"
                       AutomationProperties.Name="Ein Modul weniger" />
               <TextBlock Name="Anzahl" Grid.Column="2" Classes="wert" FontSize="24" MinWidth="40" TextAlignment="Center"
-                         VerticalAlignment="Center" Text="{Binding Module}" AutomationProperties.LiveSetting="Polite" />
+                         VerticalAlignment="Center" Text="{Binding ModuleText}" AutomationProperties.LiveSetting="Polite" />
               <Button Grid.Column="3" Classes="sekundaer quadrat" Content="+" Command="{Binding MehrModuleCommand}"
                       AutomationProperties.Name="Ein Modul mehr" />
             </Grid>
@@ -138,7 +138,7 @@
       </Border>
 
       <!-- Bekanntes Modell: Schema und Sollwerte -->
-      <DockPanel Flex.Basis="560" Flex.Grow="2.2" IsVisible="{Binding ModellBekannt}">
+      <DockPanel Flex.Basis="560" Flex.Grow="2.2" IsVisible="{Binding ZeigtSollwerte}">
         <a:Anlagenschema DockPanel.Dock="Top" Margin="0,0,0,24" />
         <Border Classes="karte" Padding="26,20,26,20">
           <StackPanel>
@@ -192,6 +192,18 @@
         </Border>
       </DockPanel>
 
+      <!-- Noch nicht alles gewählt: bitten statt rechnen -->
+      <Border Name="Auswahlhinweis" Classes="karte" Padding="44,40" Flex.Basis="560" Flex.Grow="2.2"
+              IsVisible="{Binding Auswahlhinweis, Converter={x:Static ObjectConverters.IsNotNull}}"
+              AutomationProperties.LiveSetting="Polite">
+        <StackPanel Spacing="18" VerticalAlignment="Top">
+          <TextBlock Classes="titel-warnung" Text="Noch keine Sollwerte" AutomationProperties.HeadingLevel="2" />
+          <TextBlock Classes="text gross" MaxWidth="680" HorizontalAlignment="Left" Text="{Binding Auswahlhinweis}" />
+          <TextBlock Classes="neben" MaxWidth="680" HorizontalAlignment="Left"
+                     Text="Danach stehen hier die Sollwerte. Die App wählt nichts vor, damit kein falscher Wert entsteht." />
+        </StackPanel>
+      </Border>
+
       <!-- Unbekanntes Modell -->
       <Border Name="Modellwarnung" Classes="warnung gross" Flex.Basis="560" Flex.Grow="2.2"
               IsVisible="{Binding ModellUnbekannt}" AutomationProperties.LiveSetting="Assertive">
@@ -220,7 +232,7 @@
     <FlexPanel Wrap="Wrap" ColumnSpacing="28" RowSpacing="14" AlignItems="Center">
       <Button Classes="link gefahr" Content="Anlage löschen" Command="{Binding LoescheCommand}" />
       <TextBlock Classes="neben" Flex.Basis="380" Flex.Grow="1" Text="{Binding Notiz}"
-                 IsVisible="{Binding ModellBekannt}" />
+                 IsVisible="{Binding ZeigtSollwerte}" />
       <Button Name="Weiter" Classes="primaer gross" Content="{Binding WeiterText}" Command="{Binding WeiterCommand}"
               IsVisible="{Binding ZeigtWeiter}" />
     </FlexPanel>

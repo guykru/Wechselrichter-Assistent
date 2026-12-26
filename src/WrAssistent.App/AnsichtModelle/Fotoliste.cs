@@ -1,0 +1,179 @@
+using System.Collections.ObjectModel;
+using Avalonia.Media.Imaging;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using WrAssistent.Daten;
+
+namespace WrAssistent.App.AnsichtModelle;
+
+/// <summary>Ein kleines Bild mit Knopf zum Löschen.</summary>
+public sealed partial class Fotokachel(Foto foto, Action<Fotokachel> loesche) : ObservableObject
+{
+    public Foto Foto { get; } = foto;
+
+    /// <summary>Null, solange es lädt oder wenn die Datei fehlt.</summary>
+    [ObservableProperty]
+    public partial Bitmap? Bild { get; set; }
+
+    [ObservableProperty]
+    public partial bool Unlesbar { get; set; }
+
+    public IRelayCommand Loesche => field ??= new RelayCommand(() => loesche(this));
+
+    /// <summary>Gibt das Bild frei. Es darf nirgends mehr angezeigt sein, darum zuerst die Bindung lösen.</summary>
+    public void Raeume()
+    {
+        var bild = Bild;
+        Bild = null;
+        bild?.Dispose();
+    }
+}
+
+/// <summary>Die Fotos eines Schritts. Lesen und Kopieren laufen neben der Oberfläche.</summary>
+public sealed partial class Fotoliste : ObservableObject, IDisposable
+{
+    private const int Bildbreite = 224;
+
+    private readonly HauptModell _haupt;
+    private readonly Guid _anlageId;
+    private readonly string _schrittId;
+    private bool _geschlossen;
+
+    public Fotoliste(HauptModell haupt, Guid anlageId, string schrittId)
+    {
+        _haupt = haupt;
+        _anlageId = anlageId;
+        _schrittId = schrittId;
+        foreach (var foto in Speicher.Fotos(anlageId).Where(f => f.SchrittId == schrittId))
+        {
+            Zeige(foto);
+        }
+    }
+
+    public ObservableCollection<Fotokachel> Kacheln { get; } = [];
+
+    public bool HatFotos => Kacheln.Count > 0;
+
+    /// <summary>Wie viele Dateien noch kopiert werden.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Text))]
+    public partial int Laufend { get; private set; }
+
+    [ObservableProperty]
+    public partial string? Fehler { get; private set; }
+
+    public string Text => Laufend > 0 ? "Wird übernommen …"
+        : Kacheln.Count == 0 ? "Noch kein Foto"
+        : Kacheln.Count == 1 ? "1 Foto"
+        : $"{Kacheln.Count} Fotos";
+
+    private FotoSpeicher Speicher => _haupt.Dienste.Fotos;
+
+    /// <summary>Kopiert die Dateien zum Schritt. Eine unbrauchbare hält die anderen nicht auf.</summary>
+    public async Task Uebernimm(IReadOnlyList<string> pfade)
+    {
+        var fehler = new List<string>();
+        Fehler = null;
+        Laufend += pfade.Count;
+        foreach (var pfad in pfade)
+        {
+            try
+            {
+                var foto = await Task.Run(() => Speicher.Importiere(_anlageId, _schrittId, pfad));
+                if (!_geschlossen)
+                {
+                    Zeige(foto);
+                }
+            }
+            catch (Exception e) when (e is FotoFehler or ObjectDisposedException || HauptModell.IstSpeicherfehler(e))
+            {
+                fehler.Add($"{Path.GetFileName(pfad)}: {e.Message}");
+            }
+
+            Laufend--;
+        }
+
+        if (fehler.Count > 0)
+        {
+            Fehler = string.Join("\n", fehler);
+        }
+    }
+
+    public void Dispose()
+    {
+        _geschlossen = true;
+        foreach (var kachel in Kacheln)
+        {
+            kachel.Raeume();
+        }
+    }
+
+    private void Zeige(Foto foto)
+    {
+        var kachel = new Fotokachel(foto, FrageLoeschen);
+        Kacheln.Add(kachel);
+        MeldeAnzahl();
+        _ = LadeBild(kachel);
+    }
+
+    private async Task LadeBild(Fotokachel kachel)
+    {
+        try
+        {
+            var pfad = Speicher.Pfad(kachel.Foto);
+            var bild = await Task.Run(() =>
+            {
+                using var strom = File.OpenRead(pfad);
+                return Bitmap.DecodeToWidth(strom, Bildbreite);
+            });
+            if (_geschlossen || !Kacheln.Contains(kachel))
+            {
+                bild.Dispose();
+            }
+            else
+            {
+                kachel.Bild = bild;
+            }
+        }
+        // Eine beschädigte Datei meldet sich je nach Schaden anders. Die Kachel bleibt, damit man sie löschen kann.
+        catch (Exception)
+        {
+            kachel.Unlesbar = true;
+        }
+    }
+
+    private void FrageLoeschen(Fotokachel kachel) => _haupt.Frage("Foto löschen?",
+        "Gelöscht wird die Kopie in dieser App. Das lässt sich nicht rückgängig machen.", "Foto löschen",
+        () => Loesche(kachel));
+
+    private void Loesche(Fotokachel kachel)
+    {
+        // Zuerst freigeben: Windows löscht keine Datei, die noch offen ist.
+        kachel.Raeume();
+        Fehler = null;
+        try
+        {
+            Speicher.Loesche(kachel.Foto.Id);
+        }
+        catch (FotoFehler e)
+        {
+            // Der Eintrag ist weg, nur die Datei blieb liegen. Der Text nennt sie.
+            Fehler = e.Message;
+        }
+        catch (Exception e) when (HauptModell.IstSpeicherfehler(e))
+        {
+            Fehler = $"Nicht gelöscht: {e.Message}";
+            _ = LadeBild(kachel);
+            return;
+        }
+
+        Kacheln.Remove(kachel);
+        MeldeAnzahl();
+    }
+
+    private void MeldeAnzahl()
+    {
+        OnPropertyChanged(nameof(HatFotos));
+        OnPropertyChanged(nameof(Text));
+    }
+}

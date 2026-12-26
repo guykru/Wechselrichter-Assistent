@@ -19,6 +19,22 @@ public sealed class Testdialoge : IDateidialoge
         return Task.FromResult(Pdf);
     }
 
+    public string? Text { get; set; }
+
+    public IReadOnlyList<string> Fotos { get; init; } = [];
+
+    public string? Geoeffnet { get; private set; }
+
+    public Task<string?> SpeichereText(string titel, string dateiname) => Task.FromResult(Text);
+
+    public Task<IReadOnlyList<string>> WaehleFotos() => Task.FromResult(Fotos);
+
+    public Task<bool> Oeffne(string pfad)
+    {
+        Geoeffnet = pfad;
+        return Task.FromResult(true);
+    }
+
     public Task<string?> WaehleOrdner(string titel) => Task.FromResult(Ordner);
 
     public Task<string?> WaehleSicherung() => Task.FromResult(Sicherung);
