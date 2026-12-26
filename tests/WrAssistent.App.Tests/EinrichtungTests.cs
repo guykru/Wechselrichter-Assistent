@@ -242,6 +242,34 @@ public sealed class EinrichtungTests : IDisposable
         Assert.Equal("arbeitsmodus", m.Aktuell.Id);
     }
 
+    // Scheitert das Bestätigen, gilt der bisherige Entscheid mit seiner Grundlage weiter.
+    [Fact]
+    public void Gescheitertes_Bestaetigen_laesst_den_alten_Entscheid_gelten()
+    {
+        var anlage = _t.Lege(erledigt: 3);
+        var m = Einrichtung(anlage);
+        Weiche("15");
+        m.Bestaetige();
+        m.Zurueck();
+        Weiche("16");
+        Sql("CREATE TRIGGER halt BEFORE INSERT ON schritte BEGIN SELECT RAISE(ABORT, 'Test'); END");
+        m.Bestaetige();
+        Assert.StartsWith("Nicht gespeichert: ", m.Aktuell.Fehler);
+        Sql("DROP TRIGGER halt");
+
+        _t.StarteNeu();
+        m = Einrichtung(anlage);
+        m.Oeffne("batterie-schwach");
+        Assert.Equal(("15", "Grund 15"), (Feld(m, "Low Batt").Eingabe, Feld(m, "Low Batt").Begruendung));
+
+        void Weiche(string wert)
+        {
+            Feld(m, "Low Batt").WeicheAbCommand.Execute(null);
+            Feld(m, "Low Batt").Eingabe = wert;
+            Feld(m, "Low Batt").Begruendung = "Grund " + wert;
+        }
+    }
+
     [Fact]
     public void Geaenderte_Sollwerte_muessen_neu_bestaetigt_werden()
     {

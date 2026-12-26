@@ -54,7 +54,10 @@ public sealed class Pruefentscheide(AnlagenSpeicher anlagen, Einstellungen einst
         var ueberholt = anlagen.Entscheidungen(anlageId)
             .Where(e => e.Entscheid != Entscheid.Offen && entscheidungen.All(n => n.SollwertId != e.SollwertId)
                 && istwerte.Any(i => i.SollwertId == e.SollwertId && i.Wert != bisher.GetValueOrDefault(i.SollwertId)))
-            .Select(e => e with { Entscheid = Entscheid.Offen, Begruendung = "" });
+            .Select(e => e with { Entscheid = Entscheid.Offen, Begruendung = "" }).ToList();
+
+        // Die Grundlagen erst danach: Scheitert das Bestätigen, gilt der bisherige Entscheid weiter.
+        anlagen.BestaetigeSchritt(anlageId, schrittId, istwerte, [.. entscheidungen, .. ueberholt]);
         if (entscheidungen.Count > 0)
         {
             var grundlagen = Lies(anlageId);
@@ -66,8 +69,6 @@ public sealed class Pruefentscheide(AnlagenSpeicher anlagen, Einstellungen einst
 
             Schreibe(anlageId, grundlagen);
         }
-
-        anlagen.BestaetigeSchritt(anlageId, schrittId, istwerte, [.. entscheidungen, .. ueberholt]);
     }
 
     /// <summary>Räumt nach dem Löschen einer Anlage auf.</summary>

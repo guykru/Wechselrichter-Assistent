@@ -31,6 +31,12 @@ Richte zuerst das Backup ein, sonst liegen deine Anlagen nur auf diesem Laptop.
 
 **Bewahre das Passwort ausserhalb des Laptops auf.** Ohne Passwort lässt sich kein Backup öffnen, und niemand kann es zurückholen. Danach sichert die App täglich, sobald sie läuft, und behält die letzten 30 Backups.
 
+## Offene Werte
+
+Für einige Kombinationen hat die App keinen bestätigten Wert aus der Anleitung, etwa für den Ladestrom bei 15 kW Niedervolt. Dann fragt sie in der Einrichtung, was du einstellst. Bestätigst du den Schritt, merkt sie sich den Wert und schlägt ihn bei der nächsten Anlage mit demselben Modell, demselben Batteriemodul und derselben Anzahl Module vor. Eingetragen wird er erst, wenn du auf «Übernehmen» klickst, und er bleibt als «offen» gekennzeichnet.
+
+Ansehen und löschen kannst du diese Werte auf der Seite «Anlage» unter «Gemerkte Werte ansehen». Sie sind auch im Backup.
+
 ## Update
 
 Den neuen Installer starten, gleich wie beim ersten Mal. Vorher nichts deinstallieren. Anlagen, Fotos und Einstellungen bleiben.
