@@ -363,6 +363,13 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
             }));
         }
 
+        // Ohne die PDF selbst: Ein geändertes bekommt eine neue Id.
+        summe.AppendData(JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            Kunden = _dienste.Kunden.Alle().OrderBy(k => k.Id),
+            Zuordnung = _dienste.Kunden.Zuordnung().OrderBy(z => z.Key),
+            Verlauf = _dienste.Verlauf.Alle().OrderBy(e => e.Id),
+        }));
         summe.AppendData(JsonSerializer.SerializeToUtf8Bytes(_dienste.Vorgaben.Alle()));
 
         // Hier steht auch, was nochmals zu prüfen und was schon bestätigt ist. Unter «sicherung.» steht nur das

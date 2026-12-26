@@ -13,6 +13,8 @@ Bereiche stehen in der Kopfzeile, Reiter bei einer Anlage. Beide kommen in `Regi
     sichtbar: a => a is { Art: Anlagenart.Neu, EinrichtungMoeglich: true })
 ```
 
+Seiten ohne eigenen Knopf in der Kopfzeile, etwa der Kunde oder «Neue Anlage», melden mit `.Seite<TModell, TAnsicht>()` nur ihre Vorlage an. Der Rahmen öffnet sie mit `OeffneKunde`, `NeuerKunde`, `NeueAnlage` und `NeueAnlageFuer`.
+
 - `sichtbar` wird nach jeder Änderung der Eckdaten neu gefragt.
 - Knöpfe wie «Einrichtung starten» oder «Zum Protokoll» erscheinen, sobald der Reiter mit der Id aus `ReiterId` angemeldet ist.
 - Jeder Reiter hat seinen eigenen Modelltyp. Zwei Reiter mit demselben Typ bekämen dieselbe Ansicht.
@@ -26,6 +28,9 @@ Bereiche stehen in der Kopfzeile, Reiter bei einer Anlage. Beide kommen in `Regi
 - Wer Textfelder hat, setzt `IMitEingaben` um und prüft beim Tippen nur. Der Rahmen ruft `UebernimmEingaben()` auf, wenn ein Textfeld den Fokus verliert (bei einem Mausklick erst beim Loslassen, damit sich darunter nichts verschiebt), bei Enter und vor jedem Verlassen und Schliessen. Sonst bliebe von «108» die gültige «10» gespeichert.
 - Der Rahmen bietet `OeffneAnlage`, `OeffneReiter`, `OeffneBereich`, `Frage` (Rückfrage über der Seite), `Meldung` (Hinweis oben) und `Sicherung` (Stand in der Kopfzeile).
 - `AnlageModell` liefert `Eckdaten`, `Schritte`, `Sollwerte` und `Fortschritt` der offenen Anlage. Eckdaten sind nach jeder Auswahl und nach dem Verlassen eines Textfelds gespeichert, sofern sie gültig sind.
+- `haupt.Kunden` und `haupt.Anlagen` sind die geladenen Listen, `GewaehlterKunde` gehört zur offenen Anlage. Anlagen ohne Kunde gibt es nur aus älteren Versionen, neue verlangen einen.
+- Der Verlauf eines Kunden (`Verlaufszeile.Baue`) entsteht aus Protokollen und Besuchen (`Dienste.Verlauf`), aus den Fotos und aus dem Stand der Einrichtung. Protokolle schreibt `Protokollablage`, die auch das PDF in der Datenbank behält. Wer eine neue Art Protokoll baut, geht denselben Weg.
+- `haupt.Schutz` weiss, ob Windows die Festplatte verschlüsselt. Nur der eindeutige Wert gilt als geschützt, alles andere heisst «unklar» oder «nicht geschützt». In Tests ist es `Testschutz`.
 - `haupt.Backup` erstellt die Sicherungen und kennt den Stand. Die Kopfzeile folgt ihm. Gestartet wird die tägliche Sicherung vom Fenster (`Backup.Pruefe`, beim Start und jede Minute). `Daten` und `Ziel` sagen, ob seither etwas geändert wurde und ob die Datei noch da ist. Der Haken in der Kopfzeile verlangt beides.
 - `haupt.Dialoge` öffnet die Auswahl für Dateien, Fotos und Ordner, in Tests ist es `Testdialoge`. Dateien zum Weitergeben schreibt `Dateiablage`, erst daneben und dann an ihren Platz.
 - Sollwerte, Schritte und Prüfung immer über `Auswahl` holen, nie direkt vom Herstellermodul: Neue Anlagen beginnen mit unvollständigen Eckdaten.
@@ -42,8 +47,8 @@ Alles steht in `Stile/Gestaltung.axaml`. In den Ansichten kommen keine eigenen F
 | Titel (`TextBlock`) | `titel-gross` 54, `titel-schritt` 42, `titel-warnung` 40, `titel-seite` 32, `titel-abschnitt` 26, `titel-karte` 23 |
 | Text (`TextBlock`) | `text`, `neben` (grau), `feld` (Beschriftung), `fehler`, `wert`, `wert offen`; dazu `gross`, `klein`, `auf-nacht` |
 | Knopf (`Button`) | `primaer`, `sekundaer`, `akzent` (gelb, auf dunklem Grund), `link`; dazu `primaer gross`, `sekundaer quadrat`, `link gefahr` |
-| Auswahl (`RadioButton`) | `wahl` |
-| Fläche (`Border`) | `karte`, `nacht` (dunkel), `hinweis` (gelb), `warnung` (rot), `warnung gross` |
+| Auswahl (`RadioButton`) | `wahl`, mehrzeilig `wahl links` |
+| Fläche (`Border`) | `karte`, `nacht` (dunkel), `hinweis` (gelb), `warnung` (rot), `warnung gross`, `schutz` mit `gut` oder `schlecht` |
 | Tabelle | `Border.tabellenkopf`, `ItemsControl.tabelle`, darin je Eintrag `Border.zeile` |
 | Fortschritt | `Fortschrittszellen` (Steuerelement) oder `Border.zelle` mit `erledigt`, `aktuell`, `auf-nacht` |
 | Ungültige Eingabe (`TextBox`) | `ungueltig` |

@@ -19,18 +19,23 @@ public sealed class Testumgebung : IDisposable
 
     private readonly TimeProvider? _uhr;
     private readonly IPasswortTresor _tresor;
+    private readonly IFestplattenschutz _schutz;
 
     /// <param name="mitEinrichtung">Falsch: nur Startseite und Eckdaten, wie in einer App ohne diese Reiter.</param>
     public Testumgebung(bool mitEinrichtung = true, TimeProvider? uhr = null, IPasswortTresor? tresor = null,
-        Geraetezugang? zugang = null)
+        Geraetezugang? zugang = null, IFestplattenschutz? schutz = null)
     {
         _uhr = uhr;
         // Nie der echte Tresor von Windows, sonst hinge ein Test am anderen.
         _tresor = tresor ?? new Testtresor();
+        // Auch nicht der echte Zustand der Festplatte, auf der die Tests laufen.
+        _schutz = schutz ?? new Testschutz(Plattenschutz.Geschuetzt);
         Register = mitEinrichtung
             ? Registrierung.Standard(zugang)
             : new Ansichtsregister()
-                .Bereich<StartModell, StartAnsicht>(BereichId.Anlagen, "Anlagen", 10, h => new StartModell(h))
+                .Bereich<StartModell, StartAnsicht>(BereichId.Anlagen, "Kunden", 10, h => new StartModell(h))
+                .Seite<KundeModell, KundeAnsicht>()
+                .Seite<NeueAnlageModell, NeueAnlageAnsicht>()
                 .Reiter<AnlageModell, AnlageAnsicht>(ReiterId.Anlage, "Anlage", 10, (_, a) => a);
         Haupt = Starte();
     }
@@ -48,7 +53,7 @@ public sealed class Testumgebung : IDisposable
     public Window? Fenster { get; private set; }
 
     public Anlage Lege(Eckdaten? eckdaten = null, string name = "Haus Beispiel", Anlagenart art = Anlagenart.Neu,
-        string ort = "Meilen", int erledigt = 0)
+        string ort = "Meilen", int erledigt = 0, Kunde? kunde = null)
     {
         var anlage = new Anlage(Guid.NewGuid(), name, ort, art, eckdaten ?? Zwoelf, "", "", "",
             Haupt.Dienste.Jetzt);
@@ -58,7 +63,37 @@ public sealed class Testumgebung : IDisposable
             Speicher.SetzeSchritt(anlage.Id, schritt.Id, Schrittstand.Erledigt);
         }
 
+        if (kunde is not null)
+        {
+            Haupt.Dienste.Kunden.OrdneZu(anlage.Id, kunde.Id);
+        }
+
         return anlage;
+    }
+
+    public Kunde LegeKunde(string name = "Familie Beispiel", string adresse = "Musterweg 1, 8706 Meilen")
+    {
+        var kunde = new Kunde(Guid.NewGuid(), name, adresse, "000 000 00 01", "", "");
+        Haupt.Dienste.Kunden.Speichere(kunde);
+        return kunde;
+    }
+
+    // Wie von Hand: «Neue Anlage», neuer Kunde, leer beginnen.
+    public void LegeNeue(bool bestand = false)
+    {
+        if (bestand)
+        {
+            Haupt.BestehendePruefen();
+        }
+        else
+        {
+            Haupt.NeueAnlage();
+        }
+
+        var neu = (NeueAnlageModell)Haupt.Inhalt!;
+        neu.Kunde = neu.Kunden.Single(k => k.Id is null);
+        neu.NeuerName = "Familie Beispiel";
+        neu.AnlegenCommand.Execute(null);
     }
 
     public AnlageModell Oeffne(Anlage anlage)
@@ -80,7 +115,7 @@ public sealed class Testumgebung : IDisposable
     }
 
     // Startet die App nicht, soll der Test sagen, warum.
-    private HauptModell Starte() => Anwendungsstart.Starte(Pfad, Register, uhr: _uhr, tresor: _ => _tresor) switch
+    private HauptModell Starte() => Anwendungsstart.Starte(Pfad, Register, uhr: _uhr, tresor: _ => _tresor, schutz: _schutz) switch
     {
         HauptModell haupt => haupt,
         StartfehlerModell fehler => throw new InvalidOperationException($"{fehler.Titel}: {fehler.Text} {fehler.Einzelheiten}"),
@@ -110,6 +145,11 @@ public sealed class Testumgebung : IDisposable
         Haupt.Dispose();
         Directory.Delete(_ordner, recursive: true);
     }
+}
+
+public sealed class Testschutz(Plattenschutz schutz) : IFestplattenschutz
+{
+    public Plattenschutz Lies(string ordner) => schutz;
 }
 
 public static class Suche

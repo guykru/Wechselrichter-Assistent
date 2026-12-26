@@ -14,7 +14,7 @@ Fehlt «Trotzdem ausführen», verbietet eine Richtlinie des Rechners unsigniert
 | Was | Wo |
 | --- | --- |
 | Programm | `%LOCALAPPDATA%\Programs\Wechselrichter-Assistent` |
-| Anlagen und Fotos | `%LOCALAPPDATA%\Wechselrichter-Assistent` |
+| Kunden, Anlagen und Fotos | `%LOCALAPPDATA%\Wechselrichter-Assistent` |
 | Backups | der Ordner, den du in der App wählst |
 | Lizenzen Dritter | im Programmordner unter `Lizenzen` |
 
@@ -37,6 +37,18 @@ Fehlt der USB-Stick beim täglichen Backup, versucht es die App am selben Tag no
 
 Meldet die App beim Start «Die Daten lassen sich nicht lesen», wähle dort «Aus einem Backup wiederherstellen». Die beschädigten Daten bleiben als Kopie im Datenordner.
 
+## Kundendaten schützen
+
+Backups sind immer mit deinem Passwort verschlüsselt. Die Daten auf dem Laptop selbst schützt Windows, wenn die Festplatte verschlüsselt ist. Ob das so ist, steht in der App unter «Datenschutz». Ist die Verschlüsselung aus, erscheint auf der Startseite eine Warnung.
+
+1. In der App «Datenschutz» öffnen, dann «Windows-Einstellungen öffnen».
+2. «Geräteverschlüsselung» einschalten. Dafür braucht es ein Konto mit Administratorrechten.
+3. Den Wiederherstellungsschlüssel ausserhalb des Laptops aufbewahren. Ohne ihn sind die Daten nach manchen Reparaturen verloren.
+
+Fehlt «Geräteverschlüsselung», kann dieser Laptop es nicht oder es wird an anderer Stelle verwaltet. Dann hilft, wer den Rechner eingerichtet hat.
+
+Ein gespeichertes PDF hat kein Passwort. Prüfe vor dem Weitergeben, an wen es geht.
+
 ## Offene Werte
 
 Für einige Kombinationen hat die App keinen bestätigten Wert aus der Anleitung, etwa für den Ladestrom bei 15 kW Niedervolt. Dann fragt sie in der Einrichtung, was du einstellst. Bestätigst du den Schritt, merkt sie sich den Wert und schlägt ihn bei der nächsten Anlage mit demselben Modell, demselben Batteriemodul und derselben Anzahl Module vor. Eingetragen wird er erst, wenn du auf «Übernehmen» klickst, und er bleibt als «offen» gekennzeichnet. Was die App vom Gerät gelesen hat, steht nur daneben: Ein Wert ab Werk ist keine Empfehlung.
@@ -50,6 +62,18 @@ Der Laptop muss im gleichen Netz sein wie der Wechselrichter. Fragt Windows bei 
 ## Update
 
 Den neuen Installer starten, gleich wie beim ersten Mal. Vorher nichts deinstallieren. Anlagen, Fotos und Einstellungen bleiben.
+
+Ab der Version mit Kunden stehen die bisherigen Anlagen auf der Startseite unter «Noch ohne Kunde». Mit «Kunde zuordnen» gibst du jeder ihren Kunden, das eilt nicht. Bevor die App die Daten umstellt, legt sie im Datenordner unter `vor-umstellung` eine Kopie der Datenbank an. Diese Kopie ist nicht mit einem Passwort geschützt. Läuft alles, löschst du sie unter «Datenschutz».
+
+Meldet die App nach dem Update «Deine Daten sind noch im alten Stand», ist nichts verloren. Schaffe Platz auf der Festplatte und starte sie nochmals. Geht es weiterhin nicht, installiere die vorherige Version, sie öffnet die unveränderten Daten.
+
+Die Kopie brauchst du nur, wenn du nach einem gelungenen Update zur vorherigen Version zurückwillst. Was du seither eingegeben hast, fehlt dann:
+
+1. Zuerst ein Backup machen, dann die App schliessen.
+2. In `%LOCALAPPDATA%\Wechselrichter-Assistent` die Datei `daten.db` in `daten-neu.db` umbenennen. Liegen `daten.db-wal` und `daten.db-shm` daneben, läuft die App noch.
+3. Aus `vor-umstellung` die Datei `stand-….db` mit dem neusten Datum in den Datenordner kopieren und in `daten.db` umbenennen. Die Fotos bleiben, wo sie sind.
+4. Die vorherige Version installieren und prüfen, ob alles da ist.
+5. `daten-neu.db` löschen, sobald du sie nicht mehr brauchst. Sie hat kein Passwort.
 
 Schliesse die App vorher selbst. Ist sie noch offen, schliesst der Installer sie, und eine angefangene, noch nicht bestätigte Eingabe geht verloren.
 
@@ -93,6 +117,7 @@ Am Schluss steht «Selbsttest bestanden».
 - [ ] App geschlossen und neu gestartet: Es geht beim gleichen Schritt weiter.
 - [ ] Protokoll als PDF erstellt und geöffnet, Werte und Foto stimmen.
 - [ ] Backup von Hand ausgelöst und auf einem zweiten Rechner wiederhergestellt, Anlage und Foto sind da.
+- [ ] «Datenschutz» zeigt dasselbe wie Windows unter «Geräteverschlüsselung».
 - [ ] Installer nochmals ausgeführt: Die Anlagen sind noch da.
 
 ## Installer bauen

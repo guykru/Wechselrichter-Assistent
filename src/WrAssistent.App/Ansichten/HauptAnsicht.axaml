@@ -51,6 +51,9 @@
             <FlexPanel Wrap="Wrap" ColumnSpacing="32" RowSpacing="14" AlignItems="Center"
                        JustifyContent="SpaceBetween" IsVisible="{Binding ZeigtAnlage}">
               <StackPanel Spacing="2">
+                <Button Name="ZumKunden" Classes="link" MinHeight="32" HorizontalAlignment="Left"
+                        Content="{Binding GewaehlterKunde.Name, FallbackValue=''}" Command="{Binding OeffneGewaehltenKundenCommand}"
+                        IsVisible="{Binding HatGewaehltenKunden}" ToolTip.Tip="Zum Kunden" />
                 <TextBlock Name="Anlagentitel" Classes="titel-seite" Text="{Binding Gewaehlt.Name, FallbackValue=''}"
                            AutomationProperties.HeadingLevel="1" />
                 <TextBlock Classes="neben" Text="{Binding Gewaehlt.Beschreibung, FallbackValue=''}" />

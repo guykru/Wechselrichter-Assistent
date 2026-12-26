@@ -1,3 +1,4 @@
+using WrAssistent.Daten;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using WrAssistent.App.AnsichtModelle;
@@ -28,6 +29,20 @@ public sealed class StartTests : IDisposable
 
         Assert.Contains("Erfasse deine erste Anlage", fenster.Texte());
         fenster.Close();
+    }
+
+    [Fact]
+    public void Gescheiterte_Umstellung_beruhigt_und_nennt_die_Kopie()
+    {
+        var fehler = StartfehlerModell.Aus(new UmstellungFehler("Technisch", "/ordner/vor-umstellung",
+            new IOException("disk full")), "daten.db");
+
+        Assert.Equal("Deine Daten sind noch im alten Stand", fehler.Titel);
+        Assert.Contains("unverändert", fehler.Text);
+        Assert.Contains("«/ordner/vor-umstellung»", fehler.Text);
+        Assert.Contains("Technisch", fehler.Einzelheiten);
+        Assert.Null(fehler.Rettung);
+        Assert.DoesNotContain("Kopie", StartfehlerModell.Aus(new UmstellungFehler("x", null, new IOException()), "daten.db").Text);
     }
 
     [Fact]

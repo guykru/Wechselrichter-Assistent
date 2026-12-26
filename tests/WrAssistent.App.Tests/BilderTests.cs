@@ -26,6 +26,8 @@ public sealed class BilderTests
                      "einrichtung-hochvolt", "protokoll", "protokoll-fertig", "protokoll-nachpruefen",
                      "pruefung", "pruefung-leer", "pruefung-ordnung", "pruefung-nochmals",
                      "backup-leer", "backup-gesichert", "backup-fehler", "backup-passwort", "backup-rueckfrage",
+                     "kunden", "kunden-zuordnen", "kunden-nichts", "kunde", "kunde-bearbeiten", "kunde-neu", "neue-anlage", "neue-anlage-leer",
+                     "datenschutz", "datenschutz-aus", "datenschutz-unklar",
                  })
         {
             faelle.Add(name, 1360, 900);
@@ -39,7 +41,13 @@ public sealed class BilderTests
     [MemberData(nameof(Faelle))]
     public async Task Zustand_laesst_sich_zeichnen(string name, int breite, int hoehe)
     {
-        using var t = new Testumgebung(uhr: new Testuhr());
+        using var t = new Testumgebung(uhr: new Testuhr(), schutz: new Testschutz(name switch
+        {
+            "datenschutz-aus" or "kunden" => Plattenschutz.NichtVerschluesselt,
+            "datenschutz-unklar" => Plattenschutz.Unbekannt,
+            _ => Plattenschutz.Geschuetzt,
+        }));
+        await t.Haupt.Schutz.Pruefe();
         await SicherungAnsichtTests.Bereite(t, name);
         var fenster = Bereite(t, name, breite, hoehe);
         Halte(fenster, $"{name}-{breite}x{hoehe}");
@@ -72,6 +80,64 @@ public sealed class BilderTests
                 PruefungTests.Bereite(t, "pruefung-umstellen");
                 t.StarteNeu();
                 t.Haupt.Sicherung = new Sicherungsstand("Backup heute, 07:42", true);
+                break;
+            case "kunden" or "kunden-zuordnen" or "kunden-nichts":
+                LegeKunden(t);
+                t.Haupt.OeffneBereich(BereichId.Anlagen);
+                var s = (StartModell)t.Haupt.Inhalt!;
+                if (name == "kunden-zuordnen")
+                {
+                    s.Gruppen[^1].Anlagen[0].Zuordnung.UmschaltenCommand.Execute(null);
+                }
+
+                s.Suche = name == "kunden-nichts" ? "gibt es nicht" : "";
+                break;
+            case "kunde" or "kunde-bearbeiten":
+                var beispiel = LegeKunden(t);
+                t.Haupt.OeffneKunde(beispiel.Id);
+                var k = (KundeModell)t.Haupt.Inhalt!;
+                if (name == "kunde-bearbeiten")
+                {
+                    k.BearbeitenCommand.Execute(null);
+                    k.Name = "";
+                    k.BearbeitenCommand.Execute(null);
+                    k.BesuchNotierenCommand.Execute(null);
+                    k.BesuchSpeichernCommand.Execute(null);
+                }
+
+                for (var i = 0; i < 500 && k.Verlauf.SelectMany(z => z.Fotos).Any(f => f.Kachel.Bild is null); i++)
+                {
+                    Testumgebung.Ruhe();
+                    Thread.Sleep(10);
+                }
+
+                break;
+            case "kunde-neu":
+                t.Haupt.NeuerKunde();
+                break;
+            case "neue-anlage" or "neue-anlage-leer":
+                var fuer = LegeKunden(t);
+                t.Haupt.NeueAnlageFuer(fuer);
+                var n = (NeueAnlageModell)t.Haupt.Inhalt!;
+                if (name == "neue-anlage")
+                {
+                    n.Vorlagen[1].Gewaehlt = true;
+                }
+                else
+                {
+                    n.Kunde = n.Kunden.Single(x => x.Id is null);
+                    n.AnlegenCommand.Execute(null);
+                }
+
+                break;
+            case "datenschutz" or "datenschutz-aus" or "datenschutz-unklar":
+                if (name == "datenschutz-aus")
+                {
+                    var kopien = Directory.CreateDirectory(Path.Combine(t.Ordner, "vor-umstellung")).FullName;
+                    File.WriteAllText(Path.Combine(kopien, "stand-4_2026-12-26_120000.db"), "alt");
+                }
+
+                t.Haupt.OeffneBereich(BereichId.Datenschutz);
                 break;
             case "leer":
                 break;
@@ -126,10 +192,10 @@ public sealed class BilderTests
                 w.UebernimmEingaben();
                 break;
             case "neu":
-                t.Haupt.NeueAnlage();
+                t.LegeNeue();
                 break;
             case "neu-gewaehlt":
-                t.Haupt.NeueAnlage();
+                t.LegeNeue();
                 t.Haupt.Gewaehlt!.Modelle[0].Gewaehlt = true;
                 break;
             case "hochvolt":
@@ -265,6 +331,30 @@ public sealed class BilderTests
         }
 
         return t.Zeige(breite, hoehe);
+    }
+
+    // Alles erfunden. Zurück kommt der Kunde mit zwei Anlagen.
+    private static Kunde LegeKunden(Testumgebung t)
+    {
+        var d = t.Haupt.Dienste;
+        var kunde = t.LegeKunde();
+        d.Kunden.Speichere(kunde with { Email = "beispiel@example.com", Notiz = "Schlüssel beim Nachbarn." });
+        var haus = t.Lege(kunde: kunde, erledigt: 5);
+        var ferien = t.Lege(name: "Ferienhaus Beispiel", ort: "Flums", erledigt: 11, kunde: kunde);
+        t.Lege(new("hv-30", "hv-5", 8, 28000, 0.92m, false, false), "Werkstatt Muster", ort: "Uster", erledigt: 11,
+            kunde: t.LegeKunde("Muster Holzbau AG", "Industriestrasse 0, 8610 Uster"));
+        t.LegeKunde("Hof Vorlage", "");
+        t.Lege(name: "Haus Bestand", art: Anlagenart.Bestand, ort: "Stäfa");
+        foreach (var schritt in new[] { "typenschild-wechselrichter", "typenschild-batterie" })
+        {
+            d.Fotos.Importiere(haus.Id, schritt, Testbild.Schreibe(t.Ordner, "foto.jpg", SKColors.SteelBlue));
+        }
+
+        d.Verlauf.NotiereBesuch(kunde.Id, haus.Id, d.Jetzt.AddDays(-20), "Netzladung mit der Familie besprochen.");
+        d.Verlauf.SpeichereProtokoll(new Verlaufseintrag(Guid.NewGuid(), null, ferien.Id, Verlaufsart.Einstellprotokoll,
+            d.Jetzt.AddDays(-40), "Alle 11 Schritte eingestellt.", "protokoll.pdf"), [1]);
+        t.StarteNeu();
+        return kunde;
     }
 
     private static EinrichtungModell Einrichtung(Testumgebung t, Eckdaten? eckdaten = null, int erledigt = 0)

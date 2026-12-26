@@ -14,8 +14,12 @@ public static class Registrierung
     {
         zugang ??= new Geraetezugang();
         return new Ansichtsregister()
-            .Bereich<StartModell, StartAnsicht>(BereichId.Anlagen, "Anlagen", 10, h => new StartModell(h))
+            .Bereich<StartModell, StartAnsicht>(BereichId.Anlagen, "Kunden", 10, h => new StartModell(h))
+            .Seite<KundeModell, KundeAnsicht>()
+            .Seite<NeueAnlageModell, NeueAnlageAnsicht>()
             .Bereich<SicherungModell, SicherungAnsicht>(BereichId.Backup, "Backup", 20, h => new SicherungModell(h))
+            .Bereich<DatenschutzModell, DatenschutzAnsicht>(BereichId.Datenschutz, "Datenschutz", 30,
+                h => new DatenschutzModell(h))
             .Reiter<AnlageModell, AnlageAnsicht>(ReiterId.Anlage, "Anlage", 10, (_, a) => a)
             .Reiter<EinrichtungModell, EinrichtungAnsicht>(ReiterId.Einrichtung, "Einrichtung", 20,
                 (h, a) => new EinrichtungModell(h, a), a => a is { Art: Anlagenart.Neu, EinrichtungMoeglich: true })

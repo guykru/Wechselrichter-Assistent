@@ -248,7 +248,7 @@ public sealed class SicherungAnsichtTests : IDisposable
     [Fact]
     public void Ohne_Backup_geht_alles_weiter()
     {
-        _t.Haupt.NeueAnlage();
+        _t.LegeNeue();
         Assert.Single(_t.Speicher.Alle());
         Backup.Pruefe();
         Assert.False(Backup.Laeuft);

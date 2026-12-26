@@ -22,7 +22,7 @@ Dateiname: `wra-JJJJMMTT-HHMMSS-anlagen-N.wrsicherung` (Ortszeit, N ist die Anza
 
 | Eintrag | Inhalt |
 | --- | --- |
-| `daten.db` | SQLite-Datenbank, eine einzelne Datei ohne WAL |
+| `daten.db` | SQLite-Datenbank, eine einzelne Datei ohne WAL. Ab Schema 5 auch mit Kunden, Besuchen und den gespeicherten PDF (Tabellen `kunden` und `verlauf`) |
 | `fotos/<Name>` | die Fotos, Namen wie in der Tabelle `fotos`: 32 Zeichen `0-9a-f`, dann `.jpg` oder `.png` |
 | `inhalt.json` | Verzeichnis, siehe unten |
 
@@ -32,7 +32,7 @@ Dateiname: `wra-JJJJMMTT-HHMMSS-anlagen-N.wrsicherung` (Ortszeit, N ist die Anza
 {
   "format": 1,
   "zeit": "2026-06-15T12:00:00+02:00",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "anlagen": 1,
   "dateien": [
     { "name": "daten.db", "groesse": 40960, "sha256": "64 Zeichen, hexadezimal, klein" }
@@ -58,7 +58,8 @@ Im Datenordner entstehen dabei:
 | Name | Inhalt |
 | --- | --- |
 | `vor-wiederherstellung/JJJJ-MM-TT_HHMMSS/` | der Stand davor: `daten.db` und `fotos`. Die neuesten 3 bleiben. War die Datenbank beschädigt, liegen ihre Dateien unverändert da. |
-| `vor-wiederherstellung/doppelt-1/` | nur nach einer Störung: Dateien, die doppelt waren oder nicht zum Stand gehörten. Die App löscht sie nie. |
+| `vor-umstellung/stand-N_JJJJ-MM-TT_HHMMSS.db` | nicht vom Wiederherstellen: Kopie der Datenbank im Schema N, bevor eine neue Version sie umstellt. Die neuesten 2 bleiben. Ohne Passwort, löschbar unter «Datenschutz». |
+| `vor-wiederherstellung/doppelt-1/` | nur nach einer Störung: Dateien, die doppelt waren oder nicht zum Stand gehörten. Die App löscht sie nie von selbst, nur auf Wunsch unter «Datenschutz». |
 | `wiederherstellung-arbeit/` | Arbeitskopie, verschwindet am Ende. Lässt sie sich nicht löschen, versucht es jeder Start wieder, und bis dahin beginnt kein neues Wiederherstellen. |
 | `wiederherstellung-zurueck.marke` | Tausch läuft. Nach einem Stromausfall holt der nächste Start den alten Stand zurück. |
 | `wiederherstellung-fertigstellen.marke` | Tausch läuft. Der nächste Start stellt den neuen Stand fertig. |

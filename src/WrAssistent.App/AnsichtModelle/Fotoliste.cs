@@ -151,20 +151,24 @@ public sealed partial class Fotoliste : ObservableObject, IDisposable
         var kachel = new Fotokachel(foto, FrageLoeschen);
         Kacheln.Add(kachel);
         MeldeAnzahl();
-        _ = LadeBild(kachel);
+        LadeBild(kachel);
     }
 
-    private async Task LadeBild(Fotokachel kachel)
+    private void LadeBild(Fotokachel kachel) =>
+        _ = LadeBild(Speicher, kachel, () => !_geschlossen && Kacheln.Contains(kachel));
+
+    /// <param name="nochNoetig">Falsch, wenn die Kachel inzwischen weg ist. Dann wird das Bild gleich freigegeben.</param>
+    internal static async Task LadeBild(FotoSpeicher speicher, Fotokachel kachel, Func<bool> nochNoetig)
     {
         try
         {
-            var pfad = Speicher.Pfad(kachel.Foto);
+            var pfad = speicher.Pfad(kachel.Foto);
             var bild = await Task.Run(() =>
             {
                 using var strom = File.OpenRead(pfad);
                 return Bitmap.DecodeToWidth(strom, Bildbreite);
             });
-            if (_geschlossen || !Kacheln.Contains(kachel))
+            if (!nochNoetig())
             {
                 bild.Dispose();
             }
@@ -201,7 +205,7 @@ public sealed partial class Fotoliste : ObservableObject, IDisposable
         catch (Exception e) when (HauptModell.IstSpeicherfehler(e))
         {
             Fehler = $"Nicht gelöscht: {e.Message}";
-            _ = LadeBild(kachel);
+            LadeBild(kachel);
             return;
         }
 

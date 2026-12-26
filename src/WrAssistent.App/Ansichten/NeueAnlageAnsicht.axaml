@@ -1,0 +1,113 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             xmlns:a="using:WrAssistent.App.Ansichten"
+             xmlns:d="using:WrAssistent.Daten"
+             x:Class="WrAssistent.App.Ansichten.NeueAnlageAnsicht"
+             x:DataType="m:NeueAnlageModell">
+  <StackPanel Spacing="22">
+    <StackPanel>
+      <Button Classes="link" HorizontalAlignment="Left" Content="Abbrechen" Command="{Binding AbbrechenCommand}" />
+      <TextBlock Classes="titel-schritt" Text="{Binding Titel}" AutomationProperties.HeadingLevel="1" />
+    </StackPanel>
+
+    <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="24" AlignItems="FlexStart">
+      <Border Classes="karte" Flex.Basis="420" Flex.Grow="1">
+        <StackPanel Spacing="20">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="feld" Text="Kunde" />
+            <ComboBox Name="Kunde" ItemsSource="{Binding Kunden}" SelectedItem="{Binding Kunde}" PlaceholderText="Kunde wählen"
+                      AutomationProperties.Name="Kunde">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="m:Kundenwahl">
+                  <TextBlock><Run Text="{Binding Name, Mode=OneWay}" /><Run FontWeight="Normal" Text="{Binding Zusatz, StringFormat='  {0}', Mode=OneWay}" /></TextBlock>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <StackPanel Spacing="6" Margin="0,8,0,0" IsVisible="{Binding IstNeuerKunde}">
+              <TextBlock Classes="feld" Text="Name des neuen Kunden" />
+              <TextBox Name="NeuerName" Text="{Binding NeuerName}" MaxLength="120"
+                       Classes.ungueltig="{Binding Kundenfehler, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.Name="Name des neuen Kunden" />
+            </StackPanel>
+            <TextBlock Classes="fehler" Text="{Binding Kundenfehler}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding Kundenfehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+
+          <Grid ColumnDefinitions="1.4*,*" ColumnSpacing="12">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="feld" Text="Name der Anlage" />
+              <TextBox Name="Anlagenname" Text="{Binding Name}" MaxLength="120" PlaceholderText="{Binding NameVorschlag}"
+                       AutomationProperties.Name="Name der Anlage" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="6">
+              <TextBlock Classes="feld" Text="Ort" />
+              <TextBox Name="Ort" Text="{Binding Ort}" MaxLength="120" AutomationProperties.Name="Ort" />
+            </StackPanel>
+          </Grid>
+
+          <StackPanel Spacing="8">
+            <TextBlock Classes="feld" Text="Womit beginnen?" />
+            <ItemsControl Name="Vorlagen" ItemsSource="{Binding Vorlagen}" AutomationProperties.Name="Womit beginnen?">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="8" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <RadioButton Classes="wahl links" GroupName="Vorlage" Padding="18,10" IsChecked="{Binding Gewaehlt}"
+                               AutomationProperties.Name="{Binding Name}">
+                    <StackPanel>
+                      <TextBlock FontWeight="Bold" TextWrapping="Wrap" Text="{Binding Titel}" />
+                      <TextBlock FontSize="16" FontWeight="Medium" TextWrapping="Wrap" Text="{Binding Text}" />
+                    </StackPanel>
+                  </RadioButton>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Classes="link" HorizontalAlignment="Left" Content="Weitere Anlagen zeigen"
+                    Command="{Binding WeitereVorlagenCommand}" IsVisible="{Binding HatWeitereVorlagen}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="nacht" Flex.Basis="440" Flex.Grow="1.3" Padding="34,28,34,32">
+        <StackPanel Spacing="18">
+          <TextBlock Classes="titel-seite" Text="{Binding VorlagenTitel}" AutomationProperties.LiveSetting="Polite"
+                     AutomationProperties.HeadingLevel="2" />
+          <TextBlock Classes="text auf-nacht" IsVisible="{Binding BeginntLeer}"
+                     Text="Du trägst Leistung, Batterie und Solarmodule auf der nächsten Seite selbst ein." />
+          <StackPanel Spacing="18" IsVisible="{Binding HatVorlage}">
+            <ItemsControl ItemsSource="{Binding Uebernommen}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Classes="nachtzeile" Padding="0,12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                      <TextBlock Classes="text" VerticalAlignment="Center">
+                        <Run Text="{Binding Name, Mode=OneWay}" /><Run Foreground="{StaticResource NachtNeben}" Text="{Binding PruefenText, Mode=OneWay}" />
+                      </TextBlock>
+                      <TextBlock Grid.Column="1" Classes="wert auf-nacht" Classes.offen="{Binding !Pruefen}"
+                                 Text="{Binding Wert}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Border Classes="nachtzeile" Padding="0,16,0,0">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="feld" Text="Beginnt leer" />
+                <TextBlock Classes="text auf-nacht"
+                           Text="Seriennummern, Firmware, Verbindungsdaten, abgelesene Werte, Schritte, Fotos und Bemerkungen. Die Sollwerte rechnet die App neu." />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <Border Classes="warnung" IsVisible="{Binding Fehler, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive">
+            <TextBlock Classes="text" Foreground="{StaticResource Tinte}" Text="{Binding Fehler}" />
+          </Border>
+          <Button Name="Anlegen" Classes="akzent" HorizontalAlignment="Left" Content="Anlage anlegen"
+                  Command="{Binding AnlegenCommand}" />
+        </StackPanel>
+      </Border>
+    </FlexPanel>
+  </StackPanel>
+</UserControl>

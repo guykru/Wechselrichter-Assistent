@@ -1,17 +1,20 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
 
 namespace WrAssistent.Daten;
 
-public record Foto(Guid Id, Guid AnlageId, string SchrittId, string Dateiname, string Sha256);
+/// <param name="Zeit">Wann es in die App kam. null bei Fotos aus Versionen, die das noch nicht notierten.</param>
+public record Foto(Guid Id, Guid AnlageId, string SchrittId, string Dateiname, string Sha256,
+    DateTimeOffset? Zeit = null);
 
 /// <summary>Das Foto lässt sich nicht übernehmen oder löschen. Die Meldung ist für die Anzeige gedacht.</summary>
 public class FotoFehler(string meldung, Exception? ursache = null) : Exception(meldung, ursache);
 
 /// <summary>Fotos zu den Schritten einer Anlage. Die Dateien liegen im Ordner «fotos» neben der Datenbank.</summary>
-public class FotoSpeicher(Datenbank db)
+public class FotoSpeicher(Datenbank db, TimeProvider? uhr = null)
 {
-    private const string Spalten = "id, anlage_id, schritt_id, dateiname, sha256";
+    private const string Spalten = "id, anlage_id, schritt_id, dateiname, sha256, zeit";
 
     private readonly string _ordner = Path.Combine(Path.GetDirectoryName(db.Pfad)!, "fotos");
 
@@ -24,7 +27,7 @@ public class FotoSpeicher(Datenbank db)
         var (daten, endung) = Bildbereinigung.Bereinige(LiesQuelle(quellpfad));
         var id = Guid.NewGuid();
         var foto = new Foto(id, anlageId, schrittId, id.ToString("N") + endung,
-            Convert.ToHexStringLower(SHA256.HashData(daten)));
+            Convert.ToHexStringLower(SHA256.HashData(daten)), (uhr ?? TimeProvider.System).GetLocalNow());
 
         // Zuerst die Datei, dann der Eintrag: Kein Eintrag zeigt je auf eine halbe oder fehlende Datei.
         Schreibe(Pfad(foto), daten);
@@ -32,9 +35,10 @@ public class FotoSpeicher(Datenbank db)
         {
             VorDemEintrag?.Invoke(Pfad(foto));
             db.Transaktion(t => t.Fuehre(
-                    $"INSERT INTO fotos ({Spalten}) VALUES ($id, $anlage, $schritt, $name, $sha256)",
+                    $"INSERT INTO fotos ({Spalten}) VALUES ($id, $anlage, $schritt, $name, $sha256, $zeit)",
                     ("$id", Text(foto.Id)), ("$anlage", Text(anlageId)), ("$schritt", schrittId),
-                    ("$name", foto.Dateiname), ("$sha256", foto.Sha256)));
+                    ("$name", foto.Dateiname), ("$sha256", foto.Sha256),
+                    ("$zeit", foto.Zeit!.Value.ToString("O", CultureInfo.InvariantCulture))));
         }
         catch (Exception e)
         {
@@ -54,7 +58,8 @@ public class FotoSpeicher(Datenbank db)
     /// <summary>In der Reihenfolge, in der sie importiert wurden.</summary>
     public IReadOnlyList<Foto> Fotos(Guid anlageId) => db.Transaktion(t => t.Lies(
         z => new Foto(Guid.Parse(z.GetString(0)), Guid.Parse(z.GetString(1)), z.GetString(2), z.GetString(3),
-            z.GetString(4)),
+            z.GetString(4), z.IsDBNull(5) ? null : DateTimeOffset.ParseExact(z.GetString(5), "O",
+                CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)),
         $"SELECT {Spalten} FROM fotos WHERE anlage_id = $anlage ORDER BY rowid", ("$anlage", Text(anlageId))));
 
     /// <summary>Voller Pfad der Bilddatei, für Anzeige und PDF.</summary>
@@ -67,9 +72,14 @@ public class FotoSpeicher(Datenbank db)
     // Zuerst die Einträge, dann die Dateien: Ein Abbruch hinterlässt höchstens eine Datei ohne Eintrag.
     private void LoescheWo(string spalte, Guid id)
     {
-        var namen = db.Transaktion(t => t.Lies(z => z.GetString(0),
-            $"DELETE FROM fotos WHERE {spalte} = $id RETURNING dateiname", ("$id", Text(id))));
+        LoescheDateien(db.Transaktion(t => t.Lies(z => z.GetString(0),
+            $"DELETE FROM fotos WHERE {spalte} = $id RETURNING dateiname", ("$id", Text(id)))));
+    }
 
+    /// <summary>Löscht Bilddateien, deren Einträge schon weg sind.</summary>
+    /// <exception cref="FotoFehler">Eine Datei liess sich nicht löschen. Die anderen sind weg.</exception>
+    public void LoescheDateien(IEnumerable<string> namen)
+    {
         var geblieben = new List<string>();
         Exception? ursache = null;
         foreach (var pfad in namen.Select(Datei))

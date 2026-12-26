@@ -41,6 +41,51 @@ public static class Protokollablage
             [.. dienste.Entscheide.Gueltige(anlage.Id, satz, stand.Vorschlaege).Values], stand.NichtGeprueft,
             stand.Vorschlaege);
 
+    /// <summary>Schreibt das PDF und legt dasselbe in den Verlauf des Kunden.</summary>
+    /// <returns>Null, oder warum es im Verlauf fehlt. Die Datei selbst ist dann trotzdem gespeichert.</returns>
+    public static string? Speichere(Dienste dienste, ProtokollDaten daten, string ziel)
+    {
+        using var pdf = new MemoryStream();
+        new ProtokollErsteller().Schreibe(daten, pdf);
+        var inhalt = pdf.ToArray();
+        Dateiablage.Schreibe(ziel, strom => strom.Write(inhalt));
+        try
+        {
+            dienste.Verlauf.SpeichereProtokoll(new Verlaufseintrag(Guid.NewGuid(), null, daten.Anlage.Id,
+                daten.Art == Berichtsart.Pruefung ? Verlaufsart.Pruefbericht : Verlaufsart.Einstellprotokoll,
+                daten.Erstellt, Kurztext(daten), ProtokollErsteller.Dateiname(daten)), inhalt);
+            return null;
+        }
+        catch (Exception e) when (HauptModell.IstSpeicherfehler(e))
+        {
+            return $"Das PDF ist gespeichert, fehlt aber im Verlauf des Kunden: {e.Message}";
+        }
+    }
+
+    private static string Kurztext(ProtokollDaten daten)
+    {
+        if (daten.Art == Berichtsart.Einrichtung)
+        {
+            var erledigt = daten.Schritte.Count(s => s.Stand == Schrittstand.Erledigt && !s.Nachpruefen);
+            return erledigt == daten.Schritte.Count ? $"Alle {erledigt} Schritte eingestellt."
+                : $"{erledigt} von {daten.Schritte.Count} Schritten eingestellt.";
+        }
+
+        var (vorschlaege, offen) = (daten.Vorschlaege.Count, daten.NichtGeprueft.Count);
+        if (vorschlaege + offen == 0)
+        {
+            return "Alles in Ordnung.";
+        }
+
+        var text = vorschlaege switch { 0 => "Keine Vorschläge", 1 => "1 Vorschlag", _ => $"{vorschlaege} Vorschläge" };
+        return offen switch
+        {
+            0 => $"{text}.",
+            1 => $"{text}, 1 Wert nicht geprüft.",
+            _ => $"{text}, {offen} Werte nicht geprüft.",
+        };
+    }
+
     public static void Schreibe(ProtokollDaten daten, string ziel) =>
         Dateiablage.Schreibe(ziel, strom => new ProtokollErsteller().Schreibe(daten, strom));
 

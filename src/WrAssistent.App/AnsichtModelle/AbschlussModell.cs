@@ -197,10 +197,10 @@ public sealed partial class AbschlussModell : ObservableObject, IUngespeichert
                 return;
             }
 
-            await Task.Run(() => Protokollablage.Schreibe(daten, ziel));
+            var verlaufsfehler = await Task.Run(() => Protokollablage.Speichere(_haupt.Dienste, daten, ziel));
             _gespeichertUnter = ziel;
             PdfGespeichert = daten.Bemerkung == Bemerkung;
-            PdfFehler = PdfGespeichert ? null
+            PdfFehler = PdfGespeichert ? verlaufsfehler
                 : "Die Bemerkung hat sich inzwischen geändert und steht noch nicht im PDF. Speichere es nochmals.";
         }
         // Am häufigsten ist das alte PDF noch offen. Jeder andere Fehler soll die App auch nicht beenden.
