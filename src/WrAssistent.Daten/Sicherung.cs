@@ -26,8 +26,7 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
     private const int Behalten = 30;
     private const string Zeitmuster = "yyyyMMdd-HHmmss";
 
-    // AES-GCM rechnet im Speicher: Das ZIP muss in ein einziges Feld passen, rund 2 GB.
-    internal long HoechstGroesse { get; set; } = Array.MaxLength;
+    internal long HoechstGroesse { get; set; } = SicherungsFormat.HoechstGroesse;
 
     /// <summary>Nur für Tests: verändert die geschriebene Datei vor dem Zurücklesen.</summary>
     internal Action<string>? VorDerPruefung { get; set; }
@@ -295,7 +294,7 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
         }
     }
 
-    private static SqliteConnection OeffneNurLesend(string pfad)
+    internal static SqliteConnection OeffneNurLesend(string pfad)
     {
         var verbindung = new SqliteConnection(new SqliteConnectionStringBuilder
         {
@@ -307,7 +306,7 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
         return verbindung;
     }
 
-    private static SqliteCommand Abfrage(SqliteConnection verbindung, string sql)
+    internal static SqliteCommand Abfrage(SqliteConnection verbindung, string sql)
     {
         var befehl = verbindung.CreateCommand();
         befehl.CommandText = sql;
@@ -315,7 +314,7 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
     }
 
     // Ein Rest beim Aufräumen darf weder den Erfolg noch den eigentlichen Fehler verdecken.
-    private static void LoescheWennMoeglich(Action loesche)
+    internal static void LoescheWennMoeglich(Action loesche)
     {
         try
         {
@@ -329,7 +328,7 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
     private const string ZuGross =
         "Die Daten sind zu gross für eine Sicherung (höchstens rund 2 GB, vor allem Fotos zählen).";
 
-    private static string Grund(Exception e) => e switch
+    internal static string Grund(Exception e) => e switch
     {
         SicherungsAbbruch => e.Message,
         OutOfMemoryException => "Die Daten sind zu gross für den freien Arbeitsspeicher. " +

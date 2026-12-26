@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace WrAssistent.Daten;
 
@@ -15,12 +16,21 @@ internal record SicherungsManifest(int Format, DateTimeOffset Zeit, int SchemaVe
 /// Das Format der Sicherungsdatei, gemeinsam für Sichern und Wiederherstellen.
 /// Beschrieben in docs/sicherung-format.md; Änderungen gehören dorthin und erhöhen die Version.
 /// </summary>
-internal static class SicherungsFormat
+internal static partial class SicherungsFormat
 {
     public const int Version = 1;
     public const string DatenbankName = "daten.db";
     public const string FotoPraefix = "fotos/";
     public const string InhaltName = "inhalt.json";
+
+    /// <summary>
+    /// Höchstens so viele Byte, ausgepackt und zusammengezählt. AES-GCM rechnet im Speicher: Das ZIP muss in ein
+    /// einziges Feld passen, rund 2 GB. Beim Einlesen schützt dieselbe Grenze vor einem aufgeblähten ZIP.
+    /// </summary>
+    public static long HoechstGroesse => Array.MaxLength;
+
+    // Reicht für einige hunderttausend Fotos.
+    private const int HoechstLaengeInhalt = 64 * 1024 * 1024;
 
     private const int SaltLaenge = 16;
     private const int NonceLaenge = 12;
@@ -83,17 +93,34 @@ internal static class SicherungsFormat
     }
 
     /// <summary>Liest «inhalt.json», ohne die Dateien zu prüfen.</summary>
+    /// <exception cref="SicherungZuNeu">Das Format ist neuer, als diese App es kennt.</exception>
     public static SicherungsManifest LiesInhalt(ZipArchive zip)
     {
         var eintrag = zip.GetEntry(InhaltName)
             ?? throw new InvalidDataException($"In der Sicherung fehlt «{InhaltName}».");
-        using var strom = eintrag.Open();
+        if (eintrag.Length > HoechstLaengeInhalt)
+            throw new InvalidDataException($"«{InhaltName}» ist zu gross.");
         try
         {
-            return JsonSerializer.Deserialize<SicherungsManifest>(strom, Json)
+            var json = new byte[eintrag.Length];
+            using (var strom = eintrag.Open())
+                strom.ReadExactly(json);
+
+            // Zuerst nur die Version: Ein neueres Format darf anders aufgebaut sein.
+            using (var dokument = JsonDocument.Parse(json))
+            {
+                if (dokument.RootElement.ValueKind == JsonValueKind.Object
+                    && dokument.RootElement.TryGetProperty("format", out var format)
+                    && format.ValueKind == JsonValueKind.Number
+                    && format.TryGetInt32(out var version) && version > Version)
+                    throw new SicherungZuNeu($"Die Sicherung hat das Format {version}, diese App kennt nur das " +
+                        $"Format {Version}. Bitte die neuere Version der App verwenden.");
+            }
+
+            return JsonSerializer.Deserialize<SicherungsManifest>(json, Json)
                 ?? throw new InvalidDataException($"«{InhaltName}» ist leer.");
         }
-        catch (JsonException e)
+        catch (Exception e) when (e is JsonException or EndOfStreamException)
         {
             throw new InvalidDataException($"«{InhaltName}» ist nicht lesbar.", e);
         }
@@ -115,28 +142,51 @@ internal static class SicherungsFormat
             || inhalt.Dateien.All(d => d.Name != DatenbankName))
             throw new InvalidDataException("Die Dateien in der Sicherung passen nicht zum Verzeichnis.");
 
+        long gesamt = 0;
+        foreach (var eintrag in zip.Entries)
+        {
+            if (eintrag.Length > HoechstGroesse - gesamt)
+                throw new InvalidDataException("Die Sicherung ist ausgepackt zu gross.");
+            gesamt += eintrag.Length;
+        }
+
         foreach (var datei in inhalt.Dateien)
         {
             if (datei.Name != DatenbankName && !IstFotoName(datei.Name))
                 throw new InvalidDataException($"Unerlaubter Dateiname in der Sicherung: «{datei.Name}».");
 
             var eintrag = zip.GetEntry(datei.Name)!;
-            using var strom = eintrag.Open();
-            if (eintrag.Length != datei.Groesse
-                || Convert.ToHexStringLower(SHA256.HashData(strom)) != datei.Sha256)
+            if (eintrag.Length != datei.Groesse || Pruefsumme(eintrag) != datei.Sha256)
                 throw new InvalidDataException($"Die Prüfsumme von «{datei.Name}» stimmt nicht.");
         }
 
         return inhalt;
     }
 
-    private static bool IstFotoName(string name)
+    // Liest höchstens die angekündigte Länge, egal was im ZIP steckt.
+    private static string? Pruefsumme(ZipArchiveEntry eintrag)
     {
-        if (!name.StartsWith(FotoPraefix, StringComparison.Ordinal))
-            return false;
-        var rest = name[FotoPraefix.Length..];
-        return rest is not ("" or "." or "..") && rest.IndexOfAny(['/', '\\', ':']) < 0;
+        using var summe = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        using var strom = eintrag.Open();
+        var block = new byte[128 * 1024];
+        long gesamt = 0;
+        int gelesen;
+        while ((gelesen = strom.Read(block)) > 0)
+        {
+            gesamt += gelesen;
+            if (gesamt > eintrag.Length)
+                return null;
+            summe.AppendData(block, 0, gelesen);
+        }
+        return gesamt == eintrag.Length ? Convert.ToHexStringLower(summe.GetHashAndReset()) : null;
     }
+
+    // Nur Namen, wie FotoSpeicher sie vergibt. Das schliesst Pfade, Gerätenamen wie «CON» und Namen aus, die
+    // sich nur in Gross- und Kleinschreibung unterscheiden.
+    private static bool IstFotoName(string name) => Fotomuster().IsMatch(name);
+
+    [GeneratedRegex(@"\Afotos/[0-9a-f]{32}\.(jpg|png)\z")]
+    private static partial Regex Fotomuster();
 
     private static AesGcm Aes(string passwort, ReadOnlySpan<byte> salt)
     {
