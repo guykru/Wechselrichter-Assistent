@@ -21,11 +21,13 @@ public sealed class ZusammenspielTests : IDisposable
     public void Reihenfolge_der_Reiter()
     {
         _t.Oeffne(_t.Lege());
-        Assert.Equal(["Anlage", "Einrichtung", "Prüfung", "Protokoll", "Gerät auslesen", "Live"],
+        // «Werte schreiben» gibt es nur in der getrennten Testversion.
+        string[] schreiben = Anwendung.KannSchreiben ? ["Werte schreiben"] : [];
+        Assert.Equal(["Anlage", "Einrichtung", "Prüfung", "Protokoll", "Gerät auslesen", "Live", .. schreiben],
             _t.Haupt.Reiter.Select(r => r.Name));
 
         _t.Oeffne(_t.Lege(art: Anlagenart.Bestand));
-        Assert.Equal(["Anlage", "Prüfung", "Gerät auslesen", "Live"], _t.Haupt.Reiter.Select(r => r.Name));
+        Assert.Equal(["Anlage", "Prüfung", "Gerät auslesen", "Live", .. schreiben], _t.Haupt.Reiter.Select(r => r.Name));
     }
 
     [Theory]

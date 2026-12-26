@@ -24,11 +24,13 @@ public sealed class ModbusTcpLeser : TcpLeser
         return leser;
     }
 
-    private protected override async Task<ushort[]> FrageAsync(NetworkStream strom, ushort start,
-        ushort anzahl, CancellationToken ct)
+    private protected override async Task<byte[]> FrageAsync(NetworkStream strom, byte[] pdu, int antwortLaenge,
+        Action? vorSenden, CancellationToken ct)
     {
         _vorgang = unchecked((ushort)(_vorgang + 1));
-        await strom.WriteAsync(ModbusRahmen.TcpAnfrage(_vorgang, _adresse, start, anzahl), ct);
+        var anfrage = ModbusRahmen.Tcp(_vorgang, _adresse, pdu);
+        vorSenden?.Invoke();
+        await strom.WriteAsync(anfrage, ct);
 
         while (true)
         {
@@ -40,8 +42,8 @@ public sealed class ModbusTcpLeser : TcpLeser
                 throw new VerbindungsFehler("Das Gerät antwortet nicht im Modbus-TCP-Format.");
             }
 
-            var pdu = new byte[laenge - 1];
-            await strom.ReadExactlyAsync(pdu, ct);
+            var antwort = new byte[laenge - 1];
+            await strom.ReadExactlyAsync(antwort, ct);
             if (BinaryPrimitives.ReadUInt16BigEndian(kopf) != _vorgang)
             {
                 continue; // Antwort auf eine frühere Anfrage.
@@ -52,7 +54,7 @@ public sealed class ModbusTcpLeser : TcpLeser
                 throw new VerbindungsFehler($"Geantwortet hat Modbus-Adresse {kopf[6]} statt {_adresse}.");
             }
 
-            return ModbusRahmen.LiesPdu(pdu, anzahl);
+            return antwort;
         }
     }
 }

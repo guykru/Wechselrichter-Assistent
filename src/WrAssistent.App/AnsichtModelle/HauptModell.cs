@@ -131,6 +131,13 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     public string? Ungespeichert =>
         (Inhalt as IUngespeichert)?.Ungespeichert ?? Gewaehlt?.Ungespeichert;
 
+    /// <summary>Was gerade läuft und eine zweite solche Arbeit ausschliesst, null in Ruhe.</summary>
+    [ObservableProperty]
+    public partial Vorgang? Vorgang { get; set; }
+
+    /// <summary>Warum man die App jetzt besser nicht schliesst, sonst null.</summary>
+    public string? Schliessgrund => Vorgang?.Warnung ?? Ungespeichert;
+
     /// <summary>Speichert, was in Textfeldern steht. Siehe <see cref="IMitEingaben"/>.</summary>
     public void UebernimmEingaben()
     {
@@ -219,7 +226,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     });
 
     /// <summary>Löscht den Kunden samt Anlagen, Fotos und Verlauf. Die Rückfrage kommt vorher.</summary>
-    internal void LoescheKunde(Kunde kunde) => Versuche(() =>
+    internal void LoescheKunde(Kunde kunde) => OhneVorgang(() =>
     {
         var (anlagen, fotos) = Dienste.Kunden.Loesche(kunde.Id);
         var rest = LoescheDateien(fotos);
@@ -280,7 +287,20 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
         Dienste.Dispose();
     }
 
-    private void Loesche(Guid id) => Versuche(() =>
+    // Löschen oder Wiederherstellen nähme der laufenden Arbeit den Eintrag im Änderungsbuch weg.
+    internal void OhneVorgang(Action aktion)
+    {
+        if (Vorgang is null)
+        {
+            Versuche(aktion);
+        }
+        else
+        {
+            Meldung = "Eine Änderung am Wechselrichter läuft noch. Warte, bis ihr Ergebnis da ist.";
+        }
+    }
+
+    private void Loesche(Guid id) => OhneVorgang(() =>
     {
         var rest = LoescheDateien(Dienste.Anlagen.Loesche(id));
         Vergiss(id);

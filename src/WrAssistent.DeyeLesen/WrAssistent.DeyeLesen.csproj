@@ -9,4 +9,8 @@
     <EmbeddedResource Include="register/deye-register.json" LogicalName="deye-register.json" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="WrAssistent.DeyeSchreiben" />
+  </ItemGroup>
+
 </Project>

@@ -68,7 +68,7 @@ public partial class Hauptfenster : Window
         {
             e.Cancel = true;
         }
-        else if (DataContext is HauptModell { Ungespeichert: { } grund } haupt && !_trotzdemSchliessen
+        else if (DataContext is HauptModell { Schliessgrund: { } grund } haupt && !_trotzdemSchliessen
             && e.CloseReason != WindowCloseReason.OSShutdown)
         {
             e.Cancel = true;

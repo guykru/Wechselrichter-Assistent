@@ -19,6 +19,10 @@ Seiten ohne eigenen Knopf in der Kopfzeile, etwa der Kunde oder «Neue Anlage»,
 - Knöpfe wie «Einrichtung starten» oder «Zum Protokoll» erscheinen, sobald der Reiter mit der Id aus `ReiterId` angemeldet ist.
 - Jeder Reiter hat seinen eigenen Modelltyp. Zwei Reiter mit demselben Typ bekämen dieselbe Ansicht.
 
+## Testversion zum Schreiben
+
+`dotnet run --project src/WrAssistent.App -p:Schreibtest=true` startet die getrennte Testversion von Etappe 3. Nur sie enthält den Ordner `Schreiben` und den Reiter «Werte schreiben». Name und Datenordner kommen aus `Anwendung.Name`. Getestet wird sie mit `dotnet test WrAssistent.sln -p:Schreibtest=true`. In die normale App kommt nichts aus diesem Ordner, auch kein Verweis darauf.
+
 ## Ansichtsmodelle
 
 - `ObservableObject` mit `[ObservableProperty]` und `[RelayCommand]` aus CommunityToolkit.Mvvm. Ein Modell kennt kein Fenster und lässt sich ohne eines testen.

@@ -26,12 +26,13 @@ public sealed class SolarmanLeser : TcpLeser
         return leser;
     }
 
-    private protected override async Task<ushort[]> FrageAsync(NetworkStream strom, ushort start,
-        ushort anzahl, CancellationToken ct)
+    private protected override async Task<byte[]> FrageAsync(NetworkStream strom, byte[] pdu, int antwortLaenge,
+        Action? vorSenden, CancellationToken ct)
     {
         _laufnummer = unchecked((byte)(_laufnummer + 1));
-        var rtu = ModbusRahmen.RtuAnfrage(_adresse, start, anzahl);
-        await strom.WriteAsync(SolarmanRahmen.Anfrage(_laufnummer, _loggerSerie, rtu), ct);
+        var anfrage = SolarmanRahmen.Anfrage(_laufnummer, _loggerSerie, ModbusRahmen.Rtu(_adresse, pdu));
+        vorSenden?.Invoke();
+        await strom.WriteAsync(anfrage, ct);
 
         while (true)
         {
@@ -43,7 +44,7 @@ public sealed class SolarmanLeser : TcpLeser
             var antwort = SolarmanRahmen.LiesAntwort([.. kopf, .. rest], _laufnummer, _loggerSerie);
             if (antwort is not null)
             {
-                return ModbusRahmen.LiesRtuAntwort(antwort, _adresse, anzahl);
+                return ModbusRahmen.LiesRtu(antwort, _adresse, antwortLaenge);
             }
         }
     }

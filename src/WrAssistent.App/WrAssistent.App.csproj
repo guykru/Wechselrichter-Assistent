@@ -4,7 +4,7 @@
     <OutputType>WinExe</OutputType>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!-- Die Version des Installers kommt von hier. Beim Anheben auch installer.yml und pruefe.ps1 anpassen. -->
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- So heisst die App im Task-Manager. -->
     <AssemblyTitle>Wechselrichter-Assistent</AssemblyTitle>
@@ -15,6 +15,19 @@
     <PublishSingleFile>false</PublishSingleFile>
     <PublishTrimmed>false</PublishTrimmed>
     <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <!-- Die Testversion heisst anders und bringt den Ordner Schreiben samt WrAssistent.DeyeSchreiben mit.
+       Die normale App kennt beides nicht. -->
+  <PropertyGroup Condition="'$(Schreibtest)' == 'true'">
+    <AssemblyTitle>Wechselrichter-Assistent Schreibtest</AssemblyTitle>
+    <Product>Wechselrichter-Assistent Schreibtest</Product>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Schreibtest)' == 'true'">
+    <ProjectReference Include="../WrAssistent.DeyeSchreiben/WrAssistent.DeyeSchreiben.csproj" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(Schreibtest)' != 'true'">
+    <DefaultItemExcludes>$(DefaultItemExcludes);Schreiben/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

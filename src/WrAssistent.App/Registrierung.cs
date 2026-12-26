@@ -8,12 +8,12 @@ namespace WrAssistent.App;
 /// Der einzige Ort, an dem Ansichten angemeldet werden. Eine neue Ansicht braucht hier eine Zeile,
 /// am Rahmen (HauptModell, HauptAnsicht) ändert sich nichts. Siehe docs/oberflaeche.md.
 /// </summary>
-public static class Registrierung
+public static partial class Registrierung
 {
     public static Ansichtsregister Standard(Geraetezugang? zugang = null)
     {
         zugang ??= new Geraetezugang();
-        return new Ansichtsregister()
+        var register = new Ansichtsregister()
             .Bereich<StartModell, StartAnsicht>(BereichId.Anlagen, "Kunden", 10, h => new StartModell(h))
             .Seite<KundeModell, KundeAnsicht>()
             .Seite<NeueAnlageModell, NeueAnlageAnsicht>()
@@ -30,5 +30,10 @@ public static class Registrierung
             .Reiter<AuslesenModell, AuslesenAnsicht>(ReiterId.Auslesen, "Gerät auslesen", 50,
                 (h, a) => new AuslesenModell(h, a, zugang))
             .Reiter<LiveModell, LiveAnsicht>(ReiterId.Live, "Live", 60, (h, a) => new LiveModell(h, a, zugang));
+        MeldeSchreibenAn(register, zugang);
+        return register;
     }
+
+    // Der Rumpf liegt im Ordner Schreiben und fehlt in der normalen App. Dann entfällt auch der Aufruf.
+    static partial void MeldeSchreibenAn(Ansichtsregister register, Geraetezugang zugang);
 }

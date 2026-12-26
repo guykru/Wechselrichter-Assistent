@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             xmlns:app="using:WrAssistent.App"
              x:Class="WrAssistent.App.Ansichten.HauptAnsicht"
              x:DataType="m:HauptModell">
   <Panel>
@@ -9,7 +10,7 @@
       <Border DockPanel.Dock="Top" Background="{StaticResource Flaeche}" Padding="40,10"
               BorderBrush="{StaticResource LinieKopf}" BorderThickness="0,0,0,1">
         <FlexPanel Wrap="Wrap" ColumnSpacing="32" RowSpacing="8" AlignItems="Center">
-          <TextBlock Classes="titel-app" Text="Wechselrichter-Assistent" />
+          <TextBlock Classes="titel-app" Text="{x:Static app:Anwendung.Name}" />
           <ItemsControl ItemsSource="{Binding Bereiche}" Flex.Grow="1"
                         AutomationProperties.Name="Hauptbereiche">
             <ItemsControl.ItemsPanel>
@@ -32,6 +33,11 @@
             <TextBlock Name="Sicherungstext" Classes="neben" VerticalAlignment="Center" Text="{Binding Sicherung.Text}" />
           </StackPanel>
         </FlexPanel>
+      </Border>
+
+      <Border Name="Testversion" Classes="hinweis" DockPanel.Dock="Top" CornerRadius="0" Padding="40,8"
+              IsVisible="{x:Static app:Anwendung.KannSchreiben}">
+        <TextBlock Classes="text" Text="Testversion: Diese App kann Einstellungen am Wechselrichter ändern. Nur für den vereinbarten Schreibtest." />
       </Border>
 
       <ScrollViewer Name="Rolle" HorizontalScrollBarVisibility="Disabled">

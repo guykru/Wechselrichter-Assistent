@@ -396,6 +396,28 @@ public sealed class WiederherstellungTests : IDisposable
     }
 
     [Fact]
+    public void Geraetestand_und_Aenderungen_kommen_zurueck()
+    {
+        Geraetestand stand;
+        Aenderung aenderung;
+        string sicherung;
+        using (var db = Datenbank.Oeffne(Db(_ordner.Datei("quelle"))))
+        {
+            Fuelle(db, "gesichert");
+            stand = AenderungsbuchTests.Stand(new AnlagenSpeicher(db).Alle().Single().Id);
+            aenderung = AenderungsbuchTests.Aenderung(stand);
+            new Aenderungsbuch(db).Beginne(stand, aenderung);
+            sicherung = Sichere(db);
+        }
+
+        _wiederherstellung.StelleWiederHer(sicherung, Passwort, _daten);
+
+        using var neu = Datenbank.Oeffne(Db(_daten));
+        Assert.Equivalent(aenderung, Assert.Single(new Aenderungsbuch(neu).Alle()), strict: true);
+        Assert.Equivalent(stand, new Aenderungsbuch(neu).Stand(stand.Id), strict: true);
+    }
+
+    [Fact]
     public void Kunden_Zuordnung_und_Protokolle_kommen_zurueck()
     {
         var kunde = new Kunde(Guid.NewGuid(), "Familie Beispiel", "Musterweg 1", "", "", "");
