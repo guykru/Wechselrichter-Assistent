@@ -9,6 +9,8 @@ public sealed class DeyeModul(Regelwerk werk) : IHerstellerModul
     {
     }
 
+    private readonly IReadOnlyList<Schrittvorlage> _schritte = Schrittleser.LadeEingebettet(werk);
+
     public string Regelversion => werk.Version;
 
     public IReadOnlyList<Modell> Modelle => werk.Modelle;
@@ -17,8 +19,7 @@ public sealed class DeyeModul(Regelwerk werk) : IHerstellerModul
 
     public Sollwertsatz Berechne(Eckdaten e) => Rechner.Berechne(werk, e);
 
-    // Folgt in Aufgabe 4.
-    public IReadOnlyList<Schritt> Schritte(Eckdaten e) => throw new NotImplementedException();
+    public IReadOnlyList<Schritt> Schritte(Eckdaten e) => Deye.Schritte.Fuer(werk, _schritte, e);
 
     // Folgt in Aufgabe 5.
     public Pruefergebnis Pruefe(Eckdaten e, IReadOnlyDictionary<string, string> ist) =>

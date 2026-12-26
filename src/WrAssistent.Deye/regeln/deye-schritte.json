@@ -1,0 +1,177 @@
+{
+  "schritte": [
+    {
+      "id": "sperre",
+      "titel": "Sperre aufheben",
+      "menue": "Basic Setting",
+      "seite": "Basic Setting",
+      "menueStatus": "offen",
+      "grund": "Solange die Sperre aktiv ist, lässt sich nichts ändern. Den Haken entfernen, das Passwort steht laut Anleitung beim Menü Grundeinstellung. Nach einigen Minuten sperrt das Gerät von selbst wieder.",
+      "sicherheitsrelevant": false,
+      "felder": [
+        {"name": "Lock out all changes", "sollwert": "sperre"}
+      ]
+    },
+    {
+      "id": "batterie",
+      "titel": "Batterie einstellen",
+      "menue": "Battery Setting",
+      "seite": "Batt Mode",
+      "menueStatus": "offen",
+      "grund": "Kapazität und Ströme sagen dem Wechselrichter, wie gross die Batterie ist und wie stark er laden und entladen darf. Bei Niedervolt zählt jedes Modul zur Kapazität, bei Hochvolt bleibt sie gleich. Die Batterie wird nicht von Hand aktiviert.",
+      "sicherheitsrelevant": false,
+      "felder": [
+        {"name": "Lithium", "sollwert": "batterie.typ"},
+        {"name": "Batt Capacity", "sollwert": "batterie.kapazitaet"},
+        {"name": "Max A Charge", "sollwert": "batterie.ladestrom"},
+        {"name": "Max A Discharge", "sollwert": "batterie.entladestrom"},
+        {"name": {"niedervolt": "Activate Battery", "hochvolt": "Activate Battery (falls vorhanden)"}, "sollwert": "batterie.aktivieren"}
+      ]
+    },
+    {
+      "id": "netzladung",
+      "titel": "Netzladung einschalten",
+      "menue": "Battery Setting",
+      "seite": "Batt Set2",
+      "menueStatus": "offen",
+      "grund": "Die Netzladung bleibt immer eingeschaltet. Bei Hochvolt lädt das System zu Beginn zuerst ganz voll, deshalb bei der Inbetriebnahme nur ein kleiner Strom. Bei Niedervolt gilt der Ladestrom der Batterie von Anfang an und auch im Betrieb. Grid Signal ist laut Deye-Handbuch für einen Generator gedacht.",
+      "sicherheitsrelevant": false,
+      "felder": [
+        {"name": "Grid Charge", "sollwert": "netzladung.aktiv"},
+        {"name": "A", "sollwert": "netzladung.strom.inbetriebnahme"},
+        {"name": "Grid Signal", "sollwert": "netzsignal"}
+      ]
+    },
+    {
+      "id": "batterie-schwach",
+      "titel": "Grenze für schwache Batterie setzen",
+      "menue": "Battery Setting",
+      "seite": "Batt Set3",
+      "menueStatus": "offen",
+      "grund": "Ein tiefer Wert nutzt die Batterie wirtschaftlich. Er muss mindestens zwei Prozentpunkte unter dem Wert bei den Nutzungszeiten liegen.",
+      "sicherheitsrelevant": false,
+      "felder": [
+        {"name": "Low Batt", "sollwert": "batterie.schwach"}
+      ]
+    },
+    {
+      "id": "arbeitsmodus",
+      "titel": "Arbeitsmodus wählen",
+      "menue": "System Work Mode",
+      "seite": "Work Mode1",
+      "menueStatus": "offen",
+      "grund": "Der Stromwandler am Netzanschluss sorgt dafür, dass Batteriestrom im Haus bleibt. Solarüberschuss darf verkauft werden, und das Haus wird vor der Batterie versorgt. Als Solarleistung die Modulleistung der direkt angeschlossenen Strings eintragen, das Schattenmanagement rechnet damit.",
+      "sicherheitsrelevant": false,
+      "felder": [
+        {"name": "Zero Export To CT", "sollwert": "arbeitsmodus"},
+        {"name": "Solar Sell", "sollwert": "solarverkauf"},
+        {"name": "LoadFirst", "sollwert": "lastzuerst"},
+        {"name": "Max Solar Power", "sollwert": "solar.max"}
+      ]
+    },
+    {
+      "id": "nutzungszeiten",
+      "titel": "Nutzungszeiten einstellen",
+      "menue": "System Work Mode",
+      "seite": "Work Mode2",
+      "menueStatus": "offen",
+      "grund": "Der Eigenverbrauch des Wechselrichters kommt aus der Batterie, darum bleibt die Untergrenze den ganzen Tag gleich und alle Haken sind gesetzt, auch Time Of Use. Die Untergrenze liegt mindestens zwei Prozentpunkte über der Grenze für schwache Batterie. Im Winter kann man sie höher setzen.",
+      "sicherheitsrelevant": false,
+      "felder": [
+        {"name": "Grid Charge", "sollwert": "nutzungszeiten.netz"},
+        {"name": "Batt", "sollwert": "nutzungszeiten.soc"}
+      ]
+    },
+    {
+      "id": "wochentage",
+      "titel": "Wochentage wählen",
+      "menue": "System Work Mode",
+      "seite": "Work Mode4",
+      "menueStatus": "offen",
+      "grund": "Die Nutzungszeiten wirken nur an den angehakten Tagen.",
+      "sicherheitsrelevant": false,
+      "felder": [
+        {"name": "Mon bis Sun", "sollwert": "wochentage"}
+      ]
+    },
+    {
+      "id": "netzcode",
+      "titel": "Netzcode am Gerät einstellen und prüfen",
+      "menue": "Grid Setting",
+      "seite": "Grid Set1",
+      "menueStatus": "offen",
+      "grund": "Der Schweizer Netzcode passt die übrigen Netzwerte selbst an. Phasenfolge und Spannung danach am Gerät kontrollieren. Diese Werte stellt nur der Installateur am Gerät ein.",
+      "sicherheitsrelevant": true,
+      "felder": [
+        {"name": "Grid Mode", "sollwert": "netzcode"},
+        {"name": "Phase Type", "sollwert": "netz.phase"},
+        {"name": "Grid Level", "sollwert": "netz.spannung"}
+      ]
+    },
+    {
+      "id": "cosphi",
+      "titel": "Cosinus phi einstellen",
+      "menue": "Grid Setting",
+      "seite": "Grid Set2 und Grid Set5",
+      "menueStatus": "offen",
+      "grund": "Die Vorgabe zum Cosinus phi kommt vom Netzbetreiber. Er wird über die Blindleistungsregelung nach Spannung umgesetzt, der feste Leistungsfaktor auf Grid Set2 bleibt dabei unverändert. Bei Unklarheiten den Wechselrichtersupport fragen.",
+      "sicherheitsrelevant": false,
+      "felder": [
+        {"name": "PF (Grid Set2)", "sollwert": "pf"},
+        {"name": "V(Q)", "sollwert": "qu.aktiv"},
+        {"name": "Q1", "sollwert": "qu.q1"},
+        {"name": "Q4", "sollwert": "qu.q4"}
+      ]
+    },
+    {
+      "id": "mikro-inverter",
+      "titel": "Weiteren Wechselrichter einbinden",
+      "menue": "Gen Port Use",
+      "seite": "Gen Port Use",
+      "menueStatus": "offen",
+      "grund": "So nutzt der Hybridwechselrichter den Überschuss des AC-gekoppelten Geräts zum Laden der Batterie, egal ob es am Generatoreingang oder am Netz hängt.",
+      "sicherheitsrelevant": false,
+      "nurBei": "weiterer-wechselrichter",
+      "felder": [
+        {"name": "Micro Inv Input", "sollwert": "mikro-inverter"}
+      ]
+    },
+    {
+      "id": "signalinsel",
+      "titel": "Signalinsel-Modus am Gerät einschalten und prüfen",
+      "menue": "Advanced Function",
+      "seite": "Func Set1",
+      "menueStatus": "offen",
+      "grund": "Bei Netzausfall verbindet das Gerät damit den Neutralleiter mit der Erde. Ohne diese Brücke ist der Neutralleiter im Notstrombetrieb nicht geerdet. Die Bezeichnung am Gerät führt in die Irre.",
+      "sicherheitsrelevant": true,
+      "felder": [
+        {"name": {"niedervolt": "Neutral to earth bonding / Signal island mode", "hochvolt": "Signal island mode / Neutral to earth bonding"}, "sollwert": "signalinsel"}
+      ]
+    },
+    {
+      "id": "modbus",
+      "titel": "Modbus-Adresse setzen",
+      "menue": "Advanced Function",
+      "seite": "Paral. Set3",
+      "menueStatus": "offen",
+      "grund": "Die Adresse darf nicht 0 sein, sonst lassen sich Werte aus der Ferne nicht verstellen. Meldet das Gerät beim Ändern einen Netzmoduswechsel und piept, hört das meist nach kurzer Zeit auf.",
+      "sicherheitsrelevant": false,
+      "felder": [
+        {"name": "Modbus SN", "sollwert": "modbus.adresse"}
+      ]
+    },
+    {
+      "id": "netzladung-erhoehen",
+      "titel": "Netzladestrom für den Betrieb erhöhen",
+      "menue": "Battery Setting",
+      "seite": "Batt Set2",
+      "menueStatus": "offen",
+      "grund": "Ist die Batterie nach der Inbetriebnahme einmal voll geladen, gilt der höhere Strom für den Betrieb. Er darf kleiner gewählt werden, um teure Leistungsspitzen beim Laden aus dem Netz zu vermeiden.",
+      "sicherheitsrelevant": false,
+      "nurArt": "hochvolt",
+      "felder": [
+        {"name": "A", "sollwert": "netzladung.strom.betrieb"}
+      ]
+    }
+  ]
+}
