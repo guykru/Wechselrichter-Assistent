@@ -1,0 +1,8 @@
+<Project>
+
+  <!-- Keine Telemetrie: Avalonia.BuildServices meldet beim Kompilieren Nutzungsdaten.
+       Das leere Target ersetzt das gleichnamige aus dem Paket, so läuft es auf keinem Rechner.
+       Dokumentiert ist zusätzlich AVALONIA_TELEMETRY_OPTOUT=1 (in der CI gesetzt). -->
+  <Target Name="AvaloniaStats" />
+
+</Project>

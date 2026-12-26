@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../WrAssistent.Kern/WrAssistent.Kern.csproj" />
+  </ItemGroup>
+
+</Project>
