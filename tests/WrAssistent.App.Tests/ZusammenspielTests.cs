@@ -21,11 +21,11 @@ public sealed class ZusammenspielTests : IDisposable
     public void Reihenfolge_der_Reiter()
     {
         _t.Oeffne(_t.Lege());
-        Assert.Equal(["Anlage", "Einrichtung", "Prüfung", "Protokoll", "Gerät auslesen", "Live"],
+        Assert.Equal(["Anlage", "Einrichtung", "Prüfung", "Protokoll", "Gerät auslesen", "Geräteinfo", "Live"],
             _t.Haupt.Reiter.Select(r => r.Name));
 
         _t.Oeffne(_t.Lege(art: Anlagenart.Bestand));
-        Assert.Equal(["Anlage", "Prüfung", "Gerät auslesen", "Live"], _t.Haupt.Reiter.Select(r => r.Name));
+        Assert.Equal(["Anlage", "Prüfung", "Gerät auslesen", "Geräteinfo", "Live"], _t.Haupt.Reiter.Select(r => r.Name));
     }
 
     [Theory]
@@ -136,7 +136,8 @@ public sealed class ZusammenspielTests : IDisposable
             var anlage = _t.Lege(new Eckdaten(modell, batterie, module, 9600, null, false, false), art.ToString(), art);
             foreach (var reiter in new[]
                      {
-                         ReiterId.Anlage, ReiterId.Einrichtung, ReiterId.Pruefung, ReiterId.Protokoll, ReiterId.Auslesen, ReiterId.Live,
+                         ReiterId.Anlage, ReiterId.Einrichtung, ReiterId.Pruefung, ReiterId.Protokoll, ReiterId.Auslesen,
+                         ReiterId.Geraeteinfo, ReiterId.Live,
                      })
             {
                 _t.Haupt.OeffneAnlage(anlage.Id, reiter);

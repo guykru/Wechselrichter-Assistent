@@ -133,8 +133,10 @@
             <TextBlock Classes="titel-abschnitt" Text="{Binding Geraetename}" AutomationProperties.HeadingLevel="2" />
             <TextBlock Classes="text auf-nacht" Text="{Binding Geraetezusatz}" />
           </StackPanel>
-          <Button Classes="sekundaer" Content="Live ansehen"
-                  Command="{Binding ZuLiveCommand}" />
+          <FlexPanel Wrap="Wrap" ColumnSpacing="12" RowSpacing="12">
+            <Button Classes="sekundaer" Content="Geräteinfo ansehen" Command="{Binding ZuGeraeteinfoCommand}" />
+            <Button Classes="sekundaer" Content="Live ansehen" Command="{Binding ZuLiveCommand}" />
+          </FlexPanel>
         </FlexPanel>
       </Border>
 

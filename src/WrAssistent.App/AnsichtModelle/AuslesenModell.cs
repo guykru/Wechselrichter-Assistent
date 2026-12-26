@@ -429,6 +429,9 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
     private void ZurPruefung() => _haupt.OeffneReiter(ReiterId.Pruefung);
 
     [RelayCommand]
+    private void ZuGeraeteinfo() => _haupt.OeffneReiter(ReiterId.Geraeteinfo);
+
+    [RelayCommand]
     private void ZuLive() => _haupt.OeffneReiter(ReiterId.Live);
 
     // Es läuft immer nur eines. Abbrechen und Verlassen enden ohne Meldung.
@@ -571,22 +574,24 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
         {
             var auslesung = await sitzung.LiesAsync(ct);
             Livewerte? live = null;
+            Geraeteinfo? info = null;
             if (sitzung.Geraet.ModellId is not null)
             {
                 try
                 {
                     live = await sitzung.LiveAsync(ct);
+                    info = await sitzung.InfoAsync(ct);
                 }
                 catch (VerbindungsFehler)
                 {
-                    // Die Einstellungen sind da. Im Testbericht fehlen dann nur die Live-Werte.
+                    // Die Einstellungen sind da. Im Testbericht fehlt dann nur der Rest.
                 }
             }
 
             ct.ThrowIfCancellationRequested();
             _auslesung = auslesung;
             Testbericht = DeyeLesen.Testbericht.Schreibe(auslesung, live, Registerkarte.Eingebettet,
-                _haupt.Dienste.Jetzt, angaben);
+                _haupt.Dienste.Jetzt, angaben, info);
         }
 
         ZeigeWerte();

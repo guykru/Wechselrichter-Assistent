@@ -133,5 +133,9 @@ public sealed class Sitzung : IAsyncDisposable
         ? throw new InvalidOperationException("Bei einem unbekannten Gerät gibt es keine Live-Werte.")
         : _ausleser.LiveAsync(_leser, Geraet, ct);
 
+    public Task<Geraeteinfo> InfoAsync(CancellationToken ct) => Geraet.ModellId is null
+        ? throw new InvalidOperationException("Bei einem unbekannten Gerät wird nichts gedeutet.")
+        : _ausleser.InfoAsync(_leser, Geraet, ct);
+
     public ValueTask DisposeAsync() => _leser.DisposeAsync();
 }

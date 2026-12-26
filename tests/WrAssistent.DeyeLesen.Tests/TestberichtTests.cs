@@ -77,4 +77,26 @@ public class TestberichtTests
         Assert.DoesNotContain("192.168.77.88", bericht);
         Assert.DoesNotContain("4000000001", bericht);
     }
+
+    [Fact]
+    public void Nennt_Geraeteinfo_ohne_Seriennummer()
+    {
+        var r = Beispiel.MitInfo();
+        r[557] = 4;
+        var geraet = Geraeteerkennung.Erkenne(r, Regelleser.LadeEingebettet().Modelle);
+        var auslesung = new Auslesung(geraet, Beispiel.Lv15().Where(x => x.Key < 500).ToDictionary(), [], []);
+
+        var bericht = Testbericht.Schreibe(auslesung, null, Registerkarte.Eingebettet, Zeit,
+            info: Geraeteinfo.Deute(geraet, r, ["Register 210 bis 224: keine Antwort"]));
+
+        Assert.Contains("Firmware, HMI: 1001-C047 | Display: ____", bericht);
+        Assert.Contains("Batterie, Ladestand: 64 % | Display: ____", bericht);
+        Assert.Contains("Energie heute, Solarertrag: 31.4 kWh | Display: ____", bericht);
+        Assert.Contains("Meldung F35: ", bericht);
+        Assert.Contains("Uhr am Gerät: 27.12.2026 07:05:30 | Display: ____", bericht);
+        Assert.Contains("\n609 = 5001\n", bericht);
+        Assert.Contains("Register 210 bis 224: keine Antwort", bericht);
+        Assert.DoesNotContain("TEST000001", bericht);
+        Assert.DoesNotContain("\n3 = ", bericht);
+    }
 }

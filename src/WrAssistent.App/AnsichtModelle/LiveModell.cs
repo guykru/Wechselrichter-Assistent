@@ -201,15 +201,7 @@ public sealed partial class LiveModell : ObservableObject, IDisposable
         Geraet = $"{geraet.LeistungKw?.ToString("0.#", CultureInfo.InvariantCulture)}\u00a0kW";
         Seriennummer = geraet.Seriennummer;
         Seriennummerwarnung = Seriennummern.Warnung(_anlage.Seriennummer, geraet.Seriennummer);
-        Zustand = w.Zustand switch
-        {
-            Betriebszustand.Normal => "In Betrieb",
-            Betriebszustand.Bereitschaft => "Bereitschaft",
-            Betriebszustand.Selbsttest => "Selbsttest",
-            Betriebszustand.Alarm => "Alarm",
-            Betriebszustand.Fehler => "Fehler",
-            _ => "Zustand unbekannt",
-        };
+        Zustand = Zustandstext(w.Zustand);
 
         Solar = Watt(w.SolarW);
         Batterie = Watt(w.BatterieW);
@@ -232,6 +224,16 @@ public sealed partial class LiveModell : ObservableObject, IDisposable
         HausFliesst = w.HausW > 0;
         HatWerte = true;
     }
+
+    internal static string Zustandstext(Betriebszustand zustand) => zustand switch
+    {
+        Betriebszustand.Normal => "In Betrieb",
+        Betriebszustand.Bereitschaft => "Bereitschaft",
+        Betriebszustand.Selbsttest => "Selbsttest",
+        Betriebszustand.Alarm => "Alarm",
+        Betriebszustand.Fehler => "Fehler",
+        _ => "Zustand unbekannt",
+    };
 
     private static string Richtung(int? watt, string positiv, string negativ) =>
         watt switch { > 0 => positiv, < 0 => negativ, _ => "" };
