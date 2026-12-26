@@ -1,9 +1,10 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="using:WrAssistent.App"
         x:Class="WrAssistent.App.Hauptfenster"
         Classes="seite"
         Icon="/Symbol/symbol.ico"
-        Title="Wechselrichter-Assistent"
+        Title="{x:Static app:Anwendung.Name}"
         Width="1360" Height="900"
         MinWidth="800" MinHeight="500"
         WindowStartupLocation="CenterScreen" />

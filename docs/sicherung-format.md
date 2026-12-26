@@ -2,7 +2,7 @@
 
 Diese Beschreibung genügt, um eine Sicherung auch ohne die App zu lesen. Nötig ist nur das Passwort. Ohne Passwort sind die Daten verloren, es gibt keinen zweiten Schlüssel.
 
-Dateiname: `wra-JJJJMMTT-HHMMSS-anlagen-N.wrsicherung` (Ortszeit, N ist die Anzahl Anlagen). Der Name ist nicht verschlüsselt. Beim Aufräumen vergleicht die App N, ohne die Dateien zu öffnen. Fehlt N, ist die Anzahl unbekannt, und die App löscht die Datei nicht.
+Dateiname: `wra-JJJJMMTT-HHMMSS-anlagen-N.wrsicherung` (Ortszeit, N ist die Anzahl Anlagen). Der Name ist nicht verschlüsselt. Beim Aufräumen vergleicht die App N, ohne die Dateien zu öffnen. Fehlt N, ist die Anzahl unbekannt, und die App löscht die Datei nicht. Die Testversion zum Schreiben nennt ihre Dateien `wra-schreibtest-…`. Keine der beiden Versionen zeigt oder löscht die Backups der anderen.
 
 ## Aufbau (Formatversion 1)
 
@@ -22,7 +22,7 @@ Dateiname: `wra-JJJJMMTT-HHMMSS-anlagen-N.wrsicherung` (Ortszeit, N ist die Anza
 
 | Eintrag | Inhalt |
 | --- | --- |
-| `daten.db` | SQLite-Datenbank, eine einzelne Datei ohne WAL. Ab Schema 5 auch mit Kunden, Besuchen und den gespeicherten PDF (Tabellen `kunden` und `verlauf`) |
+| `daten.db` | SQLite-Datenbank, eine einzelne Datei ohne WAL. Ab Schema 5 auch mit Kunden, Besuchen und den gespeicherten PDF (Tabellen `kunden` und `verlauf`), ab Schema 6 mit den Änderungen am Gerät (Tabellen `geraetestaende` und `aenderungen`) |
 | `fotos/<Name>` | die Fotos, Namen wie in der Tabelle `fotos`: 32 Zeichen `0-9a-f`, dann `.jpg` oder `.png` |
 | `inhalt.json` | Verzeichnis, siehe unten |
 
@@ -32,7 +32,7 @@ Dateiname: `wra-JJJJMMTT-HHMMSS-anlagen-N.wrsicherung` (Ortszeit, N ist die Anza
 {
   "format": 1,
   "zeit": "2026-06-15T12:00:00+02:00",
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "anlagen": 1,
   "dateien": [
     { "name": "daten.db", "groesse": 40960, "sha256": "64 Zeichen, hexadezimal, klein" }

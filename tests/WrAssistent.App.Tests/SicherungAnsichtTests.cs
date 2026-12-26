@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using WrAssistent.App.AnsichtModelle;
 using WrAssistent.Daten;
+using WrAssistent.Kern;
 
 namespace WrAssistent.App.Tests;
 
@@ -325,6 +326,24 @@ public sealed class SicherungAnsichtTests : IDisposable
         // Beim Start holt die App das Backup gleich nach.
         _t.Zeige();
         await Warte(() => !Backup.Laeuft && _t.Haupt.Sicherung.Gesichert);
+    }
+
+    [AvaloniaFact]
+    public async Task Neue_Aenderung_verlangt_ein_Backup()
+    {
+        var anlage = _t.Lege();
+        await Richte();
+        _t.Zeige();
+        await Warte(() => _t.Haupt.Sicherung.Gesichert);
+
+        var stand = new Geraetestand(Guid.NewGuid(), anlage.Id, _uhr.GetUtcNow(), "lv-15", "TEST000001", "1.5",
+            new Dictionary<ushort, ushort> { [340] = 9000 });
+        _t.Haupt.Dienste.Aenderungen.Beginne(stand, new Aenderung(Guid.NewGuid(), anlage.Id, stand.Id, "netz.maxsolar",
+            "Max Solar Power", RegelStatus.Bestaetigt, 340, [9000], [8700], null, "9000 W", "8700 W", "",
+            Schreibstand.Begonnen, "", _uhr.GetUtcNow(), null, null));
+        Backup.VergleicheDaten();
+
+        await Warte(() => _t.Haupt.Sicherung.Text == "Geändert seit dem Backup");
     }
 
     [AvaloniaFact]

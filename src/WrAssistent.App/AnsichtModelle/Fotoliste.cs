@@ -165,7 +165,7 @@ public sealed partial class Fotoliste : ObservableObject, IDisposable
             var pfad = speicher.Pfad(kachel.Foto);
             var bild = await Task.Run(() =>
             {
-                using var strom = File.OpenRead(pfad);
+                using var strom = FotoSpeicher.Oeffne(pfad);
                 return Bitmap.DecodeToWidth(strom, Bildbreite);
             });
             if (!nochNoetig())

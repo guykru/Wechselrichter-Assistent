@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/WrAssistent.DeyeSchreiben/WrAssistent.DeyeSchreiben.csproj" />
+    <ProjectReference Include="../../src/WrAssistent.Deye/WrAssistent.Deye.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Gemeinsam/DeyeAttrappe.cs" />
+    <Compile Include="../WrAssistent.DeyeLesen.Tests/Beispiel.cs" />
+  </ItemGroup>
+
+</Project>

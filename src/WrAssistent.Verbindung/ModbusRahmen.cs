@@ -25,30 +25,53 @@ public static class ModbusRahmen
         return crc;
     }
 
-    public static byte[] RtuAnfrage(byte adresse, ushort start, ushort anzahl)
+    public static byte[] RtuAnfrage(byte adresse, ushort start, ushort anzahl) =>
+        Rtu(adresse, LesePdu(start, anzahl));
+
+    public static byte[] TcpAnfrage(ushort vorgang, byte adresse, ushort start, ushort anzahl) =>
+        Tcp(vorgang, adresse, LesePdu(start, anzahl));
+
+    internal static byte[] LesePdu(ushort start, ushort anzahl)
     {
-        var rahmen = new byte[8];
+        ArgumentOutOfRangeException.ThrowIfZero(anzahl);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(anzahl, MaxRegister);
+        var pdu = new byte[5];
+        pdu[0] = Lesen;
+        BinaryPrimitives.WriteUInt16BigEndian(pdu.AsSpan(1), start);
+        BinaryPrimitives.WriteUInt16BigEndian(pdu.AsSpan(3), anzahl);
+        return pdu;
+    }
+
+    internal static byte[] Rtu(byte adresse, ReadOnlySpan<byte> pdu)
+    {
+        var rahmen = new byte[pdu.Length + 3];
         rahmen[0] = adresse;
-        Pdu(rahmen.AsSpan(1, 5), start, anzahl);
-        BinaryPrimitives.WriteUInt16LittleEndian(rahmen.AsSpan(6), Pruefsumme(rahmen.AsSpan(0, 6)));
+        pdu.CopyTo(rahmen.AsSpan(1));
+        BinaryPrimitives.WriteUInt16LittleEndian(rahmen.AsSpan(pdu.Length + 1), Pruefsumme(rahmen.AsSpan(0, pdu.Length + 1)));
         return rahmen;
     }
 
-    public static byte[] TcpAnfrage(ushort vorgang, byte adresse, ushort start, ushort anzahl)
+    internal static byte[] Tcp(ushort vorgang, byte adresse, ReadOnlySpan<byte> pdu)
     {
-        var rahmen = new byte[12];
+        var rahmen = new byte[pdu.Length + 7];
         BinaryPrimitives.WriteUInt16BigEndian(rahmen, vorgang);
-        rahmen[5] = 6;
+        BinaryPrimitives.WriteUInt16BigEndian(rahmen.AsSpan(4), (ushort)(pdu.Length + 1));
         rahmen[6] = adresse;
-        Pdu(rahmen.AsSpan(7), start, anzahl);
+        pdu.CopyTo(rahmen.AsSpan(7));
         return rahmen;
     }
+
+    // Länge der Antwort ab dem Funktionscode.
+    internal static int LeseAntwortLaenge(ushort anzahl) => 2 + (2 * anzahl);
+
+    public static ushort[] LiesRtuAntwort(ReadOnlySpan<byte> rahmen, byte adresse, ushort anzahl) =>
+        LiesPdu(LiesRtu(rahmen, adresse, LeseAntwortLaenge(anzahl)), anzahl);
 
     // Deye hängt manchmal zwei Bytes an, darum zählt die Länge aus der Antwort und nicht die des Rahmens.
-    public static ushort[] LiesRtuAntwort(ReadOnlySpan<byte> rahmen, byte adresse, ushort anzahl)
+    internal static byte[] LiesRtu(ReadOnlySpan<byte> rahmen, byte adresse, int pduLaenge)
     {
         var istFehler = rahmen.Length >= 2 && (rahmen[1] & 0x80) != 0;
-        var laenge = istFehler ? 5 : 5 + (2 * anzahl);
+        var laenge = istFehler ? 5 : pduLaenge + 3;
         if (rahmen.Length < laenge)
         {
             throw new VerbindungsFehler("Die Antwort ist zu kurz.");
@@ -65,7 +88,7 @@ public static class ModbusRahmen
             throw new VerbindungsFehler($"Geantwortet hat Modbus-Adresse {rahmen[0]} statt {adresse}.");
         }
 
-        return LiesPdu(ohnePruefsumme[1..], anzahl);
+        return ohnePruefsumme[1..].ToArray();
     }
 
     public static ushort[] LiesPdu(ReadOnlySpan<byte> pdu, ushort anzahl)
@@ -87,14 +110,5 @@ public static class ModbusRahmen
         }
 
         return werte;
-    }
-
-    private static void Pdu(Span<byte> ziel, ushort start, ushort anzahl)
-    {
-        ArgumentOutOfRangeException.ThrowIfZero(anzahl);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(anzahl, MaxRegister);
-        ziel[0] = Lesen;
-        BinaryPrimitives.WriteUInt16BigEndian(ziel[1..], start);
-        BinaryPrimitives.WriteUInt16BigEndian(ziel[3..], anzahl);
     }
 }

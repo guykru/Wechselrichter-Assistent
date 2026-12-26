@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Einziges Projekt, das auf ein Gerät schreiben kann. Die App bindet es nur mit -p:Schreibtest=true ein. -->
+  <ItemGroup>
+    <ProjectReference Include="../WrAssistent.Kern/WrAssistent.Kern.csproj" />
+    <ProjectReference Include="../WrAssistent.Verbindung/WrAssistent.Verbindung.csproj" />
+    <ProjectReference Include="../WrAssistent.DeyeLesen/WrAssistent.DeyeLesen.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="register/deye-schreiben.json" LogicalName="deye-schreiben.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="WrAssistent.DeyeSchreiben.Tests" />
+  </ItemGroup>
+
+</Project>

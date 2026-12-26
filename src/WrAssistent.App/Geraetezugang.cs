@@ -8,7 +8,7 @@ namespace WrAssistent.App;
 public sealed record Verbindungsversuch(Sitzung? Sitzung, Hilfe? Hilfe);
 
 /// <summary>
-/// Der Weg der Oberfläche zum Gerät: suchen und verbinden. Lesen kann danach nur die Sitzung, schreiben niemand.
+/// Der Weg der Oberfläche zum Gerät: suchen und verbinden. Die Sitzung selbst kann nur lesen.
 /// </summary>
 public sealed class Geraetezugang(Func<IReadOnlyList<Netz>>? netze = null, Suchports? ports = null,
     TimeSpan? frist = null)

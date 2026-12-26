@@ -20,4 +20,8 @@ public record ProtokollDaten(Berichtsart Art, Anlage Anlage, Sollwertsatz Soll,
     IReadOnlyList<Foto> Fotos, DateTimeOffset Erstellt,
     IReadOnlyList<SchrittMitStand> Schritte, string Bemerkung, IReadOnlyList<string> NichtGeprueft,
     IReadOnlyList<Vorschlag> Vorschlaege, Modell? Modell, Batterietyp? Batterie,
-    IReadOnlyList<FotoDatei> FotoDateien);
+    IReadOnlyList<FotoDatei> FotoDateien)
+{
+    /// <summary>Was die App am Gerät geändert hat, in beliebiger Reihenfolge.</summary>
+    public IReadOnlyList<Aenderung> Aenderungen { get; init; } = [];
+}

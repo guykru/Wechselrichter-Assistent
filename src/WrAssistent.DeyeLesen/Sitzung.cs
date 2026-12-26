@@ -6,16 +6,17 @@ namespace WrAssistent.DeyeLesen;
 // Gesperrt: Der Logger antwortet, lässt aber keinen lokalen Zugriff zu.
 public enum Zugang { Bereit, SeriennummerFehlt, Gesperrt }
 
-// Eine offene Verbindung zu einem erkannten Gerät. Kann nur lesen.
+// Eine offene Verbindung zu einem erkannten Gerät. Kann nur lesen. Schreiben kann allein WrAssistent.DeyeSchreiben,
+// darum sieht nur dieses Projekt die Verbindung dahinter.
 public sealed class Sitzung : IAsyncDisposable
 {
     private static readonly TimeSpan StandardFrist = TimeSpan.FromSeconds(5);
 
-    private readonly IRegisterLeser _leser;
+    private readonly TcpLeser _leser;
     private readonly Ausleser _ausleser;
     private readonly string? _modellVonHand;
 
-    private Sitzung(IRegisterLeser leser, Ausleser ausleser, Geraet geraet, string? modellVonHand = null)
+    private Sitzung(TcpLeser leser, Ausleser ausleser, Geraet geraet, string? modellVonHand = null)
     {
         _modellVonHand = modellVonHand;
         _leser = leser;
@@ -24,6 +25,8 @@ public sealed class Sitzung : IAsyncDisposable
     }
 
     public Geraet Geraet { get; }
+
+    internal TcpLeser Leser => _leser;
 
     public static Zugang Pruefe(Fund fund, Verbindungsangaben angaben) => angaben.Ergaenze(fund) switch
     {
@@ -91,9 +94,9 @@ public sealed class Sitzung : IAsyncDisposable
         }
 
         // Liefert nur ein Gerät, dessen Typ und Leistung zu einem unterstützten Modell passen.
-        async Task<Sitzung?> VersucheAsync(Func<Task<IRegisterLeser>> verbinde)
+        async Task<Sitzung?> VersucheAsync(Func<Task<TcpLeser>> verbinde)
         {
-            IRegisterLeser? leser = null;
+            TcpLeser? leser = null;
             try
             {
                 leser = await verbinde();

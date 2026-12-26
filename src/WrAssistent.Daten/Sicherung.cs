@@ -23,7 +23,8 @@ public record SicherungsErgebnis(bool Erfolg, string? Pfad, int Anlagen, string?
 public sealed record Sicherungsname(string Pfad, DateTime Zeit, int? Anlagen);
 
 /// <summary>Verschlüsselte Sicherung von Datenbank und Fotos in einen Ordner.</summary>
-public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr)
+/// <param name="stamm">Womit die Dateinamen beginnen. Dateien mit einem anderen Stamm sieht und löscht die App nicht.</param>
+public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr, string stamm = "wra")
 {
     public const string SchluesselZielordner = "sicherung.zielordner";
 
@@ -171,7 +172,7 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
                 FileStream strom;
                 try
                 {
-                    strom = File.OpenRead(foto.Pfad);
+                    strom = FotoSpeicher.Oeffne(foto.Pfad);
                 }
                 catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
                 {
@@ -278,15 +279,15 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
     }
 
     // Zwei Sicherungen in derselben Sekunde: Die zweite bekommt die nächste freie.
-    private static string Benenne(string vorlaeufig, string ordner, DateTime zeit, int anlagen)
+    private string Benenne(string vorlaeufig, string ordner, DateTime zeit, int anlagen)
     {
         for (var i = 0; ; i++)
         {
             var sekunde = zeit.AddSeconds(i);
-            var stamm = $"wra-{sekunde.ToString(Zeitmuster, CultureInfo.InvariantCulture)}";
-            var ziel = Path.Combine(ordner, $"{stamm}-anlagen-{anlagen}.wrsicherung");
+            var anfang = $"{stamm}-{sekunde.ToString(Zeitmuster, CultureInfo.InvariantCulture)}";
+            var ziel = Path.Combine(ordner, $"{anfang}-anlagen-{anlagen}.wrsicherung");
             // Auch mit einer anderen Anzahl Anlagen ist die Sekunde vergeben.
-            if (Directory.EnumerateFileSystemEntries(ordner, stamm + "*.wrsicherung").Any())
+            if (Directory.EnumerateFileSystemEntries(ordner, anfang + "*.wrsicherung").Any())
                 continue;
             File.Move(vorlaeufig, ziel, overwrite: false);
             return ziel;
@@ -296,7 +297,7 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
     // Die eben erstellte Datei zählt mit und bleibt immer, auch wenn die Uhr des Laptops falsch geht. Eine fast
     // leere App oder ein zweiter Laptop darf volle Sicherungen nicht verdrängen: Gelöscht wird nur, was nach der
     // Zahl im Dateinamen höchstens so viele Anlagen enthält wie die neue. Von jedem Monat bleibt die neuste.
-    private static void RaeumeAuf(string ordner, string neu, int anlagen, List<string> warnungen)
+    private void RaeumeAuf(string ordner, string neu, int anlagen, List<string> warnungen)
     {
         if (anlagen == 0)
             return;
@@ -319,19 +320,20 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
     }
 
     /// <summary>Die Sicherungen dieser App in einem Ordner, die neuste zuerst. Zeit und Anzahl laut Dateiname.</summary>
-    public static IReadOnlyList<Sicherungsname> Vorhandene(string ordner) =>
-        [.. Directory.EnumerateFiles(ordner, "wra-*.wrsicherung").Select(Lies).OfType<Sicherungsname>()
+    public IReadOnlyList<Sicherungsname> Vorhandene(string ordner) =>
+        [.. Directory.EnumerateFiles(ordner, stamm + "-*.wrsicherung").Select(Lies).OfType<Sicherungsname>()
             .OrderByDescending(d => d.Zeit)];
 
-    private static Sicherungsname? Lies(string pfad) =>
-        Namensmuster().Match(Path.GetFileName(pfad)) is { Success: true } treffer
+    private Sicherungsname? Lies(string pfad) =>
+        Path.GetFileName(pfad) is var name && name.StartsWith(stamm, StringComparison.Ordinal)
+        && Namensmuster().Match(name[stamm.Length..]) is { Success: true } treffer
         && DateTime.TryParseExact(treffer.Groups[1].Value, Zeitmuster, CultureInfo.InvariantCulture,
             DateTimeStyles.None, out var zeit)
             ? new(pfad, zeit, treffer.Groups[2].Success
                 ? int.Parse(treffer.Groups[2].Value, CultureInfo.InvariantCulture) : null)
             : null;
 
-    [GeneratedRegex(@"\Awra-([0-9]{8}-[0-9]{6})(?:-anlagen-([0-9]{1,6}))?\.wrsicherung\z")]
+    [GeneratedRegex(@"\A-([0-9]{8}-[0-9]{6})(?:-anlagen-([0-9]{1,6}))?\.wrsicherung\z")]
     private static partial Regex Namensmuster();
 
     private void Merke(string ordner, DateTimeOffset zeit, List<string> warnungen)

@@ -307,7 +307,7 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
         _sucht = false;
     }
 
-    private static (Ziellage, IReadOnlyList<Zieldatei>) Durchsuche(string? ordner, string? letztes)
+    private (Ziellage, IReadOnlyList<Zieldatei>) Durchsuche(string? ordner, string? letztes)
     {
         if (string.IsNullOrWhiteSpace(ordner))
         {
@@ -327,9 +327,9 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
         }
     }
 
-    private static List<Zieldatei> Finde(string ordner) =>
+    private List<Zieldatei> Finde(string ordner) =>
     [
-        .. Sicherung.Vorhandene(ordner).Select(d => new Zieldatei(d.Pfad, d.Zeit, new FileInfo(d.Pfad).Length)),
+        .. _dienste.Sicherung.Vorhandene(ordner).Select(d => new Zieldatei(d.Pfad, d.Zeit, new FileInfo(d.Pfad).Length)),
     ];
 
     // Ohne Prüfsumme gibt es keine Entwarnung, mehr folgt daraus nicht.
@@ -369,6 +369,7 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
             Kunden = _dienste.Kunden.Alle().OrderBy(k => k.Id),
             Zuordnung = _dienste.Kunden.Zuordnung().OrderBy(z => z.Key),
             Verlauf = _dienste.Verlauf.Alle().OrderBy(e => e.Id),
+            Aenderungen = _dienste.Aenderungen.Alle().OrderBy(a => a.Id),
         }));
         summe.AppendData(JsonSerializer.SerializeToUtf8Bytes(_dienste.Vorgaben.Alle()));
 

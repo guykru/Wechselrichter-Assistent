@@ -36,6 +36,12 @@ public sealed class DeyeAttrappe : IAsyncDisposable
     // Blöcke mit diesem Startregister beantwortet das Gerät gar nicht.
     public HashSet<ushort> Stumm { get; } = [];
 
+    // Schreibbefehle auf diese Register bestätigt das Gerät, ändert aber nichts.
+    public HashSet<ushort> Ignoriert { get; } = [];
+
+    // Schreibbefehle ab diesem Startregister führt das Gerät aus, antwortet aber nicht.
+    public HashSet<ushort> StummNachSchreiben { get; } = [];
+
     // Läuft mit dem Startregister vor beziehungsweise einmal nach dem Zusammenstellen der Antwort.
     public Action<ushort>? VorAntwort { get; set; }
 
@@ -146,7 +152,9 @@ public sealed class DeyeAttrappe : IAsyncDisposable
                 }
 
                 var gefragt = Anfragen.Last();
-                if (Stumm.Contains(BinaryPrimitives.ReadUInt16BigEndian(gefragt.AsSpan(1))))
+                var gefragtesRegister = BinaryPrimitives.ReadUInt16BigEndian(gefragt.AsSpan(1));
+                if (Stumm.Contains(gefragtesRegister)
+                    || (gefragt[0] == 0x10 && StummNachSchreiben.Contains(gefragtesRegister)))
                 {
                     continue;
                 }
@@ -179,9 +187,22 @@ public sealed class DeyeAttrappe : IAsyncDisposable
         var anzahl = BinaryPrimitives.ReadUInt16BigEndian(pdu.AsSpan(3));
         VorAntwort?.Invoke(start);
         var adressen = Enumerable.Range(start, anzahl).Select(a => (ushort)a).ToList();
-        if (pdu[0] != 3 || adressen.Any(Gesperrt.Contains))
+        if (pdu[0] is not (3 or 0x10) || adressen.Any(Gesperrt.Contains))
         {
             return [(byte)(pdu[0] | 0x80), 2];
+        }
+
+        if (pdu[0] == 0x10)
+        {
+            for (var i = 0; i < anzahl; i++)
+            {
+                if (!Ignoriert.Contains(adressen[i]))
+                {
+                    Register[adressen[i]] = BinaryPrimitives.ReadUInt16BigEndian(pdu.AsSpan(6 + (2 * i)));
+                }
+            }
+
+            return pdu[..5];
         }
 
         var antwort = new List<byte> { 3, (byte)(anzahl * 2) };

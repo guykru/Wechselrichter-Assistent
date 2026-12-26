@@ -664,7 +664,7 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
             return;
         }
 
-        var orte = Orte();
+        var orte = Menueorte.Lies(_anlage.Schritte);
         var soll = Auswahl.Berechne(modul, eckdaten).Werte.ToDictionary(w => w.Id);
         var abweichend = pruefung.Vorschlaege.Select(v => v.SollwertId).ToHashSet();
         var ungeprueft = pruefung.NichtGeprueft.ToHashSet();
@@ -693,7 +693,7 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
                 : Lesezustand.Stimmt;
             var ist = erfasst.GetValueOrDefault(w.SollwertId);
             var vonHand = ist is { Herkunft: Herkunft.Abgetippt } && !Gleich(ist, wert);
-            var (seite, feld) = orte.GetValueOrDefault(w.SollwertId, ("", w.SollwertId));
+            var (_, seite, feld) = orte.GetValueOrDefault(w.SollwertId) ?? new Menueort("", "", w.SollwertId);
             return new Lesezeile(w.SollwertId, feld, seite, wert,
                 wert is null ? "–" : Anzeige.Wert(wert, w.Einheit),
                 bestaetigt ? Anzeige.Wert(ziel!.Wert!, ziel.Einheit) : "offen", zustand,
@@ -731,27 +731,6 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
         1 => ", 1 Wert ohne Vergleich",
         _ => $", {offen} Werte ohne Vergleich",
     });
-
-    // Wo ein Wert am Gerät steht, in der Reihenfolge der Einrichtung.
-    private Dictionary<string, (string Seite, string Feld)> Orte()
-    {
-        var orte = new Dictionary<string, (string Seite, string Feld)>();
-        foreach (var schritt in _anlage.Schritte)
-        {
-            foreach (var feld in schritt.Felder)
-            {
-                orte.TryAdd(feld.SollwertId, (schritt.Seite, feld.Name));
-
-                // Am Gerät ist es ein einziges Feld. Bei Niedervolt hat der Betriebsstrom keinen eigenen Schritt.
-                if (feld.SollwertId == Inbetriebnahme)
-                {
-                    orte.TryAdd("netzladung.strom.betrieb", (schritt.Seite, feld.Name));
-                }
-            }
-        }
-
-        return orte;
-    }
 
     private string Modellname(string id) => _haupt.Dienste.Modul.Modelle.First(m => m.Id == id).Name;
 }

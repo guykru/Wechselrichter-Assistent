@@ -65,6 +65,10 @@ public class FotoSpeicher(Datenbank db, TimeProvider? uhr = null)
     /// <summary>Voller Pfad der Bilddatei, für Anzeige und PDF.</summary>
     public string Pfad(Foto foto) => Datei(foto.Dateiname);
 
+    /// <summary>Öffnet eine Bilddatei zum Lesen. Löschen geht trotzdem, sonst bliebe sie unter Windows liegen.</summary>
+    public static FileStream Oeffne(string pfad) =>
+        new FileStream(pfad, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+
     public void Loesche(Guid fotoId) => LoescheWo("id", fotoId);
 
     public void LoescheAlle(Guid anlageId) => LoescheWo("anlage_id", anlageId);

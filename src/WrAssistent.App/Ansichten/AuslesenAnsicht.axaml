@@ -9,7 +9,7 @@
     <Border Classes="karte" Flex.Basis="340" Flex.Grow="1">
       <StackPanel Spacing="16">
         <TextBlock Classes="titel-karte" Text="Verbindung" AutomationProperties.HeadingLevel="2" />
-        <TextBlock Classes="neben" Text="Laptop und Wechselrichter müssen im gleichen Netz sein. Die App liest nur und stellt am Gerät nichts um." />
+        <TextBlock Classes="neben" Text="Laptop und Wechselrichter müssen im gleichen Netz sein. Hier liest die App nur und stellt am Gerät nichts um." />
 
         <Button Name="Suchen" Classes="primaer gross" HorizontalAlignment="Stretch" Content="Wechselrichter suchen"
                 Command="{Binding SucheCommand}" />

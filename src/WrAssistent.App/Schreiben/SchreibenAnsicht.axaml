@@ -1,0 +1,136 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="using:WrAssistent.App.Schreiben"
+             x:Class="WrAssistent.App.Schreiben.SchreibenAnsicht"
+             x:DataType="s:SchreibenModell">
+  <StackPanel Spacing="24">
+
+    <Border Classes="warnung" AutomationProperties.LiveSetting="Assertive"
+            IsVisible="{Binding Unterbrochen, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <TextBlock Name="Unterbrochen" Classes="text" Text="{Binding Unterbrochen}" />
+    </Border>
+
+    <Border Classes="karte" IsVisible="{Binding BrauchtVerbindung}">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="titel-karte" Text="Zuerst das Gerät suchen" AutomationProperties.HeadingLevel="2" />
+        <TextBlock Classes="text" MaxWidth="620" HorizontalAlignment="Left"
+                   Text="Für diese Anlage kennt die App noch kein Gerät. Lies es einmal aus und übernimm die Werte, danach kannst du hier einzelne ändern." />
+        <Button Classes="primaer" HorizontalAlignment="Left" Content="Gerät auslesen" Command="{Binding ZumAuslesenCommand}" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="nacht" CornerRadius="16" Padding="26,20" IsVisible="{Binding !BrauchtVerbindung}">
+      <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="12" AlignItems="Center" JustifyContent="SpaceBetween">
+        <StackPanel Flex.Basis="320" Flex.Grow="1">
+          <TextBlock Name="Geraet" Classes="titel-abschnitt" AutomationProperties.HeadingLevel="2"
+                     Text="{Binding Geraetename, TargetNullValue='Einstellungen am Gerät ändern'}" />
+          <TextBlock Classes="text auf-nacht" Text="{Binding Geraetezusatz}" IsVisible="{Binding HatGeraet}" />
+          <TextBlock Classes="text auf-nacht" IsVisible="{Binding !HatGeraet}"
+                     Text="Die App liest das Gerät aus und stellt den Sollwert daneben. Du entscheidest bei jedem Wert einzeln, ob sie ihn schreibt." />
+        </StackPanel>
+        <Button Name="Auslesen" Classes="akzent" Content="Gerät auslesen" Command="{Binding AuslesenCommand}" />
+      </FlexPanel>
+    </Border>
+
+    <StackPanel Name="Ablauf" Spacing="10" IsVisible="{Binding Laeuft}">
+      <TextBlock Classes="feld" Text="{Binding Taetigkeit}" AutomationProperties.LiveSetting="Polite" />
+      <ProgressBar IsIndeterminate="{Binding Laeuft}" Height="6" MinWidth="0" Foreground="{StaticResource Sonne}"
+                   Background="{StaticResource Linie}" AutomationProperties.Name="{Binding Taetigkeit}" />
+    </StackPanel>
+
+    <Border Name="Ergebnis" Classes.hinweis="{Binding ErgebnisIstGut}" Classes.warnung="{Binding !ErgebnisIstGut}"
+            AutomationProperties.LiveSetting="Assertive"
+            IsVisible="{Binding Ergebnis, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="text" Text="{Binding Ergebnis}" />
+        <TextBlock Classes="feld" Text="Lies das Gerät neu aus, bevor du weitere Werte schreibst." IsVisible="{Binding MussNeuAuslesen}" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="warnung" AutomationProperties.LiveSetting="Assertive"
+            IsVisible="{Binding Hilfe, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Spacing="8">
+        <TextBlock Name="Hilfe" Classes="text" Text="{Binding Hilfe}" />
+        <Button Classes="link" HorizontalAlignment="Left" Content="Verbindung unter «Gerät auslesen» prüfen" Command="{Binding ZumAuslesenCommand}" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="warnung" IsVisible="{Binding Unvollstaendig, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="feld" Text="Das Gerät hat nicht alle Werte geliefert" />
+        <TextBlock Name="Unvollstaendig" Classes="text" Text="{Binding Unvollstaendig}" />
+        <TextBlock Classes="text" Text="Ohne vollständige Sicherung schreibt die App nichts. Lies das Gerät nochmals aus." />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="warnung" IsVisible="{Binding GemeinsamerGrund, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="feld" Text="An diesem Gerät schreibt die App nichts" />
+        <TextBlock Name="GemeinsamerGrund" Classes="text" Text="{Binding GemeinsamerGrund}" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="karte" Padding="26,20,26,24" IsVisible="{Binding HatZeilen}">
+      <StackPanel>
+        <TextBlock Classes="titel-karte" Text="Einstellungen" AutomationProperties.HeadingLevel="2" />
+        <Border Classes="tabellenkopf" Margin="0,8,0,0">
+          <Grid ColumnDefinitions="44*,18*,18*,150" ColumnSpacing="12">
+            <TextBlock Text="Feld am Gerät" />
+            <TextBlock Grid.Column="1" Text="Jetzt" />
+            <TextBlock Grid.Column="2" Text="Neu" />
+          </Grid>
+        </Border>
+        <ItemsControl Name="Zeilen" Classes="tabelle" ItemsSource="{Binding Zeilen}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Classes="zeile">
+                <Grid ColumnDefinitions="44*,18*,18*,150" ColumnSpacing="12">
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Classes="feld" Text="{Binding Feld}" />
+                    <TextBlock Classes="neben klein" Text="{Binding Ort}" />
+                    <TextBlock Classes="neben klein" Text="{Binding Quelle, StringFormat='Neuer Wert: {0}'}" IsVisible="{Binding HatQuelle}" />
+                    <TextBlock Classes="text klein" Text="{Binding Grund}" IsVisible="{Binding HatGrund}" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Classes="wert" FontSize="19" VerticalAlignment="Center" Text="{Binding Jetzt}" />
+                  <TextBlock Grid.Column="2" Classes="wert" FontSize="19" VerticalAlignment="Center" Text="{Binding Neu}" />
+                  <Panel Grid.Column="3" VerticalAlignment="Center">
+                    <Button Classes="primaer" HorizontalAlignment="Stretch" Content="Schreiben" Command="{Binding Schreibe}"
+                            IsVisible="{Binding KannSchreiben}" AutomationProperties.Name="{Binding KnopfName}" />
+                    <TextBlock Classes="neben" Text="stimmt" IsVisible="{Binding Stimmt}" />
+                    <TextBlock Classes="neben" Text="gesperrt" IsVisible="{Binding IstGesperrt}" />
+                  </Panel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="neben" Margin="0,16,0,0"
+                   Text="Netzcode, Netzschutz und Signal Island Mode ändert die App nie. Stelle sie am Display ein." />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="karte" Padding="26,20,26,24" IsVisible="{Binding HatVerlauf}">
+      <StackPanel>
+        <TextBlock Classes="titel-karte" Text="Bisherige Änderungen" AutomationProperties.HeadingLevel="2" />
+        <ItemsControl Name="Verlauf" Classes="tabelle" ItemsSource="{Binding Verlauf}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Classes="zeile">
+                <FlexPanel Wrap="Wrap" ColumnSpacing="20" RowSpacing="8" AlignItems="Center">
+                  <StackPanel Flex.Basis="360" Flex.Grow="1">
+                    <TextBlock Classes="feld" Text="{Binding Titel}" />
+                    <TextBlock Classes="neben klein" Text="{Binding Text}" />
+                    <TextBlock Classes="neben klein" Text="{Binding Ergebnis}" IsVisible="{Binding IstGut}" />
+                    <TextBlock Classes="fehler" Text="{Binding Ergebnis}" IsVisible="{Binding !IstGut}" />
+                  </StackPanel>
+                  <Button Classes="sekundaer" Content="Alten Wert zurückschreiben" Command="{Binding Zurueck}"
+                          IsVisible="{Binding KannZurueck}" AutomationProperties.Name="{Binding ZurueckName}" />
+                </FlexPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>
