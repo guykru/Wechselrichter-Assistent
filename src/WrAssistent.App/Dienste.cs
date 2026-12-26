@@ -16,6 +16,8 @@ public sealed class Dienste(Datenbank db, IHerstellerModul modul, TimeProvider? 
 
     public VerlaufSpeicher Verlauf { get; } = new(db);
 
+    public Aenderungsbuch Aenderungen { get; } = new(db);
+
     public FotoSpeicher Fotos { get; } = new(db, uhr);
 
     public Einstellungen Einstellungen { get; } = new(db);

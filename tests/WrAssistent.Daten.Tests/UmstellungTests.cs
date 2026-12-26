@@ -57,6 +57,7 @@ public sealed class UmstellungTests : IDisposable
         Assert.Empty(new KundenSpeicher(db).Alle());
         Assert.Empty(new KundenSpeicher(db).Zuordnung());
         Assert.Empty(new VerlaufSpeicher(db).Alle());
+        Assert.Empty(new Aenderungsbuch(db).Alle());
     }
 
     [Fact]

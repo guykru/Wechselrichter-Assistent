@@ -22,7 +22,7 @@ Dateiname: `wra-JJJJMMTT-HHMMSS-anlagen-N.wrsicherung` (Ortszeit, N ist die Anza
 
 | Eintrag | Inhalt |
 | --- | --- |
-| `daten.db` | SQLite-Datenbank, eine einzelne Datei ohne WAL. Ab Schema 5 auch mit Kunden, Besuchen und den gespeicherten PDF (Tabellen `kunden` und `verlauf`) |
+| `daten.db` | SQLite-Datenbank, eine einzelne Datei ohne WAL. Ab Schema 5 auch mit Kunden, Besuchen und den gespeicherten PDF (Tabellen `kunden` und `verlauf`), ab Schema 6 mit den Änderungen am Gerät (Tabellen `geraetestaende` und `aenderungen`) |
 | `fotos/<Name>` | die Fotos, Namen wie in der Tabelle `fotos`: 32 Zeichen `0-9a-f`, dann `.jpg` oder `.png` |
 | `inhalt.json` | Verzeichnis, siehe unten |
 
@@ -32,7 +32,7 @@ Dateiname: `wra-JJJJMMTT-HHMMSS-anlagen-N.wrsicherung` (Ortszeit, N ist die Anza
 {
   "format": 1,
   "zeit": "2026-06-15T12:00:00+02:00",
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "anlagen": 1,
   "dateien": [
     { "name": "daten.db", "groesse": 40960, "sha256": "64 Zeichen, hexadezimal, klein" }
