@@ -180,6 +180,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     public void Dispose()
     {
         RaeumeInhaltAuf();
+        Gewaehlt = null;
         Backup.Dispose();
         Dienste.Dispose();
     }
@@ -237,6 +238,8 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
             Frage("Seite trotzdem verlassen?", grund, "Trotzdem verlassen", weiter, "Zurück zur Eingabe");
         }
     }
+
+    partial void OnGewaehltChanged(AnlageModell? oldValue, AnlageModell? newValue) => oldValue?.Dispose();
 
     private void ZeigeBereich(string id)
     {
@@ -318,7 +321,12 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     // Jede Seite bekommt beim Öffnen ein frisches Modell. Das alte darf Zeitgeber und Verbindungen schliessen.
     private void RaeumeInhaltAuf()
     {
-        (Inhalt as IDisposable)?.Dispose();
+        // Die Anlage selbst bleibt offen, solange sie gewählt ist, auch hinter einem anderen Reiter.
+        if (Inhalt != Gewaehlt)
+        {
+            (Inhalt as IDisposable)?.Dispose();
+        }
+
         Inhalt = null;
     }
 

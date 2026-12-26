@@ -117,12 +117,6 @@
             </StackPanel>
           </StackPanel>
 
-          <!-- Angaben fürs Protokoll. Beim unbekannten Modell steht die Bezeichnung rechts bei der Warnung. -->
-          <StackPanel Spacing="6" IsVisible="{Binding ModellBekannt}">
-            <TextBlock Classes="feld" Text="Bezeichnung auf dem Typenschild" />
-            <TextBox Name="Geraetetyp" Text="{Binding Geraetetyp}" MaxLength="120"
-                     AutomationProperties.Name="Bezeichnung auf dem Typenschild" />
-          </StackPanel>
           <Grid ColumnDefinitions="1.4*,*" ColumnSpacing="12">
             <StackPanel Spacing="6">
               <TextBlock Classes="feld" Text="Seriennummer" />
@@ -134,6 +128,26 @@
               <TextBox Name="Firmware" Text="{Binding Firmware}" MaxLength="120" AutomationProperties.Name="Firmware" />
             </StackPanel>
           </Grid>
+
+          <!-- Angaben fürs Protokoll. Beim unbekannten Modell steht die Bezeichnung rechts bei der Warnung. -->
+          <StackPanel Spacing="12">
+            <StackPanel>
+              <TextBlock Classes="titel-app" Text="Typenschilder" AutomationProperties.HeadingLevel="3" />
+              <TextBlock Classes="neben klein" Text="Seriennummer beim Fotografieren abdecken, wenn du das Bild weitergibst." />
+            </StackPanel>
+            <StackPanel Spacing="6">
+              <TextBlock Classes="feld" Text="Wechselrichter" />
+              <TextBox Name="Geraetetyp" Text="{Binding Geraetetyp}" MaxLength="120" PlaceholderText="Bezeichnung"
+                       IsVisible="{Binding ModellBekannt}" AutomationProperties.Name="Bezeichnung auf dem Typenschild" />
+              <a:Fotofeld DataContext="{Binding FotosWechselrichter}" />
+            </StackPanel>
+            <StackPanel Spacing="6">
+              <TextBlock Classes="feld" Text="Batterie" />
+              <TextBox Name="Batterietyp" Text="{Binding Batterietyp}" MaxLength="120" PlaceholderText="Bezeichnung"
+                       AutomationProperties.Name="Bezeichnung auf dem Typenschild der Batterie" />
+              <a:Fotofeld DataContext="{Binding FotosBatterie}" />
+            </StackPanel>
+          </StackPanel>
         </StackPanel>
       </Border>
 

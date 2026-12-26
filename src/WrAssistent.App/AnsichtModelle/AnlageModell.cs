@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WrAssistent.Daten;
 using WrAssistent.Kern;
+using WrAssistent.Protokoll;
 
 namespace WrAssistent.App.AnsichtModelle;
 
@@ -37,7 +38,7 @@ public sealed partial class Wahl(string id, string titel, string untertitel, Act
 /// <see cref="UebernimmEingaben"/>. Von einer ungültigen Eingabe bleibt der letzte gültige Wert stehen, und
 /// das Feld sagt warum.
 /// </summary>
-public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMitEingaben
+public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMitEingaben, IDisposable
 {
     public const int MaxModule = 32;
     private const int MaxWp = 1_000_000;
@@ -58,6 +59,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
     private string _modellId;
     private string _batterieId;
     private bool _bereit;
+    private bool _geschlossen;
     private bool _getippt;
 
     public AnlageModell(HauptModell haupt, Anlage anlage)
@@ -73,6 +75,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
         Name = anlage.Name;
         Ort = anlage.Ort;
         Geraetetyp = anlage.Geraetetyp;
+        Batterietyp = anlage.Batterietyp;
         Seriennummer = anlage.Seriennummer;
         Firmware = anlage.Firmware;
         Module = anlage.Eckdaten.Module;
@@ -86,6 +89,8 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
             .. Modul.Modelle.Select(m => new Wahl(m.Id, $"{m.LeistungKw} kW", Anzeige.Art(m.Art), WaehleModell)),
             new Wahl(AnderesModell, "Anderes", "Modell", WaehleModell),
         ];
+        FotosWechselrichter = Fotos(Typenschild.Wechselrichter);
+        FotosBatterie = Fotos(Typenschild.Batterie);
         _staende = _dienste.Anlagen.Schritte(Id);
         _satz = Auswahl.Berechne(Modul, Eckdaten);
         Schritte = Auswahl.Schritte(Modul, Eckdaten);
@@ -118,6 +123,14 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
     /// <summary>Genaue Bezeichnung auf dem Typenschild, frei getippt.</summary>
     [ObservableProperty]
     public partial string Geraetetyp { get; set; }
+
+    /// <summary>Genaue Bezeichnung auf dem Typenschild der Batterie, frei getippt.</summary>
+    [ObservableProperty]
+    public partial string Batterietyp { get; set; }
+
+    public Fotoliste FotosWechselrichter { get; }
+
+    public Fotoliste FotosBatterie { get; }
 
     [ObservableProperty]
     public partial string Seriennummer { get; set; }
@@ -260,6 +273,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
         : NameFehler is not null ? "Der Name fehlt. Gespeichert bleibt der bisherige."
         : WpFehler is not null ? "Die Leistung der Solarmodule ist keine gültige Zahl und nicht gespeichert."
         : Sollwerte.FirstOrDefault(z => z.HatFehler || z.IstGetippt) is { } z ? $"Der Wert bei «{z.Feld}» ist nicht gespeichert."
+        : FotosWechselrichter.Laufend + FotosBatterie.Laufend > 0 ? "Ein Foto wird noch übernommen."
         : _getippt ? "Die letzte Eingabe ist noch nicht gespeichert."
         : null;
 
@@ -275,6 +289,22 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
             Uebernimm();
         }
     }
+
+    public void Dispose()
+    {
+        _geschlossen = true;
+        FotosWechselrichter.Dispose();
+        FotosBatterie.Dispose();
+    }
+
+    private Fotoliste Fotos(string id) => new(_haupt, Id, id, fehler =>
+    {
+        // Steht die Seite nicht mehr da, sähe den Fehler niemand.
+        if (_geschlossen || _haupt.Inhalt != this)
+        {
+            _haupt.Meldung = $"{Typenschild.Name(id)}: {fehler}";
+        }
+    }, $"{Typenschild.Name(id)}, Foto hinzufügen");
 
     /// <summary>Liest den Stand der Schritte und die abgetippten Werte neu, etwa nach der Einrichtung.</summary>
     public void Aktualisiere()
@@ -316,6 +346,8 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
     partial void OnOrtChanged(string value) => PruefeText();
 
     partial void OnGeraetetypChanged(string value) => PruefeText();
+
+    partial void OnBatterietypChanged(string value) => PruefeText();
 
     partial void OnSeriennummerChanged(string value) => PruefeText();
 
@@ -421,6 +453,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
             Name = NameFehler is null ? Name.Trim() : _gespeichert.Name,
             Ort = Ort.Trim(),
             Geraetetyp = Geraetetyp.Trim(),
+            Batterietyp = Batterietyp.Trim(),
             Seriennummer = Seriennummer.Trim(),
             Firmware = Firmware.Trim(),
             Eckdaten = new Eckdaten(_modellId, _batterieId, Module, wp ?? Eckdaten.Wp,

@@ -49,7 +49,9 @@ internal sealed class Bericht
 
         var pfade = daten.FotoDateien.ToDictionary(d => d.FotoId, d => d.Pfad);
         _fotos = [.. daten.Fotos
-            .OrderBy(f => SchrittZu(f.SchrittId)?.Schritt.Nr ?? int.MaxValue)
+            .OrderBy(f => f.SchrittId == Typenschild.Wechselrichter ? -2
+                : f.SchrittId == Typenschild.Batterie ? -1
+                : SchrittZu(f.SchrittId)?.Schritt.Nr ?? int.MaxValue)
             .Select(f => (f, Fotobild.Lade(f, pfade.GetValueOrDefault(f.Id))))];
 
         _seite = _dokument.AddSection();
@@ -164,6 +166,7 @@ internal sealed class Bericht
             ("Seriennummer", Oder(anlage.Seriennummer)),
             ("Firmware", Oder(anlage.Firmware)),
             ("Batterie", $"{_daten.Batterie?.Name ?? "unbekannt"}, Anzahl Module: {eck.Module}"),
+            ("Batterie, Typenschild", Oder(anlage.Batterietyp)),
             ("Solarleistung", eck.Wp == 0 ? "nicht erfasst" : $"{eck.Wp} Wp"),
             ("Cosinus phi", eck.CosPhi?.ToString("0.00", CultureInfo.InvariantCulture) ?? "nicht erfasst"),
             ("Weiterer Wechselrichter", JaNein(eck.WeitererWechselrichter)),
@@ -587,7 +590,8 @@ internal sealed class Bericht
     private static string Schrittname(Schritt s) => $"Schritt {s.Nr}: {s.Titel}";
 
     private string Fotoname(Foto foto) =>
-        SchrittZu(foto.SchrittId) is { } s ? Schrittname(s.Schritt) : "Weiteres Foto";
+        SchrittZu(foto.SchrittId) is { } s ? Schrittname(s.Schritt)
+            : Typenschild.Name(foto.SchrittId) ?? "Weiteres Foto";
 
     private static string Stufenname(Stufe stufe) => stufe switch
     {

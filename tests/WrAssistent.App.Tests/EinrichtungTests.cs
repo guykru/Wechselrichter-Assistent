@@ -483,7 +483,7 @@ public sealed class EinrichtungTests : IDisposable
         var m = Einrichtung(_t.Lege());
         _t.Haupt.Dialoge = new Testdialoge { Defekt = true };
 
-        await m.WaehleFotosCommand.ExecuteAsync(null);
+        await m.Aktuell.Fotos.WaehleCommand.ExecuteAsync(null);
 
         Assert.Contains("Testfehler", m.Aktuell.Fotos.Fehler);
         m.Bestaetige();
@@ -705,7 +705,7 @@ public sealed class EinrichtungTests : IDisposable
         File.WriteAllText(kaputt, "kein Bild");
         _t.Haupt.Dialoge = new Testdialoge { Fotos = [Bild("a.jpg"), kaputt, Bild("b.png")] };
 
-        await m.WaehleFotosCommand.ExecuteAsync(null);
+        await m.Aktuell.Fotos.WaehleCommand.ExecuteAsync(null);
 
         var fotos = m.Aktuell.Fotos;
         Assert.Equal("2 Fotos", fotos.Text);

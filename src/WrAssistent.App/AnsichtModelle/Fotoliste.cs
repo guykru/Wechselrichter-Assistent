@@ -30,7 +30,7 @@ public sealed partial class Fotokachel(Foto foto, Action<Fotokachel> loesche) : 
     }
 }
 
-/// <summary>Die Fotos eines Schritts. Lesen und Kopieren laufen neben der Oberfläche.</summary>
+/// <summary>Die Fotos eines Schritts oder eines Typenschilds. Lesen und Kopieren laufen neben der Oberfläche.</summary>
 public sealed partial class Fotoliste : ObservableObject, IDisposable
 {
     private const int Bildbreite = 224;
@@ -42,9 +42,11 @@ public sealed partial class Fotoliste : ObservableObject, IDisposable
     private bool _geschlossen;
 
     /// <param name="nachFehler">Läuft, wenn Dateien nicht übernommen sind, auch lange nach dem Auswählen.</param>
-    public Fotoliste(HauptModell haupt, Guid anlageId, string schrittId, Action<string> nachFehler)
+    public Fotoliste(HauptModell haupt, Guid anlageId, string schrittId, Action<string> nachFehler,
+        string knopfName = "Foto hinzufügen")
     {
         _nachFehler = nachFehler;
+        KnopfName = knopfName;
         _haupt = haupt;
         _anlageId = anlageId;
         _schrittId = schrittId;
@@ -53,6 +55,9 @@ public sealed partial class Fotoliste : ObservableObject, IDisposable
             Zeige(foto);
         }
     }
+
+    /// <summary>Für die Sprachausgabe, wo mehrere solche Knöpfe auf einer Seite stehen.</summary>
+    public string KnopfName { get; }
 
     public ObservableCollection<Fotokachel> Kacheln { get; } = [];
 
@@ -72,6 +77,26 @@ public sealed partial class Fotoliste : ObservableObject, IDisposable
         : $"{Kacheln.Count} Fotos";
 
     private FotoSpeicher Speicher => _haupt.Dienste.Fotos;
+
+    [RelayCommand]
+    private async Task Waehle()
+    {
+        IReadOnlyList<string> pfade = [];
+        try
+        {
+            pfade = _haupt.Dialoge is { } dialoge ? await dialoge.WaehleFotos() : [];
+        }
+        // Ein Dateifenster, das nicht aufgeht, soll die App nicht beenden.
+        catch (Exception e)
+        {
+            MeldeFehler($"Die Fotos lassen sich nicht auswählen: {e.Message}");
+        }
+
+        if (pfade.Count > 0)
+        {
+            await Uebernimm(pfade);
+        }
+    }
 
     /// <summary>Kopiert die Dateien zum Schritt. Eine unbrauchbare hält die anderen nicht auf.</summary>
     public async Task Uebernimm(IReadOnlyList<string> pfade)

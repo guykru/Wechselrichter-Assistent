@@ -166,47 +166,7 @@
             </StackPanel>
           </Border>
 
-          <StackPanel Spacing="10" DataContext="{Binding Fotos}">
-            <FlexPanel Wrap="Wrap" ColumnSpacing="16" RowSpacing="8" AlignItems="Center">
-              <Button Name="FotoHinzufuegen" Classes="sekundaer" AutomationProperties.Name="Foto hinzufügen"
-                      Command="{Binding $parent[UserControl].((m:EinrichtungModell)DataContext).WaehleFotosCommand}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                  <Path Data="M1,4 H6 L8,1 H14 L16,4 H21 V17 H1 Z M14.8,10 A3.8,3.8 0 1 1 7.2,10 A3.8,3.8 0 1 1 14.8,10 Z"
-                        Stroke="{StaticResource Blau}" StrokeThickness="2" StrokeJoin="Round" VerticalAlignment="Center" />
-                  <TextBlock VerticalAlignment="Center" Text="Foto hinzufügen" />
-                </StackPanel>
-              </Button>
-              <StackPanel>
-                <TextBlock Name="Fotozahl" Classes="neben" Text="{Binding Text}" AutomationProperties.LiveSetting="Polite" />
-                <TextBlock Classes="neben klein" Text="oder hierher ziehen" />
-              </StackPanel>
-            </FlexPanel>
-            <ItemsControl Name="Fotos" ItemsSource="{Binding Kacheln}" IsVisible="{Binding HatFotos}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <WrapPanel ItemSpacing="12" LineSpacing="4" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="m:Fotokachel">
-                  <StackPanel>
-                    <Border Classes="fotokachel">
-                      <Panel>
-                        <TextBlock Classes="neben klein" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   Text="{Binding Mangel}"
-                                   IsVisible="{Binding Mangel, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                        <Image Source="{Binding Bild}" Stretch="UniformToFill" AutomationProperties.Name="Foto" />
-                      </Panel>
-                    </Border>
-                    <Button Classes="link gefahr" Content="Löschen" Command="{Binding Loesche}"
-                            AutomationProperties.Name="Foto löschen" />
-                  </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Name="Fotofehler" Classes="fehler" Text="{Binding Fehler}" AutomationProperties.LiveSetting="Assertive"
-                       IsVisible="{Binding Fehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          </StackPanel>
+          <a:Fotofeld DataContext="{Binding Fotos}" KannZiehen="True" />
         </StackPanel>
 
         <StackPanel Grid.Row="1" Spacing="10">

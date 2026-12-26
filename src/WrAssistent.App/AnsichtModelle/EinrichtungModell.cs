@@ -171,28 +171,6 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
         }
     }
 
-    [RelayCommand]
-    private async Task WaehleFotos()
-    {
-        // Der Schritt von jetzt, auch wenn er während des Kopierens weiterblättert.
-        var fotos = Aktuell.Fotos;
-        IReadOnlyList<string> pfade = [];
-        try
-        {
-            pfade = _haupt.Dialoge is { } dialoge ? await dialoge.WaehleFotos() : [];
-        }
-        // Ein Dateifenster, das nicht aufgeht, soll die App nicht beenden.
-        catch (Exception e)
-        {
-            fotos.MeldeFehler($"Die Fotos lassen sich nicht auswählen: {e.Message}");
-        }
-
-        if (pfade.Count > 0)
-        {
-            await fotos.Uebernimm(pfade);
-        }
-    }
-
     // Steht der Schritt nicht mehr da, sähe den Fehler niemand.
     private void ZeigeFotofehler(string schrittId, string fehler)
     {
