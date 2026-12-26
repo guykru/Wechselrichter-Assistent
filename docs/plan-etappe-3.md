@@ -2,7 +2,7 @@
 
 26\. Dez. 2026
 
-**Status: Entwurf, wartet auf die Freigabe von Guy. Es gibt noch keinen Code zu Etappe 3.**
+**Status: Von Guy freigegeben am 26.12.2026, mit Strömen. Der Bau wartet auf die übrigen Voraussetzungen.**
 
 > **Für Agenten:** Pflicht-Skill superpowers:subagent-driven-development oder superpowers:executing-plans, Aufgabe für Aufgabe, mit superpowers:test-driven-development. Vor jedem «fertig» superpowers:verification-before-completion.
 
@@ -14,7 +14,7 @@
 
 **Grundlage:** [Konzept](konzept.md), Abschnitte «Etappen» und «Sicherheitsregeln», dazu der [Plan zu Etappe 2](plan-etappe-2.md)
 
-## Was du mit der Freigabe entscheidest
+## Was mit der Freigabe entschieden ist
 
 1. **Nur 15 kW Niedervolt.** Andere Modelle kommen einzeln dazu, sobald an einem solchen Gerät getestet wurde. Hochvolt braucht vorher einen eigenen Nachtrag.
 2. **Elf Einstellungen**, siehe Tabelle «Schreibbar nach dem Test». Alles andere stellt der Installateur weiterhin am Display ein.
@@ -29,7 +29,7 @@ Der Bau beginnt erst, wenn alle vier erfüllt sind:
 - [ ] Etappe 1 ist von Guy abgenommen.
 - [ ] Etappe 2 ist von Guy abgenommen. Die Werte stimmen laut Guy mit dem Display überein (26.12.2026).
 - [ ] Der Testbericht des 15-kW-Geräts mit Rohwerten liegt vor. Er belegt Modell, Protokollversion und die Register einzeln.
-- [ ] Dieser Plan ist freigegeben.
+- [x] Dieser Plan ist freigegeben (26.12.2026).
 
 ## Globale Vorgaben
 
