@@ -29,7 +29,7 @@ Die App führt einen Solarinstallateur Schritt für Schritt durch die Konfigurat
 - Auswertung von Verlaufsdaten und Stromtarifen
 - Loxone, für die Deye-Steuerung nicht relevant
 
-Die Oberfläche ist im [Mockup, Entwurf 2](https://claude.ai/artifact/NuSx6MvVHkVesB4cPZ3zo1) festgehalten.
+Die Oberfläche ist im [Mockup, Entwurf 3](https://claude.ai/artifact/NuSx6MvVHkVesB4cPZ3zo1#page-neu3) festgehalten.
 
 ## Etappen
 
@@ -96,7 +96,7 @@ Gewählt ist C#/.NET mit Avalonia, weil die App jahrelang mit wenig Pflege laufe
 - **Kern:** Anlagen, Sollwerte, Prüfregeln und Protokoll, ohne Bezug zu einem Hersteller
 - **Deye-Modul:** Menüpfade, Feldnamen, Grenzwerte und später Register pro Modell
 - **Verbindung:** Solarman V5 und normales Modbus TCP, erst ab Etappe 2
-- **Oberfläche:** nach Mockup, Entwurf 2
+- **Oberfläche:** nach Mockup, Entwurf 3
 
 **Datenbank und Backup**
 
