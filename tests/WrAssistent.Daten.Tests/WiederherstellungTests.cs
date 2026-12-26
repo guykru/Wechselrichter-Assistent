@@ -391,6 +391,35 @@ public sealed class WiederherstellungTests : IDisposable
 
         Assert.Equal((long)Datenbank.Migrationen.Count, Testordner.Sql(Db(_daten), "PRAGMA user_version"));
         Assert.Equal(0L, Testordner.Sql(Db(_daten), "SELECT count(*) FROM verbindungen"));
+        // Die Sicherung selbst ist die Kopie, eine zweite daneben wäre nur eine unverschlüsselte mehr.
+        Assert.False(Directory.Exists(Path.Combine(_daten, Altkopien.UmstellungName)));
+    }
+
+    [Fact]
+    public void Kunden_Zuordnung_und_Protokolle_kommen_zurueck()
+    {
+        var kunde = new Kunde(Guid.NewGuid(), "Familie Beispiel", "Musterweg 1", "", "", "");
+        var eintrag = Guid.NewGuid();
+        Guid anlage;
+        string sicherung;
+        using (var db = Datenbank.Oeffne(Db(_ordner.Datei("quelle"))))
+        {
+            Fuelle(db, "gesichert");
+            anlage = new AnlagenSpeicher(db).Alle().Single().Id;
+            new KundenSpeicher(db).Speichere(kunde);
+            new KundenSpeicher(db).OrdneZu(anlage, kunde.Id);
+            new VerlaufSpeicher(db).SpeichereProtokoll(new Verlaufseintrag(eintrag, null, anlage,
+                Verlaufsart.Einstellprotokoll, Jetzt, "", "protokoll.pdf"), [37, 80, 68, 70]);
+            sicherung = Sichere(db);
+        }
+
+        _wiederherstellung.StelleWiederHer(sicherung, Passwort, _daten);
+
+        using var neu = Datenbank.Oeffne(Db(_daten));
+        Assert.Equal([kunde], new KundenSpeicher(neu).Alle());
+        Assert.Equal(kunde.Id, new KundenSpeicher(neu).Zuordnung()[anlage]);
+        Assert.Equal(eintrag, Assert.Single(new VerlaufSpeicher(neu).Kunde(kunde.Id)).Id);
+        Assert.Equal([37, 80, 68, 70], new VerlaufSpeicher(neu).Pdf(eintrag));
     }
 
     [Fact]

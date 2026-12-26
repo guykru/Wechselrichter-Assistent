@@ -40,7 +40,9 @@ public sealed class Datenbank : IDisposable
 
     public static Datenbank Oeffne(string pfad) => Oeffne(pfad, Migrationen);
 
-    internal static Datenbank Oeffne(string pfad, IReadOnlyList<string> migrationen)
+    /// <param name="mitKopie">Falsch nur im Arbeitsordner einer Wiederherstellung: Dort ist die Sicherung selbst
+    /// die Kopie.</param>
+    internal static Datenbank Oeffne(string pfad, IReadOnlyList<string> migrationen, bool mitKopie = true)
     {
         pfad = Path.GetFullPath(pfad);
         // Sonst entstünde hier eine leere Datenbank, während die richtige noch im Arbeitsordner liegt.
@@ -61,6 +63,8 @@ public sealed class Datenbank : IDisposable
             else
             {
                 PruefeVorhandeneDatei(pfad, migrationen.Count);
+                if (mitKopie)
+                    db.KopiereVorUmstellung(migrationen.Count);
             }
             db.Migriere(migrationen);
             return db;
@@ -153,6 +157,23 @@ public sealed class Datenbank : IDisposable
             });
         }
         while (offen);
+    }
+
+    private void KopiereVorUmstellung(int bekannt)
+    {
+        var version = SchemaVersion;
+        if (version == 0 || version >= bekannt)
+            return;
+        try
+        {
+            new Altkopien(Path.GetDirectoryName(Pfad)!).KopiereVorUmstellung(this, version);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException
+            or SqliteException { SqliteErrorCode: not (SqliteBeschaedigt or SqliteKeineDatenbank) })
+        {
+            throw new IOException("Vor der Umstellung auf die neue Version liess sich keine Kopie der Daten anlegen. " +
+                $"Es wurde nichts verändert. Ist genug Platz auf der Festplatte? ({e.Message})", e);
+        }
     }
 
     internal static void SchalteWalEin(SqliteConnection verbindung)
