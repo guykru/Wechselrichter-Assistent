@@ -7,17 +7,23 @@ internal static class Program
     internal static Einzelinstanz? Instanz { get; private set; }
 
     [STAThread]
-    public static void Main(string[] args)
+    public static int Main(string[] args)
     {
+        // Vor der Einzelinstanz: Der Selbsttest läuft auch neben einer offenen App.
+        if (args is [Selbsttest.Schalter, ..])
+        {
+            return Selbsttest.Laufe(args.ElementAtOrDefault(1), () => BuildAvaloniaApp().SetupWithoutStarting());
+        }
+
         using var instanz = Einzelinstanz.Beanspruche("Wechselrichter-Assistent");
         if (instanz is null)
         {
             // Das laufende Fenster kommt nach vorn, hier gibt es nichts mehr zu tun.
-            return;
+            return 0;
         }
 
         Instanz = instanz;
-        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 
     // Der Avalonia-Designer sucht genau diese Methode.

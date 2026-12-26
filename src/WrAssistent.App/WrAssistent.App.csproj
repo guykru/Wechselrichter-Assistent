@@ -3,11 +3,24 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- Die Version des Installers kommt von hier. -->
+    <Version>1.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- So heisst die App im Task-Manager. -->
+    <AssemblyTitle>Wechselrichter-Assistent</AssemblyTitle>
+    <Product>Wechselrichter-Assistent</Product>
+    <ApplicationIcon>Symbol/symbol.ico</ApplicationIcon>
+    <!-- Eine Datei je Bibliothek und nichts weggeschnitten: Avalonia lädt Ansichten, Schriften und
+         Bindungen zum Teil erst zur Laufzeit. -->
+    <PublishSingleFile>false</PublishSingleFile>
+    <PublishTrimmed>false</PublishTrimmed>
+    <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- Red Hat Text und Red Hat Display, Lizenz OFL 1.1 (Schriften/OFL.txt). -->
     <AvaloniaResource Include="Schriften/**" />
+    <AvaloniaResource Include="Symbol/symbol.ico" />
   </ItemGroup>
 
   <ItemGroup>
@@ -29,5 +42,16 @@
     <ProjectReference Include="../WrAssistent.Verbindung/WrAssistent.Verbindung.csproj" />
     <ProjectReference Include="../WrAssistent.Protokoll/WrAssistent.Protokoll.csproj" />
   </ItemGroup>
+
+  <!-- Nicht ausliefern: PdfSharp.WPFonts enthält Segoe-Schriften von Microsoft, die nicht unter der MIT-Lizenz
+       stehen. Quality und Snippets sind Beispielcode dazu. PDFsharp und MigraDoc brauchen keine der drei.
+       Die pdb der nativen Bibliotheken sind über 100 MB gross. -->
+  <Target Name="LasseUnnoetigesWeg" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <RuntimeCopyLocalItems Remove="@(RuntimeCopyLocalItems)"
+                             Condition="'%(Filename)' == 'PdfSharp.WPFonts' Or '%(Filename)' == 'PdfSharp.Quality' Or '%(Filename)' == 'PdfSharp.Snippets'" />
+      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
 
 </Project>
