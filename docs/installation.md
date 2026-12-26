@@ -37,6 +37,10 @@ Für einige Kombinationen hat die App keinen bestätigten Wert aus der Anleitung
 
 Ansehen und löschen kannst du diese Werte auf der Seite «Anlage» unter «Gemerkte Werte ansehen». Sie sind auch im Backup.
 
+## Gerät auslesen
+
+Der Laptop muss im gleichen Netz sein wie der Wechselrichter. Fragt Windows bei der ersten Suche nach dem Netzzugriff, für private Netze erlauben. Die App liest nur und ändert am Wechselrichter nichts.
+
 ## Update
 
 Den neuen Installer starten, gleich wie beim ersten Mal. Vorher nichts deinstallieren. Anlagen, Fotos und Einstellungen bleiben.
