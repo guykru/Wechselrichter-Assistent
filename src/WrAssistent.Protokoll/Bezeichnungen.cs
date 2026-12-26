@@ -24,6 +24,8 @@ internal static class Bezeichnungen
         ["solarverkauf"] = "Solarüberschuss verkaufen",
         ["lastzuerst"] = "Haus vor Batterie",
         ["solar.max"] = "Maximale Solarleistung",
+        ["nutzungszeiten.aktiv"] = "Nutzungszeiten einschalten",
+        ["generator"] = "Betrieb mit Generator",
         ["nutzungszeiten.soc"] = "Untergrenze der Nutzungszeiten",
         ["nutzungszeiten.netz"] = "Netzladung je Zeitfenster",
         ["wochentage"] = "Wochentage",
@@ -41,11 +43,16 @@ internal static class Bezeichnungen
 
     public static string Erklaerung(string sollwertId) => Deutsch.GetValueOrDefault(sollwertId, Unbekannt);
 
+    /// <summary>Namen am Gerät wie «A» oder «Q1» sagen allein nichts.</summary>
+    public static bool IstKurz(string feldname) => feldname.Length <= 4;
+
     /// <summary>Name am Gerät mit deutscher Erklärung, ohne passendes Feld nur die Erklärung.</summary>
     public static string Voll(IEnumerable<SchrittMitStand> schritte, string sollwertId)
     {
         var feld = schritte.SelectMany(s => s.Schritt.Felder).FirstOrDefault(f => f.SollwertId == sollwertId);
         var erklaerung = Erklaerung(sollwertId);
-        return feld is null ? erklaerung : $"{feld.Name} ({erklaerung})";
+        if (feld is null)
+            return erklaerung;
+        return IstKurz(feld.Name) ? $"{erklaerung} ({feld.Name})" : $"{feld.Name} ({erklaerung})";
     }
 }
