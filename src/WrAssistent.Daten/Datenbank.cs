@@ -78,6 +78,23 @@ public sealed class Datenbank : IDisposable
         return ergebnis;
     }
 
+    /// <summary>
+    /// Kopiert die Datenbank mit der Backup-Funktion von SQLite in eine einzelne Datei ohne WAL.
+    /// Liefert die Anzahl Anlagen im selben Stand der Quelle.
+    /// </summary>
+    internal int Schnappschuss(string ziel)
+    {
+        using var quelle = Verbinde();
+        // Nur lesend: Zählung und Kopie sehen denselben Stand, andere dürfen weiter schreiben.
+        using var lesen = quelle.BeginTransaction(deferred: true);
+        var anlagen = Convert.ToInt32(lesen.Befehl("SELECT count(*) FROM anlagen").ExecuteScalar());
+        using var kopie = new SqliteConnection(Verbindungstext(ziel, SqliteOpenMode.ReadWriteCreate, pool: false));
+        kopie.Open();
+        quelle.BackupDatabase(kopie);
+        Ausfuehren(kopie, "PRAGMA journal_mode = DELETE");
+        return anlagen;
+    }
+
     /// <summary>Gibt alle Dateien frei, damit sie unter Windows ersetzt werden können.</summary>
     public void Dispose()
     {
