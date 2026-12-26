@@ -37,6 +37,30 @@ function Fotografiere([string] $name) {
     $bild.Dispose()
 }
 
+# Alle Texte in den Fenstern von Inno Setup. Die Programme laufen als Kindprozess mit der Endung «.tmp».
+function Lies-Dialog([string] $prozess, [string] $erwartet) {
+    $alle = [System.Windows.Automation.Condition]::TrueCondition
+    $texte = @()
+    $ende = (Get-Date).AddSeconds(30)
+    while (-not ($texte -match $erwartet) -and (Get-Date) -lt $ende) {
+        Start-Sleep -Seconds 1
+        $nummern = @(Get-Process | Where-Object ProcessName -like $prozess).Id
+        $texte = @([System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $alle) |
+            Where-Object { $_.Current.ProcessId -in $nummern } |
+            ForEach-Object { $_.Current.Name; $_.FindAll('Descendants', $alle) | ForEach-Object { $_.Current.Name } } |
+            Where-Object { $_ })
+    }
+
+    $texte | ForEach-Object { Write-Host "  | $_" }
+    Verlange ($texte -match $erwartet) "Der Dialog nennt «$erwartet»"
+    Verlange (-not ($texte -match 'ß')) 'Der Dialog schreibt ss'
+}
+
+function Beende([string] $prozess) {
+    Get-Process | Where-Object ProcessName -like $prozess | Stop-Process -Force
+    Start-Sleep -Seconds 2
+}
+
 function Installiere([string] $setup, [string] $version) {
     Write-Host "== $setup installieren"
     $lauf = Start-Process $setup -ArgumentList $still -Wait -PassThru
@@ -95,11 +119,10 @@ function Probiere([string] $was) {
 Verlange (-not (Test-Path $daten)) 'Der Testrechner ist frisch'
 
 Write-Host '== Assistent von Hand geöffnet'
-$assistent = Start-Process $Neu -PassThru
-Start-Sleep -Seconds 8
+Start-Process $Neu
+Lies-Dialog 'Wechselrichter-Assistent-Setup*' 'Symbol auf dem Desktop'
 Fotografiere '1-setup'
-# Der sichtbare Assistent ist ein Kindprozess.
-taskkill /PID $assistent.Id /T /F | Out-Null
+Beende 'Wechselrichter-Assistent-Setup*'
 Verlange (-not (Test-Path $programm)) 'Ohne Klick wird nichts installiert'
 
 Installiere $Alt '0.9.0'
@@ -128,9 +151,9 @@ Verlange (Test-Path $exe) 'Solange die App offen ist, wird nichts entfernt'
 Schliesse-App $app
 
 Start-Process $deinstallieren
-Start-Sleep -Seconds 5
+Lies-Dialog '_unins*' 'Backups bleiben erhalten'
 Fotografiere '4-deinstallieren'
-Get-Process | Where-Object { $_.ProcessName -like '_iu*' -or $_.ProcessName -eq 'unins000' } | Stop-Process -Force
+Beende '_unins*'
 Verlange (Test-Path $exe) 'Ohne Bestätigung wird nichts entfernt'
 
 $lauf = Start-Process $deinstallieren -ArgumentList $still -Wait -PassThru
