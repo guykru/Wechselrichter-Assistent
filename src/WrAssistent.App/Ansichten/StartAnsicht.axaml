@@ -1,0 +1,91 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             xmlns:a="using:WrAssistent.App.Ansichten"
+             x:Class="WrAssistent.App.Ansichten.StartAnsicht"
+             x:DataType="m:StartModell">
+  <StackPanel Spacing="24">
+
+    <!-- Noch keine Anlage -->
+    <Border Classes="nacht" IsVisible="{Binding IstLeer}">
+      <StackPanel Spacing="14">
+        <TextBlock Classes="titel-gross" Text="Erfasse deine erste Anlage"
+                   AutomationProperties.HeadingLevel="1" />
+        <TextBlock Classes="text gross auf-nacht" MaxWidth="760" HorizontalAlignment="Left"
+                   Text="Trage ein, was auf dem Typenschild steht und welche Batterie angeschlossen ist. Die App rechnet daraus die Sollwerte und nennt zu jedem die Quelle. Alles bleibt auf diesem Laptop." />
+        <WrapPanel ItemSpacing="12" LineSpacing="12" Margin="0,14,0,0">
+          <Button Classes="akzent" Content="Neue Anlage" Command="{Binding NeueAnlageCommand}" />
+          <Button Classes="sekundaer" MinHeight="60" FontSize="19" Content="Bestehende prüfen"
+                  Command="{Binding BestehendePruefenCommand}" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- Laufende Einrichtung -->
+    <Border Classes="nacht" IsVisible="{Binding HatLaufende}">
+      <StackPanel Spacing="30">
+        <FlexPanel Wrap="Wrap" ColumnSpacing="40" RowSpacing="20" AlignItems="FlexEnd">
+          <StackPanel Flex.Basis="460" Flex.Grow="1" Spacing="6">
+            <TextBlock Classes="gross auf-nacht" Text="{Binding LaufendeZeile}" />
+            <TextBlock Classes="titel-gross" Text="{Binding LaufenderSchritt}"
+                       AutomationProperties.HeadingLevel="1" />
+          </StackPanel>
+          <Button Classes="akzent" Content="{Binding FortsetzenText}" Command="{Binding FortsetzenCommand}" />
+        </FlexPanel>
+        <a:Fortschrittszellen DataContext="{Binding Laufende.Fortschritt, FallbackValue={x:Null}}"
+                              Height="92" Abstand="6" AufNacht="True" />
+      </StackPanel>
+    </Border>
+
+    <StackPanel Spacing="14" IsVisible="{Binding HatAnlagen}">
+      <FlexPanel Wrap="Wrap" ColumnSpacing="12" RowSpacing="12" AlignItems="Center">
+        <TextBlock Classes="titel-abschnitt" Text="Anlagen" Flex.Grow="1" AutomationProperties.HeadingLevel="2" />
+        <Button Classes="sekundaer" Content="Bestehende prüfen" Command="{Binding BestehendePruefenCommand}" />
+        <Button Classes="primaer" Content="Neue Anlage" Command="{Binding NeueAnlageCommand}" />
+      </FlexPanel>
+
+      <Border Classes="karte" Padding="24,4,24,8">
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+          <StackPanel MinWidth="720">
+            <Border Classes="tabellenkopf">
+              <Grid ColumnDefinitions="27*,27*,28*,18*">
+                <TextBlock Text="Anlage" />
+                <TextBlock Grid.Column="1" Text="Gerät" />
+                <TextBlock Grid.Column="2" Text="Fortschritt" />
+                <TextBlock Grid.Column="3" Text="Stand" />
+              </Grid>
+            </Border>
+            <ItemsControl Classes="tabelle" ItemsSource="{Binding Anlagen}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Classes="zeile">
+                    <Grid ColumnDefinitions="27*,27*,28*,18*">
+                      <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <Button Classes="link" FontSize="18" Command="{Binding Oeffne}"
+                                AutomationProperties.Name="{Binding OeffnenName}">
+                          <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                        </Button>
+                        <TextBlock Classes="neben" Text="{Binding Ort}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Classes="text" Text="{Binding Geraet}" />
+                        <TextBlock Classes="neben" Text="{Binding Module}" />
+                      </StackPanel>
+                      <Grid Grid.Column="2" Margin="0,0,12,0" IsVisible="{Binding ZeigtFortschritt}">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" MaxWidth="250" />
+                        </Grid.ColumnDefinitions>
+                        <a:Fortschrittszellen DataContext="{Binding Fortschritt}" Height="26" />
+                      </Grid>
+                      <TextBlock Grid.Column="3" Classes="text" VerticalAlignment="Center" Text="{Binding Stand}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

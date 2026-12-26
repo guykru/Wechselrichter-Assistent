@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             xmlns:a="using:WrAssistent.App.Ansichten"
+             x:Class="WrAssistent.App.Ansichten.Fortschrittszellen"
+             x:DataType="m:Fortschritt"
+             Name="Wurzel">
+  <ItemsControl ItemsSource="{Binding Zellen}">
+    <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate>
+        <a:Gleichreihe Abstand="{Binding #Wurzel.Abstand}" />
+      </ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="m:Zelle">
+        <Border Classes="zelle" Classes.erledigt="{Binding Erledigt}" Classes.aktuell="{Binding Aktuell}"
+                Classes.auf-nacht="{Binding #Wurzel.AufNacht}">
+          <Border Classes="streifen" />
+        </Border>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

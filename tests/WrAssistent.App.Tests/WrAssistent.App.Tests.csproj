@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="Avalonia.Headless.XUnit" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../src/WrAssistent.App/WrAssistent.App.csproj" />
   </ItemGroup>
 

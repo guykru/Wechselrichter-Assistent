@@ -8,6 +8,7 @@
     <PackageVersion Include="Avalonia" Version="12.2.2" />
     <PackageVersion Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <!-- SkiaSharp in der Version, die Avalonia 12.2.2 mitbringt. -->
     <PackageVersion Include="SkiaSharp" Version="3.119.4" />
@@ -17,6 +18,7 @@
 
   <ItemGroup>
     <!-- Avalonia.Headless.XUnit 12.2.2 verlangt xunit.v3 unter 4.0. -->
+    <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.2.2" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="xunit.v3" Version="3.2.2" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />

@@ -1,0 +1,94 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             x:Class="WrAssistent.App.Ansichten.HauptAnsicht"
+             x:DataType="m:HauptModell">
+  <Panel>
+    <DockPanel IsEnabled="{Binding HatKeineRueckfrage}">
+
+      <Border DockPanel.Dock="Top" Background="{StaticResource Flaeche}" Padding="40,10"
+              BorderBrush="{StaticResource LinieKopf}" BorderThickness="0,0,0,1">
+        <FlexPanel Wrap="Wrap" ColumnSpacing="32" RowSpacing="8" AlignItems="Center">
+          <TextBlock Classes="titel-app" Text="Wechselrichter-Assistent" />
+          <ItemsControl ItemsSource="{Binding Bereiche}" Flex.Grow="1"
+                        AutomationProperties.Name="Hauptbereiche">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="4" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Button Classes="bereich" Classes.aktiv="{Binding IstAktiv}" Content="{Binding Name}"
+                        Command="{Binding OeffneCommand}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Orientation="Horizontal" Spacing="9">
+            <Path Data="M2,9.5 L7,14 L16,4" Width="18" Height="18" VerticalAlignment="Center"
+                  Stroke="{StaticResource Blau}" StrokeThickness="3" IsVisible="{Binding Sicherung.Gesichert}" />
+            <Ellipse Width="12" Height="12" VerticalAlignment="Center" Stroke="{StaticResource OffenText}"
+                     StrokeThickness="3" IsVisible="{Binding !Sicherung.Gesichert}" />
+            <TextBlock Name="Sicherungstext" Classes="neben" VerticalAlignment="Center" Text="{Binding Sicherung.Text}" />
+          </StackPanel>
+        </FlexPanel>
+      </Border>
+
+      <ScrollViewer Name="Rolle" HorizontalScrollBarVisibility="Disabled">
+        <!-- Eigene Ebene für den Fokusrahmen: Er rollt mit und liegt nie über der Kopfzeile. -->
+        <VisualLayerManager>
+          <StackPanel MaxWidth="1440" Margin="40,28,40,32" Spacing="24">
+
+            <Border Classes="warnung" IsVisible="{Binding Meldung, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    AutomationProperties.LiveSetting="Assertive">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                <TextBlock Classes="text" VerticalAlignment="Center" Text="{Binding Meldung}" />
+                <Button Grid.Column="1" Classes="link" Content="Schliessen" Command="{Binding SchliesseMeldungCommand}" />
+              </Grid>
+            </Border>
+
+            <FlexPanel Wrap="Wrap" ColumnSpacing="32" RowSpacing="14" AlignItems="Center"
+                       JustifyContent="SpaceBetween" IsVisible="{Binding ZeigtAnlage}">
+              <StackPanel Spacing="2">
+                <TextBlock Name="Anlagentitel" Classes="titel-seite" Text="{Binding Gewaehlt.Name, FallbackValue=''}"
+                           AutomationProperties.HeadingLevel="1" />
+                <TextBlock Classes="neben" Text="{Binding Gewaehlt.Beschreibung, FallbackValue=''}" />
+              </StackPanel>
+              <ItemsControl ItemsSource="{Binding Reiter}" AutomationProperties.Name="Ansicht">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel ItemSpacing="24" LineSpacing="4" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Classes="reiter" Classes.aktiv="{Binding IstAktiv}" Content="{Binding Name}"
+                            Command="{Binding OeffneCommand}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </FlexPanel>
+
+            <!-- Die Vorlagen kommen aus dem Ansichtsregister. -->
+            <ContentControl Name="Seite" Content="{Binding Inhalt}" />
+          </StackPanel>
+        </VisualLayerManager>
+      </ScrollViewer>
+    </DockPanel>
+
+    <Border Name="Ueberlagerung" Background="{StaticResource Schleier}"
+            IsVisible="{Binding !HatKeineRueckfrage}">
+      <Border Classes="karte" MaxWidth="560" Margin="24" Padding="32,28" VerticalAlignment="Center"
+              KeyboardNavigation.TabNavigation="Cycle" DataContext="{Binding Rueckfrage}">
+        <StackPanel Spacing="16" AutomationProperties.LiveSetting="Assertive">
+          <TextBlock Classes="titel-abschnitt" Text="{Binding Titel}" />
+          <TextBlock Classes="text" Text="{Binding Text}" />
+          <WrapPanel ItemSpacing="10" LineSpacing="10" Margin="0,6,0,0">
+            <Button Name="Nein" Classes="sekundaer" Content="{Binding NeinText}" Command="{Binding Nein}" IsCancel="True" />
+            <Button Name="Ja" Classes="primaer" Content="{Binding JaText}" Command="{Binding Ja}" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+  </Panel>
+</UserControl>

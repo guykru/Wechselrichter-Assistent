@@ -1,0 +1,33 @@
+using WrAssistent.Daten;
+using WrAssistent.Deye;
+
+namespace WrAssistent.App.AnsichtModelle;
+
+/// <summary>Die Seite, wenn die App nicht starten kann.</summary>
+public sealed record StartfehlerModell(string Titel, string Text, string Einzelheiten)
+{
+    public static StartfehlerModell Aus(Exception e, string pfad)
+    {
+        var (titel, text) = e switch
+        {
+            DatenbankZuNeu => ("Diese App ist zu alt für deine Daten",
+                "Die Daten stammen aus einer neueren Version. Installiere die neuste Version der App. " +
+                "Deine Daten wurden nicht verändert."),
+            DatenbankUnlesbar => ("Die Daten lassen sich nicht lesen",
+                "Die Datei ist beschädigt oder gehört nicht zu dieser App. Die App hat nichts verändert. " +
+                "Lösche die Datei nicht, vielleicht lassen sich Daten daraus retten."),
+            DatenbankOhneWal => ("Die Daten liegen am falschen Ort",
+                "Der Ordner mit den Daten muss auf einem lokalen Laufwerk liegen, nicht auf einem Netzlaufwerk."),
+            RegelFehler => ("Die Regeln lassen sich nicht laden",
+                "Ohne geprüfte Regeln zeigt die App keine Sollwerte. Installiere die App neu. " +
+                "Deine Anlagen bleiben dabei erhalten."),
+            UnauthorizedAccessException => ("Kein Zugriff auf die Daten",
+                "Die App darf den Ordner mit den Daten nicht lesen oder schreiben. " +
+                "Prüfe die Berechtigungen des Ordners."),
+            _ => ("Die App kann nicht starten",
+                "Beim Öffnen der Daten ist ein Fehler aufgetreten. Schliesse andere Programme, die auf den " +
+                "Ordner zugreifen, und versuche es noch einmal."),
+        };
+        return new StartfehlerModell(titel, text, $"Datei: {pfad}\n{e.Message}");
+    }
+}

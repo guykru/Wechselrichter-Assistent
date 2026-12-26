@@ -1,0 +1,286 @@
+using System.Data.Common;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using WrAssistent.Daten;
+using WrAssistent.Kern;
+
+namespace WrAssistent.App.AnsichtModelle;
+
+/// <summary>Was die Kopfzeile zum Backup zeigt.</summary>
+public sealed record Sicherungsstand(string Text, bool Gesichert);
+
+/// <summary>Ein Knopf der Navigation, in der Kopfzeile oder bei einer Anlage.</summary>
+public sealed partial class NavigationsEintrag(string id, string name, Action<string> oeffne) : ObservableObject
+{
+    public string Id { get; } = id;
+
+    public string Name { get; } = name;
+
+    [ObservableProperty]
+    public partial bool IstAktiv { get; set; }
+
+    [RelayCommand]
+    private void Oeffne() => oeffne(Id);
+}
+
+/// <summary>
+/// Der Rahmen der App: welche Seite offen ist, welche Anlage gewählt ist, und was darüber liegt
+/// (Rückfrage, Meldung). Was es an Seiten gibt, steht im <see cref="Ansichtsregister"/>.
+/// </summary>
+public sealed partial class HauptModell : ObservableObject, IDisposable
+{
+    private readonly IReadOnlyList<Bereich> _bereiche;
+    private readonly IReadOnlyList<Reiter> _reiter;
+
+    public HauptModell(Dienste dienste, Ansichtsregister register)
+    {
+        Dienste = dienste;
+        Register = register;
+        _bereiche = register.BereicheSortiert;
+        _reiter = register.ReiterSortiert;
+        Bereiche = [.. _bereiche.Select(b => new NavigationsEintrag(b.Id, b.Name, OeffneBereich))];
+        ZeigeBereich(_bereiche[0].Id);
+    }
+
+    public Dienste Dienste { get; }
+
+    public Ansichtsregister Register { get; }
+
+    public IReadOnlyList<NavigationsEintrag> Bereiche { get; }
+
+    /// <summary>Die Ansichten zur gewählten Anlage.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<NavigationsEintrag> Reiter { get; private set; } = [];
+
+    /// <summary>Das Modell der offenen Seite.</summary>
+    [ObservableProperty]
+    public partial object? Inhalt { get; private set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<Anlagenzeile> Anlagen { get; private set; } = [];
+
+    /// <summary>Die offene Anlage, null in den Bereichen.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ZeigtAnlage))]
+    public partial AnlageModell? Gewaehlt { get; private set; }
+
+    public bool ZeigtAnlage => Gewaehlt is not null;
+
+    /// <summary>Setzt die Backup-Ansicht. Ohne sie ist noch nichts gesichert, und das steht auch da.</summary>
+    [ObservableProperty]
+    public partial Sicherungsstand Sicherung { get; set; } = new("Noch kein Backup", false);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HatKeineRueckfrage))]
+    public partial Rueckfrage? Rueckfrage { get; private set; }
+
+    public bool HatKeineRueckfrage => Rueckfrage is null;
+
+    /// <summary>Eine Meldung oben auf der Seite, bis man sie schliesst.</summary>
+    [ObservableProperty]
+    public partial string? Meldung { get; set; }
+
+    /// <summary>Ein Satz, wenn beim Schliessen Eingaben verloren gingen, sonst null.</summary>
+    public string? Ungespeichert =>
+        (Inhalt as IUngespeichert)?.Ungespeichert ?? Gewaehlt?.Ungespeichert;
+
+    public static bool IstSpeicherfehler(Exception e) =>
+        e is DbException or IOException or UnauthorizedAccessException or AnlageUnbekannt;
+
+    /// <summary>Gibt es diesen Reiter in dieser Version der App?</summary>
+    public bool IstAngemeldet(string reiterId) => _reiter.Any(r => r.Id == reiterId);
+
+    public void OeffneBereich(string id) =>
+        Verlasse(anlageBleibt: false, () => Versuche(() => ZeigeBereich(id)));
+
+    public void OeffneAnlage(Guid id, string reiterId = ReiterId.Anlage) =>
+        Verlasse(anlageBleibt: false, () => ZeigeAnlage(id, reiterId));
+
+    public void OeffneReiter(string id) =>
+        Verlasse(anlageBleibt: true, () => Versuche(() => ZeigeReiter(id)));
+
+    [RelayCommand]
+    public void NeueAnlage() => LegeAn("Neue Anlage", Anlagenart.Neu);
+
+    [RelayCommand]
+    public void BestehendePruefen() => LegeAn("Bestehende Anlage", Anlagenart.Bestand);
+
+    /// <summary>Legt eine Rückfrage über die Seite. <paramref name="ja"/> läuft erst nach der Zustimmung.</summary>
+    public void Frage(string titel, string text, string jaText, Action ja, string neinText = "Abbrechen") =>
+        Rueckfrage = new Rueckfrage(titel, text, jaText, neinText,
+            () =>
+            {
+                Rueckfrage = null;
+                ja();
+            },
+            () => Rueckfrage = null);
+
+    public void FrageLoeschen(AnlageModell anlage) => Frage(
+        $"«{anlage.Name}» löschen?",
+        "Eckdaten, Fortschritt, abgetippte Werte und Fotos dieser Anlage werden gelöscht. " +
+        "Das lässt sich nicht rückgängig machen.",
+        "Anlage löschen", () => Loesche(anlage.Id));
+
+    /// <summary>Ruft das <see cref="AnlageModell"/> nach jeder Änderung auf.</summary>
+    internal void AnlageGeaendert(AnlageModell anlage)
+    {
+        if (anlage == Gewaehlt)
+        {
+            AktualisiereReiter();
+        }
+    }
+
+    [RelayCommand]
+    private void SchliesseMeldung() => Meldung = null;
+
+    public void Dispose()
+    {
+        RaeumeInhaltAuf();
+        Dienste.Dispose();
+    }
+
+    private void LegeAn(string name, Anlagenart art) => Verlasse(anlageBleibt: false, () => Versuche(() =>
+    {
+        // Vorgeschlagen ist das häufigste Gerät. Solarleistung und cos φ bleiben leer.
+        var modell = Dienste.Modul.Modelle[0];
+        var batterie = Dienste.Modul.Batterien.First(b => b.Art == modell.Art);
+        var anlage = new Anlage(Guid.NewGuid(), name, "", art,
+            new Eckdaten(modell.Id, batterie.Id, 4, 0, null, false, false), "", "", "", Dienste.Jetzt);
+        Dienste.Anlagen.Speichere(anlage);
+        ZeigeAnlage(anlage.Id, ReiterId.Anlage);
+    }));
+
+    private void Loesche(Guid id) => Versuche(() =>
+    {
+        string? rest = null;
+        try
+        {
+            Dienste.Fotos.LoescheAlle(id);
+        }
+        catch (FotoFehler e)
+        {
+            // Die Einträge sind weg, nur Dateien blieben liegen. Der Text nennt sie.
+            rest = e.Message;
+        }
+
+        Dienste.Anlagen.Loesche(id);
+        new Nachpruefung(Dienste.Einstellungen).Vergiss(id);
+        ZeigeBereich(BereichId.Anlagen);
+        Meldung = rest;
+    });
+
+    // Fragt nach, wenn auf der Seite noch etwas Ungespeichertes steht.
+    private void Verlasse(bool anlageBleibt, Action weiter)
+    {
+        var grund = anlageBleibt && Inhalt == Gewaehlt ? null
+            : anlageBleibt ? (Inhalt as IUngespeichert)?.Ungespeichert
+            : Ungespeichert;
+        if (grund is null)
+        {
+            weiter();
+        }
+        else
+        {
+            Frage("Seite trotzdem verlassen?", grund, "Trotzdem verlassen", weiter, "Zurück zur Eingabe");
+        }
+    }
+
+    private void ZeigeBereich(string id)
+    {
+        LadeAnlagen();
+        Gewaehlt = null;
+        Reiter = [];
+        ZeigeInhalt(_bereiche.First(b => b.Id == id).Modell(this));
+        Markiere(Bereiche, id);
+    }
+
+    private void ZeigeAnlage(Guid id, string reiterId) => Versuche(() =>
+    {
+        LadeAnlagen();
+        if (Anlagen.FirstOrDefault(z => z.Anlage.Id == id) is not { } zeile)
+        {
+            ZeigeBereich(BereichId.Anlagen);
+            Meldung = "Diese Anlage gibt es nicht mehr.";
+            return;
+        }
+
+        var modell = new AnlageModell(this, zeile.Anlage);
+        RaeumeInhaltAuf();
+        Gewaehlt = modell;
+        Reiter = [];
+        AktualisiereReiter();
+        ZeigeReiter(reiterId);
+        Markiere(Bereiche, BereichId.Anlagen);
+    });
+
+    private void ZeigeReiter(string id)
+    {
+        if (Gewaehlt is not { } anlage)
+        {
+            return;
+        }
+
+        // Ein Reiter, den es für diese Anlage nicht gibt, führt zu den Eckdaten.
+        var reiter = _reiter.FirstOrDefault(r => r.Id == id && r.Sichtbar(anlage))
+            ?? _reiter.First(r => r.Id == ReiterId.Anlage);
+        if (reiter.Id == ReiterId.Anlage)
+        {
+            anlage.Aktualisiere();
+        }
+
+        ZeigeInhalt(reiter.Modell(this, anlage));
+        Markiere(Reiter, reiter.Id);
+    }
+
+    private void AktualisiereReiter()
+    {
+        var sichtbar = _reiter.Where(r => r.Sichtbar(Gewaehlt!)).ToList();
+        if (sichtbar.Select(r => r.Id).SequenceEqual(Reiter.Select(r => r.Id)))
+        {
+            return;
+        }
+
+        var aktiv = Reiter.FirstOrDefault(r => r.IstAktiv)?.Id;
+        Reiter = [.. sichtbar.Select(r => new NavigationsEintrag(r.Id, r.Name, OeffneReiter))];
+        Markiere(Reiter, aktiv);
+    }
+
+    private void ZeigeInhalt(object modell)
+    {
+        RaeumeInhaltAuf();
+        Inhalt = modell;
+    }
+
+    // Jede Seite bekommt beim Öffnen ein frisches Modell. Das alte darf Zeitgeber und Verbindungen schliessen.
+    private void RaeumeInhaltAuf()
+    {
+        (Inhalt as IDisposable)?.Dispose();
+        Inhalt = null;
+    }
+
+    private void LadeAnlagen() => Anlagen =
+    [
+        .. Dienste.Anlagen.Alle().Select(a =>
+            new Anlagenzeile(this, a, Dienste.Modul.Schritte(a.Eckdaten), Dienste.Anlagen.Schritte(a.Id))),
+    ];
+
+    private void Versuche(Action aktion)
+    {
+        try
+        {
+            aktion();
+        }
+        catch (Exception e) when (IstSpeicherfehler(e))
+        {
+            Meldung = $"Das hat nicht geklappt: {e.Message}";
+        }
+    }
+
+    private static void Markiere(IReadOnlyList<NavigationsEintrag> eintraege, string? aktiv)
+    {
+        foreach (var eintrag in eintraege)
+        {
+            eintrag.IstAktiv = eintrag.Id == aktiv;
+        }
+    }
+}
