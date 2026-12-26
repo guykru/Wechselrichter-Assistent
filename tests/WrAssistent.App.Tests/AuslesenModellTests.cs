@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using Microsoft.Data.Sqlite;
 using WrAssistent.App.AnsichtModelle;
 using WrAssistent.Attrappe;
 using WrAssistent.Daten;
@@ -142,16 +143,178 @@ public sealed class AuslesenModellTests : IAsyncDisposable
         Assert.StartsWith("Nicht gespeichert: ", m.Berichtstand);
     }
 
+    // Das Gerät gehört vielleicht zu einer anderen Anlage. Dann darf nichts von ihm hier landen.
     [Fact]
     public async Task Vorhandene_Seriennummer_bleibt()
     {
         var m = Oeffne(_t.Lege(Fuenfzehn));
-        _t.Haupt.Gewaehlt!.Seriennummer = "VON-HAND";
+        (_t.Haupt.Gewaehlt!.Seriennummer, _t.Haupt.Gewaehlt.Firmware) = ("VON-HAND", "1.0");
         await m.SucheCommand.ExecuteAsync(null);
+        m.Verglichen = true;
+
+        Assert.Contains("TEST000001", m.Seriennummerwarnung);
+        Assert.Contains("VON-HAND", m.Seriennummerwarnung);
+        Assert.False(m.UebernehmenCommand.CanExecute(null));
+        Assert.Equal("VON-HAND", _t.Haupt.Gewaehlt.Seriennummer);
+
+        m.SeriennummerBerichtigenCommand.Execute(null);
+
+        Assert.Null(m.Seriennummerwarnung);
+        Assert.Equal(("TEST000001", "1.0"), Gespeichert());
+        m.Verglichen = true;
+        m.UebernehmenCommand.Execute(null);
+        Assert.Equal(15, _t.Speicher.Istwerte(_t.Haupt.Gewaehlt.Id).Count);
+    }
+
+    // Beim ersetzten Gerät stimmt auch die alte Firmware nicht mehr.
+    [Fact]
+    public async Task Ersetztes_Geraet_bringt_seine_Firmware_mit()
+    {
+        var m = Oeffne(_t.Lege(Fuenfzehn));
+        (_t.Haupt.Gewaehlt!.Seriennummer, _t.Haupt.Gewaehlt.Firmware) = ("VON-HAND", "1.0");
+        await m.SucheCommand.ExecuteAsync(null);
+
+        m.GeraetErsetztCommand.Execute(null);
+
+        Assert.Null(m.Seriennummerwarnung);
+        Assert.Equal("TEST000001", Gespeichert().Item1);
+        Assert.StartsWith("Protokoll 1.5", Gespeichert().Item2);
+    }
+
+    [Theory]
+    [InlineData(" test000001 ")]
+    [InlineData("")]
+    public async Task Gleiche_oder_fehlende_Seriennummer_warnt_nicht(string nummer)
+    {
+        var m = Oeffne(_t.Lege(Fuenfzehn));
+        _t.Haupt.Gewaehlt!.Seriennummer = nummer;
+        await m.SucheCommand.ExecuteAsync(null);
+
+        Assert.Null(m.Seriennummerwarnung);
+    }
+
+    // Auch das Modell eines fremden Geräts gehört nicht in die Eckdaten.
+    [Fact]
+    public async Task Fremdes_Geraet_aendert_die_Eckdaten_nicht()
+    {
+        var m = Oeffne(_t.Lege());
+        _t.Haupt.Gewaehlt!.Seriennummer = "ANDERE";
+        await m.SucheCommand.ExecuteAsync(null);
+
+        Assert.False(m.EckdatenAnpassenCommand.CanExecute(null));
+        m.SeriennummerBerichtigenCommand.Execute(null);
+        Assert.True(m.EckdatenAnpassenCommand.CanExecute(null));
+    }
+
+    // Widerspricht sich das Gerät, ist der gespeicherte gute Wert überholt.
+    [Theory]
+    [InlineData(170, 5, "nutzungszeiten.soc", "12", Lesezustand.Uneinheitlich, "Verschieden eingestellt: 12, 12, 12, 12, 5, 12")]
+    [InlineData(142, 9, "arbeitsmodus", "Zero Export To CT", Lesezustand.NichtDeutbar, "Unbekannter Wert")]
+    public async Task Unklarer_Wert_loescht_den_gespeicherten(int register, int roh, string id, string gespeichert,
+        Lesezustand zustand, string hinweis)
+    {
+        _geraet.Register[(ushort)register] = (ushort)roh;
+        var anlage = _t.Lege(Fuenfzehn);
+        _t.Speicher.SpeichereIstwert(new Istwert(anlage.Id, id, gespeichert, _t.Haupt.Dienste.Jetzt, Herkunft.Abgetippt));
+        _t.Speicher.SpeichereEntscheidung(new Entscheidung(anlage.Id, id, Entscheid.Angenommen, ""));
+        var m = Oeffne(anlage);
+        await m.SucheCommand.ExecuteAsync(null);
+
+        var zeile = Zeile(m, id);
+        Assert.Equal(zustand, zeile.Zustand);
+        Assert.Contains(hinweis, zeile.Hinweis);
+        Assert.Contains("Von Hand erfasst: ", zeile.Hinweis);
+        Assert.Contains("Wird beim Übernehmen gelöscht", zeile.Hinweis);
+
         m.Verglichen = true;
         m.UebernehmenCommand.Execute(null);
 
-        Assert.Equal("VON-HAND", _t.Speicher.Alle().Single().Seriennummer);
+        Assert.DoesNotContain(_t.Speicher.Istwerte(anlage.Id), i => i.SollwertId == id);
+        Assert.Equal(Entscheid.Offen, _t.Speicher.Entscheidungen(anlage.Id).Single(e => e.SollwertId == id).Entscheid);
+        Assert.StartsWith("14 Werte übernommen.", m.Uebernommen);
+        Assert.Contains($"gilt als nicht geprüft: {zeile.Seite}, {zeile.Feld}", m.Uebernommen);
+        Assert.DoesNotContain("Von Hand erfasst", Zeile(m, id).Hinweis);
+        _t.Haupt.OeffneReiter(ReiterId.Pruefung);
+        Assert.Contains(id, ((PruefungModell)_t.Haupt.Inhalt!).NichtGeprueft);
+    }
+
+    [Fact]
+    public async Task Nicht_gelesen_behaelt_den_alten_Wert_und_sagt_es()
+    {
+        _geraet.Gesperrt.Add(340);
+        var anlage = _t.Lege(Fuenfzehn);
+        _t.Speicher.SpeichereIstwert(new Istwert(anlage.Id, "solar.max", "14500",
+            new DateTimeOffset(2026, 3, 4, 12, 0, 0, TimeSpan.Zero), Herkunft.Ausgelesen));
+        var m = Oeffne(anlage);
+        await m.SucheCommand.ExecuteAsync(null);
+
+        Assert.Equal(Lesezustand.NichtGelesen, Zeile(m, "solar.max").Zustand);
+        Assert.Contains("Alter Wert vom 04.03.2026", Zeile(m, "solar.max").Hinweis);
+
+        m.Verglichen = true;
+        m.UebernehmenCommand.Execute(null);
+
+        Assert.Equal("14500", _t.Speicher.Istwerte(anlage.Id).Single(i => i.SollwertId == "solar.max").Wert);
+        Assert.Contains($"Nicht gelesen, der alte Wert bleibt: Work Mode1, Max Solar Power", m.Uebernommen);
+    }
+
+    // Der Haken gilt für die Werte, die beim Vergleichen angewählt waren.
+    [Fact]
+    public async Task Andere_Auswahl_verlangt_einen_neuen_Vergleich()
+    {
+        var m = Oeffne(_t.Lege(Fuenfzehn));
+        await m.SucheCommand.ExecuteAsync(null);
+        m.Verglichen = true;
+
+        Zeile(m, "batterie.kapazitaet").Uebernehmen = false;
+
+        Assert.False(m.Verglichen);
+        Assert.False(m.UebernehmenCommand.CanExecute(null));
+        m.Verglichen = true;
+        m.UebernehmenCommand.Execute(null);
+        Assert.Equal("14 Werte übernommen.", m.Uebernommen);
+        Assert.False(Zeile(m, "batterie.kapazitaet").Uebernehmen);
+    }
+
+    [Fact]
+    public async Task Fehler_der_Datenbank_beim_Auslesen_wird_gezeigt()
+    {
+        var m = Oeffne(_t.Lege(Fuenfzehn));
+        Sql("ALTER TABLE istwerte RENAME TO weg");
+
+        await m.SucheCommand.ExecuteAsync(null);
+
+        Assert.Null(m.Taetigkeit);
+        Assert.Empty(m.Zeilen);
+        Assert.StartsWith("Die gespeicherten Werte lassen sich nicht lesen: ", _t.Haupt.Meldung);
+        Assert.NotNull(m.Testbericht);
+    }
+
+    [Theory]
+    [InlineData("istwerte")]
+    [InlineData("anlagen")]
+    public async Task Fehler_der_Datenbank_beim_Anpassen_der_Eckdaten_wird_gezeigt(string tabelle)
+    {
+        var m = Oeffne(_t.Lege());
+        await m.SucheCommand.ExecuteAsync(null);
+        Sql($"ALTER TABLE {tabelle} RENAME TO weg");
+
+        m.EckdatenAnpassenCommand.Execute(null);
+
+        Assert.NotNull(_t.Haupt.Meldung);
+        Assert.Contains(tabelle, _t.Haupt.Meldung);
+    }
+
+    private (string, string) Gespeichert() =>
+        _t.Speicher.Alle().Single() is var a ? (a.Seriennummer, a.Firmware) : default;
+
+    private void Sql(string text)
+    {
+        using var verbindung = new SqliteConnection($"Data Source={_t.Pfad};Pooling=False");
+        verbindung.Open();
+        using var befehl = verbindung.CreateCommand();
+        befehl.CommandText = text;
+        befehl.ExecuteNonQuery();
     }
 
     // Mit den Regeln eines anderen Modells darf nichts verglichen werden.

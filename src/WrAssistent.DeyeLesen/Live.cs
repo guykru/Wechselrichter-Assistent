@@ -48,13 +48,21 @@ public static class Live
             ? (int)Math.Round(Math.Abs(w) / (kw * 10), MidpointRounding.AwayFromZero)
             : null;
 
-        return new Livewerte(Zustand(), solar, prozent, batterie, Leistung(625, 690), Leistung(653, 659),
+        return new Livewerte(Zustand(), solar, prozent, batterie, Anschluss(625, 690), Anschluss(653, 659),
             abgabe, auslastung);
 
         int? Wort(ushort adresse) => register.TryGetValue(adresse, out var roh) ? (short)roh : null;
 
         int? Leistung(ushort tief, ushort hoch) =>
             register.Doppelwort(tief, hoch) is { } roh && unchecked((int)roh) is >= -MaxWatt and <= MaxWatt and var watt
+                ? watt
+                : null;
+
+        // Passt das hohe Wort nicht zum tiefen, werden aus -500 W rund 65 kW. Was nicht in ein Wort passt,
+        // zählt darum nur bis zur Nennleistung.
+        int? Anschluss(ushort tief, ushort hoch) =>
+            Leistung(tief, hoch) is { } watt
+                && (watt is >= short.MinValue and <= short.MaxValue || Math.Abs(watt) <= geraet.LeistungKw * 1000)
                 ? watt
                 : null;
 

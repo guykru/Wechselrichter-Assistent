@@ -16,6 +16,7 @@ public sealed partial class LiveModell : ObservableObject, IDisposable
     private const int Zellenzahl = 20;
 
     private readonly HauptModell _haupt;
+    private readonly AnlageModell _anlage;
     private readonly Geraetezugang _zugang;
     private readonly TimeSpan _takt;
     private readonly CancellationTokenSource _ende = new();
@@ -23,6 +24,7 @@ public sealed partial class LiveModell : ObservableObject, IDisposable
     public LiveModell(HauptModell haupt, AnlageModell anlage, Geraetezugang zugang, TimeSpan? takt = null)
     {
         _haupt = haupt;
+        _anlage = anlage;
         _zugang = zugang;
         _takt = takt ?? TimeSpan.FromSeconds(5);
         var angaben = haupt.Dienste.Anlagen.Verbindungsangaben(anlage.Id);
@@ -55,6 +57,17 @@ public sealed partial class LiveModell : ObservableObject, IDisposable
 
     [ObservableProperty]
     public partial string Geraet { get; private set; } = "";
+
+    /// <summary>Leer, wenn das Gerät keine nennt.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HatSeriennummer))]
+    public partial string Seriennummer { get; private set; } = "";
+
+    public bool HatSeriennummer => Seriennummer.Length > 0;
+
+    /// <summary>Gesetzt, wenn die Werte vielleicht von einer anderen Anlage stammen.</summary>
+    [ObservableProperty]
+    public partial string? Seriennummerwarnung { get; private set; }
 
     [ObservableProperty]
     public partial string Zustand { get; private set; } = "";
@@ -130,7 +143,16 @@ public sealed partial class LiveModell : ObservableObject, IDisposable
                 }
                 catch (Exception e) when (e is VerbindungsFehler or SocketException)
                 {
-                    Unterbruch = HatWerte ? $"Verbindung unterbrochen. Die Werte sind von {Stand}." : null;
+                    if (HatWerte)
+                    {
+                        Unterbruch = $"Verbindung unterbrochen. Die Werte sind von {Stand}.";
+                    }
+                    else
+                    {
+                        Hilfe = new Hilfe(e is VerbindungsFehler
+                            ? "Das Gerät meldet sich, liefert aber keine Live-Werte."
+                            : "Windows erlaubt gerade keinen Zugriff auf das Netz.", []);
+                    }
                 }
 
                 // Danach neu verbinden, solange die Seite offen ist.
@@ -177,6 +199,8 @@ public sealed partial class LiveModell : ObservableObject, IDisposable
         Unterbruch = null;
         Stand = _haupt.Dienste.Jetzt.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
         Geraet = $"{geraet.LeistungKw?.ToString("0.#", CultureInfo.InvariantCulture)}\u00a0kW";
+        Seriennummer = geraet.Seriennummer;
+        Seriennummerwarnung = Seriennummern.Warnung(_anlage.Seriennummer, geraet.Seriennummer);
         Zustand = w.Zustand switch
         {
             Betriebszustand.Normal => "In Betrieb",

@@ -26,9 +26,10 @@ public sealed class LiveModellTests : IDisposable
         return r;
     }
 
-    private LiveModell Oeffne(DeyeAttrappe geraet, bool bekannt = true)
+    private LiveModell Oeffne(DeyeAttrappe geraet, bool bekannt = true, string seriennummer = "")
     {
         var anlage = _t.Oeffne(_t.Lege());
+        anlage.Seriennummer = seriennummer;
         var zugang = AuslesenModellTests.Zugang(modbus: geraet);
         if (bekannt)
         {
@@ -81,6 +82,47 @@ public sealed class LiveModellTests : IDisposable
 
         geraet.Sende = antwort => [antwort];
         await Bis(() => m.Unterbruch is null);
+    }
+
+    // Das Gerät meldet sich, beantwortet aber keine Live-Register. Das darf nicht ewig nach Verbinden aussehen.
+    [Fact]
+    public async Task Stumme_Live_Register_zeigen_Hilfe_und_es_versucht_weiter()
+    {
+        await using var geraet = new DeyeAttrappe(false, Mittag());
+        ushort[] live = [500, 588, 625, 653, 672, 690];
+        geraet.Sende = antwort => live.Contains(Start(geraet)) ? [] : [antwort];
+        using var m = Oeffne(geraet);
+
+        await Bis(() => m.Hilfe is not null);
+
+        Assert.False(m.Verbindet);
+        Assert.Contains("keine Live-Werte", m.Hilfe!.Meldung);
+        geraet.Sende = antwort => [antwort];
+        await Bis(() => m.HatWerte);
+        Assert.Null(m.Hilfe);
+    }
+
+    private static ushort Start(DeyeAttrappe geraet) =>
+        geraet.Anfragen.Last() is var a ? (ushort)((a[1] << 8) | a[2]) : default;
+
+    [Theory]
+    [InlineData("ANDERE-1", true)]
+    [InlineData(" test000001", false)]
+    [InlineData("", false)]
+    public async Task Zeigt_die_Seriennummer_und_warnt_beim_falschen_Geraet(string nummer, bool warnt)
+    {
+        await using var geraet = new DeyeAttrappe(false, Mittag());
+        using var m = Oeffne(geraet, seriennummer: nummer);
+
+        await Bis(() => m.HatWerte);
+
+        Assert.Equal("TEST000001", m.Seriennummer);
+        Assert.Equal(warnt, m.Seriennummerwarnung is not null);
+        if (warnt)
+        {
+            Assert.Contains("TEST000001", m.Seriennummerwarnung);
+            Assert.Contains("ANDERE-1", m.Seriennummerwarnung);
+        }
     }
 
     // Fehlende Werte dürfen nie als 0 erscheinen.

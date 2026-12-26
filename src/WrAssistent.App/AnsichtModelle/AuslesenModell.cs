@@ -135,6 +135,14 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
 
     public bool HatGeraet => Geraetename is not null;
 
+    /// <summary>Das Gerät meldet eine andere Seriennummer als die Anlage. Bis das geklärt ist, wird nichts übernommen.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FalschesGeraet))]
+    [NotifyCanExecuteChangedFor(nameof(UebernehmenCommand), nameof(EckdatenAnpassenCommand))]
+    public partial string? Seriennummerwarnung { get; private set; }
+
+    public bool FalschesGeraet => Seriennummerwarnung is not null;
+
     [ObservableProperty]
     public partial string Geraetezusatz { get; private set; } = "";
 
@@ -229,13 +237,52 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
     [RelayCommand]
     private void Abbrechen() => _lauf?.Cancel();
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(GehoertZurAnlage))]
     private void EckdatenAnpassen()
     {
         if (_auslesung?.Geraet.ModellId is { } id)
         {
             _anlage.Modelle.First(w => w.Id == id).Gewaehlt = true;
+            Verglichen = false;
             ZeigeWerte();
+            MeldeSpeicherfehler();
+        }
+    }
+
+    private bool GehoertZurAnlage => !FalschesGeraet;
+
+    /// <summary>Die Nummer bei der Anlage war falsch abgeschrieben, das Gerät ist das richtige.</summary>
+    [RelayCommand]
+    private void SeriennummerBerichtigen() => BestaetigeGeraet(ersetzt: false);
+
+    /// <summary>Hier steht jetzt ein anderes Gerät. Auch die Firmware bei der Anlage gehört zum alten.</summary>
+    [RelayCommand]
+    private void GeraetErsetzt() => BestaetigeGeraet(ersetzt: true);
+
+    private void BestaetigeGeraet(bool ersetzt)
+    {
+        if (_auslesung?.Geraet is not { } geraet)
+        {
+            return;
+        }
+
+        _anlage.Seriennummer = geraet.Seriennummer;
+        if (ersetzt)
+        {
+            _anlage.Firmware = geraet.Firmware;
+        }
+
+        _anlage.UebernimmEingaben();
+        Seriennummerwarnung = null;
+        MeldeSpeicherfehler();
+    }
+
+    // Der Fehler selbst steht nur auf der Seite «Anlage».
+    private void MeldeSpeicherfehler()
+    {
+        if (_anlage.Speicherfehler is { } fehler)
+        {
+            _haupt.Meldung = $"Die Anlage: {fehler}";
         }
     }
 
@@ -243,9 +290,21 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
     private void Uebernehmen()
     {
         var gewaehlt = Zeilen.Where(z => z is { Uebernehmen: true, Wert: not null }).ToList();
+        var unklar = Zeilen.Where(z => z.Unklar).ToList();
+        IReadOnlyList<Lesezeile> alt;
+        Uebernommen = null;
         try
         {
             var bisher = _haupt.Dienste.Anlagen.Istwerte(_anlage.Id).ToDictionary(i => i.SollwertId, i => i.Wert);
+            alt = [.. Zeilen.Where(z => z.Zustand == Lesezustand.NichtGelesen && bisher.ContainsKey(z.SollwertId))];
+
+            // Zuerst löschen: Scheitert danach etwas, steht wenigstens kein überholter Wert mehr als geprüft da.
+            foreach (var zeile in unklar)
+            {
+                _haupt.Dienste.Entscheide.SetzeZurueck(_anlage.Id, zeile.SollwertId);
+                _haupt.Dienste.Anlagen.LoescheIstwert(_anlage.Id, zeile.SollwertId);
+            }
+
             foreach (var zeile in gewaehlt)
             {
                 if (bisher.GetValueOrDefault(zeile.SollwertId) != zeile.Wert)
@@ -276,8 +335,28 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
         }
 
         _anlage.UebernimmEingaben();
-        _anlage.Aktualisiere();
-        Uebernommen = gewaehlt.Count == 1 ? "1 Wert übernommen." : $"{gewaehlt.Count} Werte übernommen.";
+        MeldeSpeicherfehler();
+        try
+        {
+            _anlage.Aktualisiere();
+        }
+        catch (Exception e) when (HauptModell.IstSpeicherfehler(e))
+        {
+            _haupt.Meldung = $"Die gespeicherten Werte lassen sich nicht lesen: {e.Message}";
+        }
+
+        Uebernommen = string.Join(" ", new[]
+        {
+            gewaehlt.Count == 1 ? "1 Wert übernommen." : $"{gewaehlt.Count} Werte übernommen.",
+            unklar.Count == 0 ? "" : $"Kein eindeutiger Wert, gilt als nicht geprüft: {Namen(unklar)}.",
+            alt.Count == 0 ? "" : $"Nicht gelesen, der alte Wert bleibt: {Namen(alt)}.",
+        }.Where(t => t.Length > 0));
+
+        // Die Hinweise zu den gespeicherten Werten stimmen nicht mehr. Die Auswahl bleibt.
+        ZeigeWerte(gewaehlt.Select(z => z.SollwertId).ToHashSet());
+
+        // «A» oder «Batt» ist erst mit der Seite eindeutig.
+        static string Namen(IEnumerable<Lesezeile> zeilen) => string.Join("; ", zeilen.Select(z => $"{z.Seite}, {z.Feld}"));
     }
 
     /// <summary>Wo der Testbericht liegt, oder warum er nicht gespeichert ist.</summary>
@@ -306,7 +385,7 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
         }
     }
 
-    private bool KannUebernehmen => !Laeuft && Verglichen && HatZeilen;
+    private bool KannUebernehmen => !Laeuft && Verglichen && HatZeilen && !FalschesGeraet;
 
     [RelayCommand]
     private void ZurPruefung() => _haupt.OeffneReiter(ReiterId.Pruefung);
@@ -353,6 +432,7 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
         Treffer = [];
         Geraetename = null;
         Geraetezusatz = "";
+        Seriennummerwarnung = null;
         Modellkonflikt = null;
         Zeilen = [];
         Zusammenfassung = "";
@@ -485,7 +565,30 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
         FormularOffen |= hilfe.Tipps.Any(t => t.Feld is not null);
     }
 
-    private void ZeigeWerte()
+    // Der Vergleich am Display galt für die Auswahl von vorhin.
+    partial void OnZeilenChanged(IReadOnlyList<Lesezeile> value)
+    {
+        foreach (var zeile in value)
+        {
+            zeile.PropertyChanged += (_, e) => Verglichen &= e.PropertyName != nameof(Lesezeile.Uebernehmen);
+        }
+    }
+
+    /// <param name="auswahl">Die angewählten Zeilen. Ohne sie wählt die App vor.</param>
+    private void ZeigeWerte(IReadOnlySet<string>? auswahl = null)
+    {
+        try
+        {
+            BaueWerte(auswahl);
+        }
+        catch (Exception e) when (HauptModell.IstSpeicherfehler(e))
+        {
+            Zeilen = [];
+            _haupt.Meldung = $"Die gespeicherten Werte lassen sich nicht lesen: {e.Message}";
+        }
+    }
+
+    private void BaueWerte(IReadOnlySet<string>? auswahl)
     {
         if (_auslesung is not { Geraet: { ModellId: { } id } geraet } auslesung)
         {
@@ -498,6 +601,8 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
             geraet.ModellVonHand ? "Modell von Hand gewählt" : "",
             geraet.Seriennummer.Length > 0 ? $"Seriennummer {geraet.Seriennummer}" : "",
         }.Where(t => t.Length > 0));
+
+        Seriennummerwarnung = Seriennummern.Warnung(_anlage.Seriennummer, geraet.Seriennummer);
 
         var modul = _haupt.Dienste.Modul;
         var eckdaten = _anlage.Eckdaten;
@@ -525,7 +630,8 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
         // In der Reihenfolge der Menüs, damit man am Display von oben nach unten vergleichen kann.
         Zeilen = [.. auslesung.Werte.OrderBy(w => orte.Keys.ToList().IndexOf(w.SollwertId)).Select(Baue)];
         Zusammenfassung = Fasse(Zeilen.Count(z => z.WeichtAb),
-            Zeilen.Count(z => z.Zustand is Lesezustand.KeinVergleich or Lesezustand.NichtGelesen));
+            Zeilen.Count(z => z.Zustand is Lesezustand.KeinVergleich or Lesezustand.NichtDeutbar
+                or Lesezustand.NichtGelesen));
         VonHand = string.Join("; ", orte
             .Where(o => Registerkarte.Eingebettet.VonHand.Contains(o.Key) && o.Key != Inbetriebnahme)
             .GroupBy(o => o.Value.Seite)
@@ -537,18 +643,37 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
             var ziel = soll.GetValueOrDefault(w.SollwertId);
             var bestaetigt = ziel is { Wert: not null, Status: RegelStatus.Bestaetigt };
             var zustand = w.Stand == Lesestand.Uneinheitlich ? Lesezustand.Uneinheitlich
+                : w.Stand == Lesestand.NichtDeutbar ? Lesezustand.NichtDeutbar
                 : wert is null ? Lesezustand.NichtGelesen
                 : abweichend.Contains(w.SollwertId) ? Lesezustand.Abweichung
                 : ungeprueft.Contains(w.SollwertId) || !bestaetigt ? Lesezustand.KeinVergleich
                 : Lesezustand.Stimmt;
-            var vonHand = erfasst.GetValueOrDefault(w.SollwertId) is { Herkunft: Herkunft.Abgetippt } ist
-                && ist.Wert != wert ? ist.Wert : null;
+            var ist = erfasst.GetValueOrDefault(w.SollwertId);
+            var vonHand = ist is { Herkunft: Herkunft.Abgetippt } && ist.Wert != wert;
             var (seite, feld) = orte.GetValueOrDefault(w.SollwertId, ("", w.SollwertId));
             return new Lesezeile(w.SollwertId, feld, seite, wert,
                 wert is null ? "–" : Anzeige.Wert(wert, w.Einheit),
                 bestaetigt ? Anzeige.Wert(ziel!.Wert!, ziel.Einheit) : "offen", zustand,
-                vonHand is null ? w.Hinweis : $"Von Hand erfasst: {Anzeige.Wert(vonHand, w.Einheit)}",
-                uebernehmen: wert is not null && vonHand is null);
+                string.Join("\n", new[] { w.Hinweis, Bisher(w, ist, vonHand) }.Where(t => t.Length > 0)),
+                uebernehmen: wert is not null && (auswahl?.Contains(w.SollwertId) ?? !vonHand));
+        }
+
+        // Was schon gespeichert ist und was beim Übernehmen damit geschieht.
+        static string Bisher(Lesewert w, Istwert? ist, bool vonHand)
+        {
+            if (ist is null || (w.Stand == Lesestand.Gelesen && !vonHand))
+            {
+                return "";
+            }
+
+            var text = $"{(vonHand ? "Von Hand erfasst" : "Früher ausgelesen")}: {Anzeige.Wert(ist.Wert, w.Einheit)}";
+            return w.Stand switch
+            {
+                Lesestand.Gelesen => text,
+                Lesestand.NichtGelesen =>
+                    $"{text}. Alter Wert vom {ist.Zeit.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)}, er bleibt gespeichert.",
+                _ => $"{text}. Wird beim Übernehmen gelöscht, der Wert gilt dann als nicht geprüft.",
+            };
         }
     }
 

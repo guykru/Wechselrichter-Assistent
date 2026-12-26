@@ -78,8 +78,9 @@ public sealed class LeseansichtenTests
         Testumgebung.Ruhe();
         fenster.Finde<Button>("Uebernehmen").Command!.Execute(null);
         Testumgebung.Ruhe();
-        Assert.Contains("14 Werte übernommen.", fenster.Texte());
+        Assert.Contains(fenster.Texte(), text => text.StartsWith("14 Werte übernommen. "));
         Assert.Equal(14, t.Speicher.Istwerte(anlage.Id).Count);
+        Halte(fenster, "auslesen-uebernommen");
     }
 
     [AvaloniaTheory]
@@ -101,6 +102,67 @@ public sealed class LeseansichtenTests
         Testumgebung.Ruhe();
 
         Assert.True(fenster.Finde<TextBox>("LoggerSeriennummer").IsFocused);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1360, 900)]
+    [InlineData(1024, 640)]
+    public async Task Falsches_Geraet_warnt_auf_beiden_Seiten(int breite, int hoehe)
+    {
+        await using var geraet = new DeyeAttrappe(false, LiveModellTests.Mittag());
+        geraet.Register[170] = 5;
+        geraet.Gesperrt.Add(340);
+        using var t = new Testumgebung(zugang: AuslesenModellTests.Zugang(modbus: geraet));
+        var anlage = t.Lege(Fuenfzehn);
+        foreach (var (id, wert) in new[] { ("nutzungszeiten.soc", "12"), ("solar.max", "14500") })
+        {
+            t.Speicher.SpeichereIstwert(new(anlage.Id, id, wert, t.Haupt.Dienste.Jetzt, Daten.Herkunft.Abgetippt));
+        }
+
+        t.Oeffne(anlage).Seriennummer = "TEST000002";
+        t.Haupt.OeffneReiter(ReiterId.Auslesen);
+        var fenster = t.Zeige(breite, hoehe);
+        var modell = (AuslesenModell)t.Haupt.Inhalt!;
+        fenster.Finde<Button>("Suchen").Command!.Execute(null);
+        await Bis(() => modell.HatZeilen && !modell.Laeuft);
+
+        Assert.Contains("TEST000002", fenster.Finde<TextBlock>("Seriennummerwarnung").Text);
+        modell.Verglichen = true;
+        Testumgebung.Ruhe();
+        Assert.False(fenster.Finde<Button>("Uebernehmen").IsEffectivelyEnabled);
+        Halte(fenster, "auslesen-falsches-geraet");
+
+        t.Haupt.OeffneReiter(ReiterId.Live);
+        var live = (LiveModell)t.Haupt.Inhalt!;
+        await Bis(() => live.HatWerte);
+        Assert.Contains("TEST000002", fenster.Finde<TextBlock>("Seriennummerwarnung").Text);
+        Halte(fenster, "live-falsches-geraet");
+        t.Haupt.OeffneReiter(ReiterId.Auslesen);
+        await live.Lauf.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+    }
+
+    [AvaloniaFact]
+    public async Task Live_ohne_Antwort_zeigt_Hilfe()
+    {
+        await using var geraet = new DeyeAttrappe(false, LiveModellTests.Mittag());
+        ushort[] register = [500, 588, 625, 653, 672, 690];
+        foreach (var r in register)
+        {
+            geraet.Stumm.Add(r);
+        }
+
+        using var t = new Testumgebung(zugang: AuslesenModellTests.Zugang(modbus: geraet));
+        var anlage = t.Lege(Fuenfzehn);
+        t.Speicher.MerkeVerbindung(anlage.Id, new Verbindungsangaben(IPAddress.Loopback));
+        t.Oeffne(anlage);
+        t.Haupt.OeffneReiter(ReiterId.Live);
+        var fenster = t.Zeige();
+        var modell = (LiveModell)t.Haupt.Inhalt!;
+        await Bis(() => modell.Hilfe is not null);
+        Halte(fenster, "live-hilfe");
+
+        t.Haupt.OeffneReiter(ReiterId.Anlage);
+        await modell.Lauf.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
     }
 
     [AvaloniaFact]
