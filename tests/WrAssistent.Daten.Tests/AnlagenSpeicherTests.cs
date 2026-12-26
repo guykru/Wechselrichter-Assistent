@@ -329,6 +329,71 @@ public sealed class AnlagenSpeicherTests : IDisposable
     }
 
     [Fact]
+    public void Schritt_bestaetigen_speichert_alles_zusammen()
+    {
+        var anlage = Gespeichert();
+        _speicher.SpeichereIstwert(Ist(anlage.Id, "alt"));
+        Istwert[] werte = [Ist(anlage.Id, "43.6"), Ist(anlage.Id, "100", "strom")];
+        Entscheidung[] entscheide =
+        [
+            new(anlage.Id, "spannung", Entscheid.Angenommen, ""), new(anlage.Id, "strom", Entscheid.Abgelehnt, "Grund"),
+        ];
+
+        _speicher.BestaetigeSchritt(anlage.Id, "batterie", werte, entscheide);
+        _speicher.BestaetigeSchritt(anlage.Id, "netz", [], []);
+
+        Assert.Equal(werte, _speicher.Istwerte(anlage.Id));
+        Assert.Equal(entscheide, _speicher.Entscheidungen(anlage.Id));
+        Assert.Equal(2, _speicher.Schritte(anlage.Id).Count(s => s.Value == Schrittstand.Erledigt));
+    }
+
+    [Theory]
+    [InlineData("Ablehnung ohne Begründung")]
+    [InlineData("Istwert einer anderen Anlage")]
+    [InlineData("Entscheidung einer anderen Anlage")]
+    [InlineData("Datenbank lehnt den letzten Wert ab")]
+    public void Gescheiterte_Bestaetigung_hinterlaesst_nichts(string fall)
+    {
+        var anlage = Gespeichert();
+        var andere = Gespeichert("andere");
+        _speicher.SpeichereIstwert(Ist(anlage.Id, "alt"));
+        _speicher.SetzeSchritt(anlage.Id, "batterie", Schrittstand.Spaeter);
+        List<Istwert> werte = [Ist(anlage.Id, "neu"), Ist(anlage.Id, "neu", "strom")];
+        List<Entscheidung> entscheide = [new(anlage.Id, "spannung", Entscheid.Angenommen, "")];
+        switch (fall)
+        {
+            case "Ablehnung ohne Begründung":
+                entscheide.Add(new(anlage.Id, "strom", Entscheid.Abgelehnt, " "));
+                break;
+            case "Istwert einer anderen Anlage":
+                werte.Add(Ist(andere.Id, "neu"));
+                break;
+            case "Entscheidung einer anderen Anlage":
+                entscheide.Add(new(andere.Id, "strom", Entscheid.Angenommen, ""));
+                break;
+            default:
+                werte.Add(Ist(anlage.Id, "neu", "x") with { Herkunft = (Herkunft)7 });
+                break;
+        }
+
+        void Versuch() => _speicher.BestaetigeSchritt(anlage.Id, "batterie", werte, entscheide);
+        if (fall.StartsWith("Datenbank", StringComparison.Ordinal))
+            Assert.Throws<SqliteException>(Versuch);
+        else
+            Assert.Throws<ArgumentException>(Versuch);
+
+        Assert.Equal(Ist(anlage.Id, "alt"), Assert.Single(_speicher.Istwerte(anlage.Id)));
+        Assert.Empty(_speicher.Entscheidungen(anlage.Id));
+        Assert.Empty(_speicher.Istwerte(andere.Id));
+        Assert.Empty(_speicher.Entscheidungen(andere.Id));
+        Assert.Equal(Schrittstand.Spaeter, _speicher.Schritte(anlage.Id)["batterie"]);
+    }
+
+    [Fact]
+    public void Bestaetigung_zu_unbekannter_Anlage_wird_abgewiesen() =>
+        Assert.Throws<AnlageUnbekannt>(() => _speicher.BestaetigeSchritt(Guid.NewGuid(), "batterie", [], []));
+
+    [Fact]
     public void Einstellungen_speichern_und_lesen()
     {
         var einstellungen = new Einstellungen(_db);

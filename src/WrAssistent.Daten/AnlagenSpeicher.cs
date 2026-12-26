@@ -74,10 +74,32 @@ public class AnlagenSpeicher(Datenbank db)
     public string Bemerkung(Guid anlageId) => Lies(z => z.GetString(0),
         "SELECT bemerkung FROM anlagen WHERE id = $id", ("$id", Text(anlageId))).SingleOrDefault() ?? "";
 
-    public void SetzeSchritt(Guid anlageId, string schrittId, Schrittstand stand) => SchreibeZurAnlage(anlageId,
-        "INSERT INTO schritte (anlage_id, schritt_id, stand) VALUES ($anlage, $schritt, $stand) " +
-        "ON CONFLICT (anlage_id, schritt_id) DO UPDATE SET stand = excluded.stand",
-        ("$anlage", Text(anlageId)), ("$schritt", schrittId), ("$stand", stand.ToString()));
+    public void SetzeSchritt(Guid anlageId, string schrittId, Schrittstand stand) =>
+        SchreibeZurAnlage(anlageId, t => Schreibe(t, anlageId, schrittId, stand));
+
+    /// <summary>
+    /// Speichert Werte und Entscheidungen eines Schritts und setzt ihn auf «Erledigt», alles oder nichts.
+    /// </summary>
+    /// <exception cref="ArgumentException">Eine Ablehnung ohne Begründung, oder etwas gehört zu einer anderen
+    /// Anlage.</exception>
+    /// <exception cref="AnlageUnbekannt"/>
+    public void BestaetigeSchritt(Guid anlageId, string schrittId, IReadOnlyList<Istwert> istwerte,
+        IReadOnlyList<Entscheidung> entscheidungen)
+    {
+        if (istwerte.Any(w => w.AnlageId != anlageId) || entscheidungen.Any(e => e.AnlageId != anlageId))
+            throw new ArgumentException("Alle Werte und Entscheidungen müssen zur selben Anlage gehören.");
+        foreach (var entscheidung in entscheidungen)
+            Pruefe(entscheidung);
+
+        SchreibeZurAnlage(anlageId, t =>
+        {
+            foreach (var wert in istwerte)
+                Schreibe(t, wert);
+            foreach (var entscheidung in entscheidungen)
+                Schreibe(t, entscheidung);
+            Schreibe(t, anlageId, schrittId, Schrittstand.Erledigt);
+        });
+    }
 
     public IReadOnlyDictionary<string, Schrittstand> Schritte(Guid anlageId) => Lies(
             z => (Id: z.GetString(0), Stand: Enum.Parse<Schrittstand>(z.GetString(1))),
@@ -85,13 +107,7 @@ public class AnlagenSpeicher(Datenbank db)
             ("$anlage", Text(anlageId)))
         .ToDictionary(s => s.Id, s => s.Stand);
 
-    public void SpeichereIstwert(Istwert w) => SchreibeZurAnlage(w.AnlageId,
-        "INSERT INTO istwerte (anlage_id, sollwert_id, wert, zeit, herkunft) " +
-        "VALUES ($anlage, $sollwert, $wert, $zeit, $herkunft) " +
-        "ON CONFLICT (anlage_id, sollwert_id) DO UPDATE SET " +
-        "wert = excluded.wert, zeit = excluded.zeit, herkunft = excluded.herkunft",
-        ("$anlage", Text(w.AnlageId)), ("$sollwert", w.SollwertId), ("$wert", w.Wert), ("$zeit", Text(w.Zeit)),
-        ("$herkunft", w.Herkunft.ToString()));
+    public void SpeichereIstwert(Istwert w) => SchreibeZurAnlage(w.AnlageId, t => Schreibe(t, w));
 
     /// <summary>Der Wert gilt wieder als nicht abgelesen. Fehlt er schon, geschieht nichts.</summary>
     public void LoescheIstwert(Guid anlageId, string sollwertId) => Schreibe(
@@ -106,16 +122,8 @@ public class AnlagenSpeicher(Datenbank db)
 
     public void SpeichereEntscheidung(Entscheidung e)
     {
-        if (e.Entscheid == Entscheid.Abgelehnt && string.IsNullOrWhiteSpace(e.Begruendung))
-            throw new ArgumentException("Eine Ablehnung braucht eine Begründung.", nameof(e));
-
-        SchreibeZurAnlage(e.AnlageId,
-            "INSERT INTO entscheidungen (anlage_id, sollwert_id, entscheid, begruendung) " +
-            "VALUES ($anlage, $sollwert, $entscheid, $begruendung) " +
-            "ON CONFLICT (anlage_id, sollwert_id) DO UPDATE SET " +
-            "entscheid = excluded.entscheid, begruendung = excluded.begruendung",
-            ("$anlage", Text(e.AnlageId)), ("$sollwert", e.SollwertId),
-            ("$entscheid", e.Entscheid.ToString()), ("$begruendung", e.Begruendung));
+        Pruefe(e);
+        SchreibeZurAnlage(e.AnlageId, t => Schreibe(t, e));
     }
 
     public IReadOnlyList<Entscheidung> Entscheidungen(Guid anlageId) => Lies(
@@ -124,7 +132,7 @@ public class AnlagenSpeicher(Datenbank db)
         ("$anlage", Text(anlageId)));
 
     /// <summary>Ersetzt die bisherigen Verbindungsdaten der Anlage als Ganzes, auch mit null.</summary>
-    public void SpeichereVerbindung(Verbindungsdaten v) => SchreibeZurAnlage(v.AnlageId,
+    public void SpeichereVerbindung(Verbindungsdaten v) => SchreibeZurAnlage(v.AnlageId, t => t.Fuehre(
         "INSERT INTO verbindungen (anlage_id, ip_adresse, logger_seriennummer, modbus_adresse, verbindungsart, " +
         "logger_firmware, modell_id) VALUES ($anlage, $ip, $logger, $modbus, $art, $firmware, $modell) " +
         "ON CONFLICT (anlage_id) DO UPDATE SET ip_adresse = excluded.ip_adresse, " +
@@ -133,7 +141,7 @@ public class AnlagenSpeicher(Datenbank db)
         "modell_id = excluded.modell_id",
         ("$anlage", Text(v.AnlageId)), ("$ip", v.IpAdresse), ("$logger", v.LoggerSeriennummer),
         ("$modbus", v.ModbusAdresse), ("$art", v.Verbindungsart?.ToString()), ("$firmware", v.LoggerFirmware),
-        ("$modell", v.ModellId));
+        ("$modell", v.ModellId)));
 
     /// <summary>null, wenn zu dieser Anlage noch keine Verbindungsdaten gespeichert sind.</summary>
     public Verbindungsdaten? Verbindung(Guid anlageId) => Lies(
@@ -165,12 +173,43 @@ public class AnlagenSpeicher(Datenbank db)
     private void Schreibe(string sql, params (string, object?)[] werte) =>
         db.Transaktion(t => t.Fuehre(sql, werte));
 
-    private void SchreibeZurAnlage(Guid anlageId, string sql, params (string, object?)[] werte)
+    private static void Pruefe(Entscheidung e)
+    {
+        if (e.Entscheid == Entscheid.Abgelehnt && string.IsNullOrWhiteSpace(e.Begruendung))
+            throw new ArgumentException("Eine Ablehnung braucht eine Begründung.", nameof(e));
+    }
+
+    private static void Schreibe(SqliteTransaction t, Guid anlageId, string schrittId, Schrittstand stand) => t.Fuehre(
+        "INSERT INTO schritte (anlage_id, schritt_id, stand) VALUES ($anlage, $schritt, $stand) " +
+        "ON CONFLICT (anlage_id, schritt_id) DO UPDATE SET stand = excluded.stand",
+        ("$anlage", Text(anlageId)), ("$schritt", schrittId), ("$stand", stand.ToString()));
+
+    private static void Schreibe(SqliteTransaction t, Istwert w) => t.Fuehre(
+        "INSERT INTO istwerte (anlage_id, sollwert_id, wert, zeit, herkunft) " +
+        "VALUES ($anlage, $sollwert, $wert, $zeit, $herkunft) " +
+        "ON CONFLICT (anlage_id, sollwert_id) DO UPDATE SET " +
+        "wert = excluded.wert, zeit = excluded.zeit, herkunft = excluded.herkunft",
+        ("$anlage", Text(w.AnlageId)), ("$sollwert", w.SollwertId), ("$wert", w.Wert), ("$zeit", Text(w.Zeit)),
+        ("$herkunft", w.Herkunft.ToString()));
+
+    private static void Schreibe(SqliteTransaction t, Entscheidung e) => t.Fuehre(
+        "INSERT INTO entscheidungen (anlage_id, sollwert_id, entscheid, begruendung) " +
+        "VALUES ($anlage, $sollwert, $entscheid, $begruendung) " +
+        "ON CONFLICT (anlage_id, sollwert_id) DO UPDATE SET " +
+        "entscheid = excluded.entscheid, begruendung = excluded.begruendung",
+        ("$anlage", Text(e.AnlageId)), ("$sollwert", e.SollwertId),
+        ("$entscheid", e.Entscheid.ToString()), ("$begruendung", e.Begruendung));
+
+    private void SchreibeZurAnlage(Guid anlageId, Action<SqliteTransaction> arbeit)
     {
         const int Fremdschluessel = 787; // SQLITE_CONSTRAINT_FOREIGNKEY
         try
         {
-            Schreibe(sql, werte);
+            db.Transaktion(t =>
+            {
+                arbeit(t);
+                return true;
+            });
         }
         catch (SqliteException e) when (e.SqliteExtendedErrorCode == Fremdschluessel)
         {
