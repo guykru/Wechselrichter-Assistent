@@ -16,6 +16,8 @@ public static class ReiterId
     public const string Einrichtung = "einrichtung";
     public const string Protokoll = "protokoll";
     public const string Pruefung = "pruefung";
+    public const string Auslesen = "auslesen";
+    public const string Live = "live";
 }
 
 /// <summary>Ein Eintrag in der Kopfzeile.</summary>

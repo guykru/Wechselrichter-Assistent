@@ -6,6 +6,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../Gemeinsam/DeyeAttrappe.cs" />
+    <Compile Include="../WrAssistent.DeyeLesen.Tests/Beispiel.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../src/WrAssistent.App/WrAssistent.App.csproj" />
   </ItemGroup>
 

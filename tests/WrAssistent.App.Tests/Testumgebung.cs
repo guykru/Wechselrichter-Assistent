@@ -21,13 +21,14 @@ public sealed class Testumgebung : IDisposable
     private readonly IPasswortTresor _tresor;
 
     /// <param name="mitEinrichtung">Falsch: nur Startseite und Eckdaten, wie in einer App ohne diese Reiter.</param>
-    public Testumgebung(bool mitEinrichtung = true, TimeProvider? uhr = null, IPasswortTresor? tresor = null)
+    public Testumgebung(bool mitEinrichtung = true, TimeProvider? uhr = null, IPasswortTresor? tresor = null,
+        Geraetezugang? zugang = null)
     {
         _uhr = uhr;
         // Nie der echte Tresor von Windows, sonst hinge ein Test am anderen.
         _tresor = tresor ?? new Testtresor();
         Register = mitEinrichtung
-            ? Registrierung.Standard()
+            ? Registrierung.Standard(zugang)
             : new Ansichtsregister()
                 .Bereich<StartModell, StartAnsicht>(BereichId.Anlagen, "Anlagen", 10, h => new StartModell(h))
                 .Reiter<AnlageModell, AnlageAnsicht>(ReiterId.Anlage, "Anlage", 10, (_, a) => a);

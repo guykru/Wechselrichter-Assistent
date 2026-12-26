@@ -101,4 +101,14 @@ public class VerbindungshilfeTests
         Assert.Equal("Das gewählte Modell passt nicht zu dem, was das Gerät meldet.",
             Verbindungshilfe.Rate(Fund(false, true), new(ModellId: "lv-15"),
                 geraet: new(Batterieart.Hochvolt, null, null, "", "")).Meldung);
+
+    // Dort ist kein Gerät. Das ist etwas anderes als ein Logger, der den Zugriff sperrt.
+    [Fact]
+    public void Unter_der_eingegebenen_Adresse_antwortet_nichts()
+    {
+        var hilfe = Verbindungshilfe.Rate(null, new(IPAddress.Loopback));
+
+        Assert.Equal("Unter dieser Adresse antwortet kein Logger.", hilfe.Meldung);
+        Assert.Contains(Angabe.IpAdresse, Felder(hilfe));
+    }
 }
