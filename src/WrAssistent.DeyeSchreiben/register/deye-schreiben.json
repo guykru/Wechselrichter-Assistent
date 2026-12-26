@@ -1,0 +1,23 @@
+{
+  "version": "0.1",
+  "register": [
+    {"id": "batterie.kapazitaet", "start": 102, "anzahl": 1, "einheit": "Ah", "min": 1, "max": 2000, "quellen": [{"dokument": "Deye-Protokoll V100 vom 16.09.2020", "stelle": "Register 102"}, {"dokument": "ha-solarman deye_p3", "stelle": "Register 102"}, {"dokument": "deye-controller 0.2.4", "stelle": "Register 102"}]},
+    {"id": "batterie.ladestrom", "start": 108, "anzahl": 1, "einheit": "A", "min": 0, "strom": "laden", "quellen": [{"dokument": "Deye-Protokoll V100 vom 16.09.2020", "stelle": "Register 108"}, {"dokument": "ha-solarman deye_p3", "stelle": "Register 108"}, {"dokument": "deye-controller 0.2.4", "stelle": "Register 108"}]},
+    {"id": "batterie.entladestrom", "start": 109, "anzahl": 1, "einheit": "A", "min": 0, "strom": "entladen", "quellen": [{"dokument": "Deye-Protokoll V100 vom 16.09.2020", "stelle": "Register 109"}, {"dokument": "ha-solarman deye_p3", "stelle": "Register 109"}, {"dokument": "deye-controller 0.2.4", "stelle": "Register 109"}]},
+    {"id": "batterie.schwach", "start": 117, "anzahl": 1, "einheit": "%", "min": 0, "max": 100, "quellen": [{"dokument": "Deye-Protokoll V100 vom 16.09.2020", "stelle": "Register 117"}, {"dokument": "ha-solarman deye_p3", "stelle": "Register 117"}, {"dokument": "deye-controller 0.2.4", "stelle": "Register 117"}]},
+    {"id": "netzladung.strom.betrieb", "start": 128, "anzahl": 1, "einheit": "A", "min": 0, "strom": "laden", "quellen": [{"dokument": "Deye-Protokoll V100 vom 16.09.2020", "stelle": "Register 128"}, {"dokument": "ha-solarman deye_p3", "stelle": "Register 128"}, {"dokument": "deye-controller 0.2.4", "stelle": "Register 128"}]},
+    {"id": "netzladung.aktiv", "start": 130, "anzahl": 1, "min": 0, "max": 1, "texte": {"aus": 0, "ein": 1}, "quellen": [{"dokument": "Deye-Protokoll V100 vom 16.09.2020", "stelle": "Register 130"}, {"dokument": "ha-solarman deye_p3", "stelle": "Register 130"}, {"dokument": "deye-controller 0.2.4", "stelle": "Register 130"}]},
+    {"id": "solarverkauf", "start": 145, "anzahl": 1, "min": 0, "max": 1, "texte": {"aus": 0, "ein": 1}, "quellen": [{"dokument": "Deye-Protokoll V100 vom 16.09.2020", "stelle": "Register 145"}, {"dokument": "ha-solarman deye_p3", "stelle": "Register 145"}, {"dokument": "deye-controller 0.2.4", "stelle": "Register 145"}]},
+    {"id": "wochentage", "start": 146, "anzahl": 1, "min": 255, "max": 255, "maske": 255, "texte": {"alle ein": 255}, "quellen": [{"dokument": "Deye-Protokoll V100 vom 16.09.2020", "stelle": "Register 146"}, {"dokument": "ha-solarman deye_p3", "stelle": "Register 146"}, {"dokument": "deye-controller 0.2.4", "stelle": "Register 146"}]},
+    {"id": "nutzungszeiten.soc", "start": 166, "anzahl": 6, "einheit": "%", "min": 0, "max": 100, "maske": 255, "restMussNullSein": true, "quellen": [{"dokument": "Deye-Protokoll V100 vom 16.09.2020", "stelle": "Register 166 bis 171"}, {"dokument": "ha-solarman deye_p3", "stelle": "Register 166 bis 171"}, {"dokument": "deye-controller 0.2.4", "stelle": "Register 166 bis 171"}]},
+    {"id": "nutzungszeiten.netz", "start": 172, "anzahl": 6, "min": 1, "max": 1, "maske": 1, "texte": {"alle ein": 1}, "quellen": [{"dokument": "Deye-Protokoll V100 vom 16.09.2020", "stelle": "Register 172 bis 177"}, {"dokument": "ha-solarman deye_p3", "stelle": "Register 172 bis 177"}, {"dokument": "deye-controller 0.2.4", "stelle": "Register 172 bis 177"}]},
+    {"id": "solar.max", "start": 340, "anzahl": 1, "einheit": "W", "min": 1, "max": 32000, "quellen": [{"dokument": "ha-solarman deye_p3", "stelle": "Register 340"}, {"dokument": "Bericht zum SUN-8K-SG05LP3-EU-SM2, deye-modbus-ha Issue 7", "stelle": "mit 0x10 geschrieben und zurückgelesen"}]}
+  ],
+  "freigaben": [
+    {"modellId": "lv-15", "protokoll": null, "stand": "imTest", "sollwertIds": ["batterie.kapazitaet", "batterie.ladestrom", "batterie.entladestrom", "batterie.schwach", "netzladung.strom.betrieb", "netzladung.aktiv", "solarverkauf", "wochentage", "nutzungszeiten.soc", "nutzungszeiten.netz", "solar.max"], "beleg": "Plan Etappe 3, freigegeben am 26.12.2026. Schreibtest am Gerät ausstehend."}
+  ],
+  "batterien": [
+    {"typenschild": "SE-G5.1 Pro-B", "batterieId": "lv-5", "ladenJeModulA": 50, "entladenJeModulA": 50, "quelle": {"dokument": "Datenblatt SE-G5.1 Pro-B", "stelle": "empfohlener Strom"}},
+    {"typenschild": "SE-F16-A", "batterieId": "lv-16", "ladenJeModulA": 95, "entladenJeModulA": 157, "quelle": {"dokument": "deye.com, SE-F16-A", "stelle": "empfohlener Strom"}}
+  ]
+}
