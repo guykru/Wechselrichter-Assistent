@@ -22,6 +22,12 @@ public class AnlageUnbekannt(string meldung, Exception? ursache = null) : Except
 
 public record Entscheidung(Guid AnlageId, string SollwertId, Entscheid Entscheid, string Begruendung);
 
+public enum Verbindungsart { Automatisch, Solarman, ModbusTcp }
+
+/// <summary>Womit das Gerät einer Anlage zuletzt erreicht wurde. null heisst: nicht bekannt.</summary>
+public record Verbindungsdaten(Guid AnlageId, string? IpAdresse, long? LoggerSeriennummer, int? ModbusAdresse,
+    Verbindungsart? Verbindungsart, string? LoggerFirmware, string? ModellId);
+
 public class AnlagenSpeicher(Datenbank db)
 {
     public IReadOnlyList<Anlage> Alle() => Lies(LiesAnlage,
@@ -116,6 +122,31 @@ public class AnlagenSpeicher(Datenbank db)
         z => new Entscheidung(anlageId, z.GetString(0), Enum.Parse<Entscheid>(z.GetString(1)), z.GetString(2)),
         "SELECT sollwert_id, entscheid, begruendung FROM entscheidungen WHERE anlage_id = $anlage ORDER BY sollwert_id",
         ("$anlage", Text(anlageId)));
+
+    /// <summary>Ersetzt die bisherigen Verbindungsdaten der Anlage als Ganzes, auch mit null.</summary>
+    public void SpeichereVerbindung(Verbindungsdaten v) => SchreibeZurAnlage(v.AnlageId,
+        "INSERT INTO verbindungen (anlage_id, ip_adresse, logger_seriennummer, modbus_adresse, verbindungsart, " +
+        "logger_firmware, modell_id) VALUES ($anlage, $ip, $logger, $modbus, $art, $firmware, $modell) " +
+        "ON CONFLICT (anlage_id) DO UPDATE SET ip_adresse = excluded.ip_adresse, " +
+        "logger_seriennummer = excluded.logger_seriennummer, modbus_adresse = excluded.modbus_adresse, " +
+        "verbindungsart = excluded.verbindungsart, logger_firmware = excluded.logger_firmware, " +
+        "modell_id = excluded.modell_id",
+        ("$anlage", Text(v.AnlageId)), ("$ip", v.IpAdresse), ("$logger", v.LoggerSeriennummer),
+        ("$modbus", v.ModbusAdresse), ("$art", v.Verbindungsart?.ToString()), ("$firmware", v.LoggerFirmware),
+        ("$modell", v.ModellId));
+
+    /// <summary>null, wenn zu dieser Anlage noch keine Verbindungsdaten gespeichert sind.</summary>
+    public Verbindungsdaten? Verbindung(Guid anlageId) => Lies(
+        z => new Verbindungsdaten(anlageId,
+            z.IsDBNull(0) ? null : z.GetString(0),
+            z.IsDBNull(1) ? null : z.GetInt64(1),
+            z.IsDBNull(2) ? null : z.GetInt32(2),
+            z.IsDBNull(3) ? null : Enum.Parse<Verbindungsart>(z.GetString(3)),
+            z.IsDBNull(4) ? null : z.GetString(4),
+            z.IsDBNull(5) ? null : z.GetString(5)),
+        "SELECT ip_adresse, logger_seriennummer, modbus_adresse, verbindungsart, logger_firmware, modell_id " +
+        "FROM verbindungen WHERE anlage_id = $anlage",
+        ("$anlage", Text(anlageId))).SingleOrDefault();
 
     private static Anlage LiesAnlage(SqliteDataReader z) => new(
         Guid.Parse(z.GetString(0)), z.GetString(1), z.GetString(2), Enum.Parse<Anlagenart>(z.GetString(3)),

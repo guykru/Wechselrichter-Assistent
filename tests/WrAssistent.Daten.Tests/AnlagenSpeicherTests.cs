@@ -255,6 +255,79 @@ public sealed class AnlagenSpeicherTests : IDisposable
         Assert.Equal("", _speicher.Bemerkung(fremd));
     }
 
+    private static Verbindungsdaten Zugang(Guid id) => new(id, "192.0.2.10", 4_100_000_001, 1,
+        Verbindungsart.Solarman, "FW-Test 1.0", "modell-a");
+
+    [Theory]
+    [InlineData(Verbindungsart.Automatisch)]
+    [InlineData(Verbindungsart.Solarman)]
+    [InlineData(Verbindungsart.ModbusTcp)]
+    public void Verbindung_speichern_und_laden(Verbindungsart art)
+    {
+        var anlage = Gespeichert();
+        var andere = Gespeichert("andere");
+        var daten = Zugang(anlage.Id) with { Verbindungsart = art };
+        Assert.Null(_speicher.Verbindung(anlage.Id));
+
+        _speicher.SpeichereVerbindung(daten);
+
+        Assert.Equal(daten, _speicher.Verbindung(anlage.Id));
+        Assert.Null(_speicher.Verbindung(andere.Id));
+    }
+
+    [Fact]
+    public void Verbindung_ersetzen_auch_durch_lauter_leere_Werte()
+    {
+        var anlage = Gespeichert();
+        var leer = new Verbindungsdaten(anlage.Id, null, null, null, null, null, null);
+        _speicher.SpeichereVerbindung(leer);
+        Assert.Equal(leer, _speicher.Verbindung(anlage.Id));
+
+        _speicher.SpeichereVerbindung(Zugang(anlage.Id));
+        Assert.Equal(Zugang(anlage.Id), _speicher.Verbindung(anlage.Id));
+
+        _speicher.SpeichereVerbindung(leer);
+        Assert.Equal(leer, _speicher.Verbindung(anlage.Id));
+        Assert.Equal(1L, Testordner.Sql(_ordner.Datei(), "SELECT count(*) FROM verbindungen"));
+    }
+
+    [Fact]
+    public void Speichern_der_Anlage_behaelt_die_Verbindung()
+    {
+        var anlage = Gespeichert();
+        _speicher.SpeichereVerbindung(Zugang(anlage.Id));
+
+        _speicher.Speichere(anlage with { Name = "Neuer Name" });
+
+        Assert.Equal(Zugang(anlage.Id), _speicher.Verbindung(anlage.Id));
+    }
+
+    [Fact]
+    public void Loeschen_der_Anlage_entfernt_ihre_Verbindung()
+    {
+        var weg = Gespeichert("weg");
+        var bleibt = Gespeichert("bleibt");
+        _speicher.SpeichereVerbindung(Zugang(weg.Id));
+        _speicher.SpeichereVerbindung(Zugang(bleibt.Id));
+
+        _speicher.Loesche(weg.Id);
+
+        Assert.Null(_speicher.Verbindung(weg.Id));
+        Assert.Equal(Zugang(bleibt.Id), _speicher.Verbindung(bleibt.Id));
+        Assert.Equal(1L, Testordner.Sql(_ordner.Datei(), "SELECT count(*) FROM verbindungen"));
+    }
+
+    [Fact]
+    public void Verbindung_zu_unbekannter_Anlage_wird_abgewiesen()
+    {
+        var fremd = Guid.NewGuid();
+
+        var fehler = Assert.Throws<AnlageUnbekannt>(() => _speicher.SpeichereVerbindung(Zugang(fremd)));
+
+        Assert.Contains("gibt es nicht", fehler.Message);
+        Assert.Null(_speicher.Verbindung(fremd));
+    }
+
     [Fact]
     public void Einstellungen_speichern_und_lesen()
     {
