@@ -57,6 +57,12 @@ public sealed partial class KundeModell : ObservableObject, IUngespeichert, IMit
             new NavigationsEintrag("pdf", "Protokolle", ZeigeArt),
             new NavigationsEintrag("foto", "Fotos", ZeigeArt),
         ];
+        Erinnerungen = new Erinnerungsliste(haupt, _gespeichert.Id, LiesVerlauf);
+        if (IstGespeichert)
+        {
+            Erinnerungen.Lies();
+        }
+
         LiesVerlauf();
         _bereit = true;
     }
@@ -129,6 +135,11 @@ public sealed partial class KundeModell : ObservableObject, IUngespeichert, IMit
     [ObservableProperty]
     public partial string? Verlaufsfehler { get; private set; }
 
+    // Erinnerungen
+
+    /// <summary>Woran der Installateur bei diesem Kunden wieder denken will.</summary>
+    public Erinnerungsliste Erinnerungen { get; }
+
     // Besuch
 
     [ObservableProperty]
@@ -154,6 +165,7 @@ public sealed partial class KundeModell : ObservableObject, IUngespeichert, IMit
         : NameFehler is not null || (!IstGespeichert && HatEingaben) ? "Der Name fehlt. Ohne Namen ist der Kunde nicht gespeichert."
         : _getippt ? "Die letzte Eingabe ist noch nicht gespeichert."
         : NotiertBesuch && !string.IsNullOrWhiteSpace(BesuchText) ? "Der Besuch ist noch nicht gespeichert."
+        : Erinnerungen.HatEingabe ? "Die Erinnerung ist noch nicht gespeichert."
         : null;
 
     private bool HatEingaben =>
@@ -333,7 +345,8 @@ public sealed partial class KundeModell : ObservableObject, IUngespeichert, IMit
     {
         var alt = _alles;
         _alles = IstGespeichert
-            ? Verlaufszeile.Baue(_dienste, Id, [.. Anlagen.Select(a => a.Zeile)], OeffnePdf, FrageLoeschen)
+            ? Verlaufszeile.Baue(_dienste, Id, [.. Anlagen.Select(a => a.Zeile)], OeffnePdf, FrageLoeschen,
+                FrageLoeschen)
             : [];
         ZeigeArt(_art);
         foreach (var foto in alt.SelectMany(z => z.Fotos))
@@ -356,6 +369,21 @@ public sealed partial class KundeModell : ObservableObject, IUngespeichert, IMit
             Verlaufsfehler = await _pdf.Oeffne(eintrag, dialoge);
         }
     }
+
+    private void FrageLoeschen(Erinnerung erledigt) => _haupt.Frage("Erinnerung löschen?",
+        "Der Eintrag verschwindet aus dem Verlauf und lässt sich danach nicht zurückholen.", "Erinnerung löschen", () =>
+        {
+            try
+            {
+                _dienste.Erinnerungen.Loesche(erledigt.Id);
+                Verlaufsfehler = null;
+                LiesVerlauf();
+            }
+            catch (Exception e) when (HauptModell.IstSpeicherfehler(e))
+            {
+                Verlaufsfehler = $"Nicht gelöscht: {e.Message}";
+            }
+        });
 
     private void FrageLoeschen(Verlaufseintrag eintrag) => _haupt.Frage(
         eintrag.Art == Verlaufsart.Besuch ? "Besuch löschen?" : $"{Verlaufszeile.Name(eintrag.Art)} löschen?",
