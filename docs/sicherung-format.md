@@ -2,7 +2,7 @@
 
 Diese Beschreibung genügt, um eine Sicherung auch ohne die App zu lesen. Nötig ist nur das Passwort. Ohne Passwort sind die Daten verloren, es gibt keinen zweiten Schlüssel.
 
-Dateiname: `wra-JJJJMMTT-HHMMSS.wrsicherung` (Ortszeit).
+Dateiname: `wra-JJJJMMTT-HHMMSS-anlagen-N.wrsicherung` (Ortszeit, N ist die Anzahl Anlagen). Der Name ist nicht verschlüsselt. Beim Aufräumen vergleicht die App N, ohne die Dateien zu öffnen. Fehlt N, ist die Anzahl unbekannt, und die App löscht die Datei nicht.
 
 ## Aufbau (Formatversion 1)
 

@@ -30,7 +30,7 @@ public static class Anwendungsstart
         catch (Exception e)
         {
             dienste?.Dispose();
-            return StartfehlerModell.Aus(e, pfad);
+            return StartfehlerModell.Aus(e, pfad, uhr);
         }
     }
 }

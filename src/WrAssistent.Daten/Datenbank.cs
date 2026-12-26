@@ -6,7 +6,12 @@ namespace WrAssistent.Daten;
 public class DatenbankZuNeu(string meldung) : Exception(meldung);
 
 /// <summary>Die Datei ist keine SQLite-Datenbank oder beschädigt.</summary>
-public class DatenbankUnlesbar(string meldung, Exception? ursache = null) : Exception(meldung, ursache);
+public class DatenbankUnlesbar(string meldung, Exception? ursache = null) : Exception(meldung, ursache)
+{
+    /// <summary>Kommt diese Ausnahme von einer beschädigten Datei? Mancher Schaden zeigt sich erst beim Lesen.</summary>
+    public static bool Trifft(Exception e) =>
+        e is DatenbankUnlesbar or SqliteException { SqliteErrorCode: 11 or 26 }; // CORRUPT, NOTADB
+}
 
 /// <summary>SQLite hat den WAL-Modus abgelehnt, etwa auf einem Laufwerk, das ihn nicht unterstützt.</summary>
 public class DatenbankOhneWal(string meldung) : Exception(meldung);

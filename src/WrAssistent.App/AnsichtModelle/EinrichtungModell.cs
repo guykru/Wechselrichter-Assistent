@@ -69,9 +69,11 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
         _anlageId = anlage.Id;
         _anlage = anlage.Gespeichert;
         var modul = haupt.Dienste.Modul;
-        _satz = Auswahl.Berechne(modul, anlage.Eckdaten).FuerEinrichtung();
-        _schritte = Auswahl.Schritte(modul, anlage.Eckdaten);
-        _hoechstensA = modul.Modelle.FirstOrDefault(m => m.Id == anlage.Eckdaten.ModellId)?.GeraeteMaxA ?? 0;
+        // Nie mit Eckdaten, die sich nicht speichern liessen.
+        var eckdaten = _anlage.Eckdaten;
+        _satz = Auswahl.Berechne(modul, eckdaten).FuerEinrichtung();
+        _schritte = Auswahl.Schritte(modul, eckdaten);
+        _hoechstensA = modul.Modelle.FirstOrDefault(m => m.Id == eckdaten.ModellId)?.GeraeteMaxA ?? 0;
         _nachpruefung = new Nachpruefung(haupt.Dienste.Einstellungen);
         Zellen = [.. _schritte.Select(s => new Schrittzelle(s, Oeffne))];
         LiesStand();
@@ -126,6 +128,13 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
         if (schritt.Fehler is not null)
         {
             return;
+        }
+
+        // Der Schritt ist gespeichert, auch wenn sich der Vorschlag für die nächste Anlage nicht merken lässt.
+        if (Versuche(() => MerkeWerte(schritt)) is { } merkfehler)
+        {
+            _haupt.Meldung = $"«{schritt.Titel}» ist gespeichert. Der Vorschlag für die nächste gleiche Anlage ist "
+                + $"nicht gemerkt: {merkfehler}";
         }
 
         _besucht.Remove(schritt.Id);
@@ -188,13 +197,17 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
                 .Select(f => new Istwert(_anlageId, f.Id, f.Istwert!, jetzt, Herkunft.Abgetippt))],
             [.. schritt.Felder.Where(f => f.Entscheidung is not null).Select(f =>
                 new Entscheidung(_anlageId, f.Id, f.Entscheidung!.Value.Entscheid, f.Entscheidung.Value.Begruendung))]);
-        _nachpruefung.Bestaetigt(_anlageId, schritt.Id);
+        _nachpruefung.Bestaetigt(_anlageId, _schritte.First(s => s.Id == schritt.Id), _satz, Speicher.Schritte(_anlageId));
+    }
 
-        // Gemerkt wird erst, was am Gerät eingestellt und bestätigt ist.
+    // Gemerkt wird erst, was am Gerät eingestellt und bestätigt ist.
+    private void MerkeWerte(Einrichtungsschritt schritt)
+    {
         var e = _anlage.Eckdaten;
         foreach (var f in schritt.Felder.Where(f => f.Istwert is not null && Vorgabewerte.Passt(f.Soll)))
         {
-            _haupt.Dienste.Vorgaben.Speichere(new Vorgabe(e.ModellId, e.BatterieId, e.Module, f.Id, f.Istwert!, jetzt));
+            _haupt.Dienste.Vorgaben.Speichere(new Vorgabe(e.ModellId, e.BatterieId, e.Module, f.Id, f.Istwert!,
+                _haupt.Dienste.Jetzt));
         }
     }
 
@@ -230,7 +243,8 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
 
     private Einrichtungsschritt Baue(Schrittzelle zelle) => new(_schritte.First(s => s.Id == zelle.Id), _schritte.Count,
         _satz, _istwerte, _entscheidungen, _hoechstensA, zelle.Stand == Schrittstand.Erledigt, zelle.Nachpruefen,
-        _anlage.Geaendert, Vorgabewerte.Lies(_haupt.Dienste, _anlage.Eckdaten, _satz), Fotos(zelle.Id));
+        _haupt.Dienste.Eckdatenwechsel.Nochmals(_anlageId, _anlage.Eckdaten, auchLeistung: true),
+        Vorgabewerte.Lies(_haupt.Dienste, _anlage.Eckdaten, _satz), Fotos(zelle.Id));
 
     private Fotoliste Fotos(string schrittId) => _fotos.TryGetValue(schrittId, out var fotos) ? fotos
         : _fotos[schrittId] = new Fotoliste(_haupt, _anlageId, schrittId, f => ZeigeFotofehler(schrittId, f));

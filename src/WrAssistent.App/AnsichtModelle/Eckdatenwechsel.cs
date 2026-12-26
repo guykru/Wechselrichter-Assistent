@@ -13,7 +13,8 @@ public sealed class Eckdatenwechsel(AnlagenSpeicher anlagen, Einstellungen einst
 {
     private const string Unbekannt = "?";
 
-    private sealed record Eintrag(string Grundlage, DateTimeOffset Zeit);
+    // Ohne Wp ist nicht bekannt, für welche Leistung der Wert getippt wurde.
+    private sealed record Eintrag(string Grundlage, DateTimeOffset Zeit, int? Wp = null);
 
     /// <summary>Vor einer Änderung der Eckdaten aufrufen, mit den bisherigen.</summary>
     public void Merke(Guid anlageId, Eckdaten bisher)
@@ -31,7 +32,7 @@ public sealed class Eckdatenwechsel(AnlagenSpeicher anlagen, Einstellungen einst
             // Der erste Wechsel zählt, ausser der Wert wurde seither neu eingegeben.
             if (gemerkt.GetValueOrDefault(ist.SollwertId)?.Zeit != ist.Zeit)
             {
-                gemerkt[ist.SollwertId] = new Eintrag(grundlage(ist.SollwertId), ist.Zeit);
+                gemerkt[ist.SollwertId] = new Eintrag(grundlage(ist.SollwertId), ist.Zeit, bisher.Wp);
             }
         }
 
@@ -39,13 +40,14 @@ public sealed class Eckdatenwechsel(AnlagenSpeicher anlagen, Einstellungen einst
     }
 
     /// <summary>Von Hand getippte Werte, deren Sollwert seither ein anderer ist.</summary>
-    public IReadOnlySet<string> Nochmals(Guid anlageId, Eckdaten e)
+    /// <param name="auchLeistung">Auch wenn seither nur die Solarleistung eine andere ist.</param>
+    public IReadOnlySet<string> Nochmals(Guid anlageId, Eckdaten e, bool auchLeistung = false)
     {
         var getippt = Getippte(anlageId);
         var gemerkt = Lies(anlageId, getippt);
         var grundlage = Grundlage(e);
         return getippt.Where(i => gemerkt.GetValueOrDefault(i.SollwertId) is { } g && g.Zeit == i.Zeit
-                && g.Grundlage != grundlage(i.SollwertId))
+                && (g.Grundlage != grundlage(i.SollwertId) || (auchLeistung && g.Wp != e.Wp)))
             .Select(i => i.SollwertId).ToHashSet(StringComparer.Ordinal);
     }
 

@@ -18,6 +18,10 @@ public record SicherungsErgebnis(bool Erfolg, string? Pfad, int Anlagen, string?
     internal Exception? Ursache { get; init; }
 }
 
+/// <summary>Eine Sicherungsdatei, beschrieben durch ihren Namen.</summary>
+/// <param name="Anlagen">Null, wenn die Zahl nicht im Namen steht.</param>
+public sealed record Sicherungsname(string Pfad, DateTime Zeit, int? Anlagen);
+
 /// <summary>Verschlüsselte Sicherung von Datenbank und Fotos in einen Ordner.</summary>
 public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr)
 {
@@ -100,10 +104,10 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
             VorDerPruefung?.Invoke(vorlaeufig);
             Pruefe(vorlaeufig, passwort, Path.Combine(arbeit, "pruefung.db"), anlagen);
 
-            var ziel = Benenne(vorlaeufig, ordner, jetzt.DateTime);
+            var ziel = Benenne(vorlaeufig, ordner, jetzt.DateTime, anlagen);
             // Fehlt hier ein Foto, steckt es vielleicht noch in einer alten Sicherung.
             if (!fotosFehlen)
-                RaeumeAuf(ordner, ziel, warnungen);
+                RaeumeAuf(ordner, ziel, anlagen, warnungen);
             Merke(ordner, jetzt, warnungen);
             return new(true, ziel, anlagen, null, warnungen.Count > 0 ? warnungen : null);
         }
@@ -274,32 +278,39 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
     }
 
     // Zwei Sicherungen in derselben Sekunde: Die zweite bekommt die nächste freie.
-    private static string Benenne(string vorlaeufig, string ordner, DateTime zeit)
+    private static string Benenne(string vorlaeufig, string ordner, DateTime zeit, int anlagen)
     {
         for (var i = 0; ; i++)
         {
-            var name = $"wra-{zeit.AddSeconds(i).ToString(Zeitmuster, CultureInfo.InvariantCulture)}.wrsicherung";
-            var ziel = Path.Combine(ordner, name);
-            if (Path.Exists(ziel))
+            var sekunde = zeit.AddSeconds(i);
+            var stamm = $"wra-{sekunde.ToString(Zeitmuster, CultureInfo.InvariantCulture)}";
+            var ziel = Path.Combine(ordner, $"{stamm}-anlagen-{anlagen}.wrsicherung");
+            // Auch mit einer anderen Anzahl Anlagen ist die Sekunde vergeben.
+            if (Directory.EnumerateFileSystemEntries(ordner, stamm + "*.wrsicherung").Any())
                 continue;
             File.Move(vorlaeufig, ziel, overwrite: false);
             return ziel;
         }
     }
 
-    // Die eben erstellte Datei zählt mit und bleibt immer, auch wenn die Uhr des Laptops falsch geht.
-    private static void RaeumeAuf(string ordner, string neu, List<string> warnungen)
+    // Die eben erstellte Datei zählt mit und bleibt immer, auch wenn die Uhr des Laptops falsch geht. Eine fast
+    // leere App oder ein zweiter Laptop darf volle Sicherungen nicht verdrängen: Gelöscht wird nur, was nach der
+    // Zahl im Dateinamen höchstens so viele Anlagen enthält wie die neue. Von jedem Monat bleibt die neuste.
+    private static void RaeumeAuf(string ordner, string neu, int anlagen, List<string> warnungen)
     {
+        if (anlagen == 0)
+            return;
         try
         {
-            var zuViel = Directory.EnumerateFiles(ordner)
-                .Where(p => Path.GetFileName(p) != Path.GetFileName(neu) && IstEigene(Path.GetFileName(p)))
-                // Gleiches Muster: Die Namen sortieren wie die Zeiten darin.
-                .OrderByDescending(p => Path.GetFileName(p), StringComparer.Ordinal)
-                .Skip(Behalten - 1)
-                .ToList();
-            foreach (var pfad in zuViel)
-                File.Delete(pfad);
+            var andere = Vorhandene(ordner).Where(d => d.Pfad != neu).ToList();
+            if (andere.Count == 0 || andere[0].Anlagen > anlagen)
+                return;
+
+            var monate = andere.Append(Lies(neu)!).GroupBy(d => (d.Zeit.Year, d.Zeit.Month))
+                .Select(m => m.MaxBy(d => d.Zeit)!.Pfad).ToHashSet();
+            var zuViel = andere.Skip(Behalten - 1).Where(d => d.Anlagen <= anlagen && !monate.Contains(d.Pfad));
+            foreach (var datei in zuViel)
+                File.Delete(datei.Pfad);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -307,12 +318,20 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
         }
     }
 
-    private static bool IstEigene(string name) =>
-        Namensmuster().Match(name) is { Success: true } treffer
-        && DateTime.TryParseExact(treffer.Groups[1].Value, Zeitmuster, CultureInfo.InvariantCulture,
-            DateTimeStyles.None, out _);
+    /// <summary>Die Sicherungen dieser App in einem Ordner, die neuste zuerst. Zeit und Anzahl laut Dateiname.</summary>
+    public static IReadOnlyList<Sicherungsname> Vorhandene(string ordner) =>
+        [.. Directory.EnumerateFiles(ordner, "wra-*.wrsicherung").Select(Lies).OfType<Sicherungsname>()
+            .OrderByDescending(d => d.Zeit)];
 
-    [GeneratedRegex(@"\Awra-([0-9]{8}-[0-9]{6})\.wrsicherung\z")]
+    private static Sicherungsname? Lies(string pfad) =>
+        Namensmuster().Match(Path.GetFileName(pfad)) is { Success: true } treffer
+        && DateTime.TryParseExact(treffer.Groups[1].Value, Zeitmuster, CultureInfo.InvariantCulture,
+            DateTimeStyles.None, out var zeit)
+            ? new(pfad, zeit, treffer.Groups[2].Success
+                ? int.Parse(treffer.Groups[2].Value, CultureInfo.InvariantCulture) : null)
+            : null;
+
+    [GeneratedRegex(@"\Awra-([0-9]{8}-[0-9]{6})(?:-anlagen-([0-9]{1,6}))?\.wrsicherung\z")]
     private static partial Regex Namensmuster();
 
     private void Merke(string ordner, DateTimeOffset zeit, List<string> warnungen)

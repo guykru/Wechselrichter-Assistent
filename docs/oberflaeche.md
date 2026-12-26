@@ -23,7 +23,7 @@ Bereiche stehen in der Kopfzeile, Reiter bei einer Anlage. Beide kommen in `Regi
 - Datenbank, Regeln und Uhr liegen in `haupt.Dienste`.
 - Jedes Öffnen baut ein frisches Modell. Wer Zeitgeber oder Verbindungen hält, setzt `IDisposable` um: Beim Verlassen ruft der Rahmen `Dispose` auf.
 - Wer ungespeicherte Eingaben haben kann, setzt `IUngespeichert` um. Der Rahmen fragt dann vor dem Verlassen und vor dem Schliessen nach.
-- Wer Textfelder hat, setzt `IMitEingaben` um und prüft beim Tippen nur. Der Rahmen ruft `UebernimmEingaben()` auf, wenn ein Textfeld den Fokus verliert, bei Enter und vor jedem Verlassen und Schliessen. Sonst bliebe von «108» die gültige «10» gespeichert.
+- Wer Textfelder hat, setzt `IMitEingaben` um und prüft beim Tippen nur. Der Rahmen ruft `UebernimmEingaben()` auf, wenn ein Textfeld den Fokus verliert (bei einem Mausklick erst beim Loslassen, damit sich darunter nichts verschiebt), bei Enter und vor jedem Verlassen und Schliessen. Sonst bliebe von «108» die gültige «10» gespeichert.
 - Der Rahmen bietet `OeffneAnlage`, `OeffneReiter`, `OeffneBereich`, `Frage` (Rückfrage über der Seite), `Meldung` (Hinweis oben) und `Sicherung` (Stand in der Kopfzeile).
 - `AnlageModell` liefert `Eckdaten`, `Schritte`, `Sollwerte` und `Fortschritt` der offenen Anlage. Eckdaten sind nach jeder Auswahl und nach dem Verlassen eines Textfelds gespeichert, sofern sie gültig sind.
 - `haupt.Backup` erstellt die Sicherungen und kennt den Stand. Die Kopfzeile folgt ihm. Gestartet wird die tägliche Sicherung vom Fenster (`Backup.Pruefe`, beim Start und jede Minute). `Daten` und `Ziel` sagen, ob seither etwas geändert wurde und ob die Datei noch da ist. Der Haken in der Kopfzeile verlangt beides.
@@ -31,7 +31,7 @@ Bereiche stehen in der Kopfzeile, Reiter bei einer Anlage. Beide kommen in `Regi
 - Sollwerte, Schritte und Prüfung immer über `Auswahl` holen, nie direkt vom Herstellermodul: Neue Anlagen beginnen mit unvollständigen Eckdaten.
 - Entscheide immer über `Dienste.Entscheide.Gueltige` lesen, nie direkt aus der Datenbank: Ein Entscheid gilt nur für den Istwert und den Sollwert, zu denen er getroffen wurde.
 - Getippte Werte liest `Werteingabe`, für Einrichtung, Eckdaten und Prüfung gleich.
-- Bestätigt die Einrichtung einen Schritt, speichert sie mit `Dienste.Entscheide.BestaetigeSchritt` und ruft danach `Nachpruefung.Bestaetigt(anlageId, schrittId)` auf. Sonst bleibt der Schritt in der Warnung «Seit der Bestätigung haben sich Sollwerte geändert».
+- Bestätigt die Einrichtung einen Schritt, speichert sie mit `Dienste.Entscheide.BestaetigeSchritt` und ruft danach `Nachpruefung.Bestaetigt(...)` auf. Das notiert die bestätigten Sollwerte samt Status. Gelten später andere, durch neue Eckdaten oder neue Regeln, ist der Schritt «nochmals zu prüfen» und zählt im `Fortschritt` nicht als erledigt.
 
 ## Stile
 

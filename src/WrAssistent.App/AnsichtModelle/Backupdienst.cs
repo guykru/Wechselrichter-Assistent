@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using WrAssistent.Daten;
 
@@ -52,6 +51,10 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
     private readonly Dienste _dienste;
     private string? _passwort;
     private DateTime? _versuchtAm;
+
+    // War der Ordner weg, gibt es einen weiteren Versuch, sobald er wieder da ist. Einmal am Tag.
+    private bool _ordnerFehlte;
+    private DateTime? _nachgeholtAm;
     private Task _lauf = Task.CompletedTask;
     private Task _arbeit = Task.CompletedTask;
     private Task _vergleich = Task.CompletedTask;
@@ -135,9 +138,12 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
         }
 
         var heute = _dienste.Jetzt.Date;
-        if (!Laeuft && Automatisch && IstEingerichtet && _versuchtAm != heute
+        var nachholen = _versuchtAm == heute;
+        if (!Laeuft && Automatisch && IstEingerichtet
+            && (!nachholen || (_ordnerFehlte && Ziel is (Ziellage.Da or Ziellage.DateiFehlt) && _nachgeholtAm != heute))
             && (EinzelheitenFehlen || _dienste.Sicherung.IstFaellig(Stand.Zeit)))
         {
+            _nachgeholtAm = nachholen ? heute : _nachgeholtAm;
             _ = Sichere();
         }
 
@@ -323,14 +329,7 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
 
     private static List<Zieldatei> Finde(string ordner) =>
     [
-        .. new DirectoryInfo(ordner).EnumerateFiles("wra-*.wrsicherung")
-            .Select(d => (d, Treffer: Namensmuster().Match(d.Name)))
-            .Where(x => x.Treffer.Success)
-            .Select(x => (x.d, Ok: DateTime.TryParseExact(x.Treffer.Groups[1].Value, "yyyyMMdd-HHmmss",
-                CultureInfo.InvariantCulture, DateTimeStyles.None, out var zeit), zeit))
-            .Where(x => x.Ok)
-            .Select(x => new Zieldatei(x.d.FullName, x.zeit, x.d.Length))
-            .OrderByDescending(d => d.Zeit),
+        .. Sicherung.Vorhandene(ordner).Select(d => new Zieldatei(d.Pfad, d.Zeit, new FileInfo(d.Pfad).Length)),
     ];
 
     // Ohne Prüfsumme gibt es keine Entwarnung, mehr folgt daraus nicht.
@@ -365,6 +364,11 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
         }
 
         summe.AppendData(JsonSerializer.SerializeToUtf8Bytes(_dienste.Vorgaben.Alle()));
+
+        // Hier steht auch, was nochmals zu prüfen und was schon bestätigt ist. Unter «sicherung.» steht nur das
+        // Backup selbst, und das ändert sich mit jedem.
+        summe.AppendData(JsonSerializer.SerializeToUtf8Bytes(_dienste.Einstellungen.Alle()
+            .Where(e => !e.Key.StartsWith("sicherung.", StringComparison.Ordinal))));
         return Convert.ToHexString(summe.GetHashAndReset());
     }
 
@@ -390,6 +394,7 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
     {
         var beginn = _dienste.Jetzt;
         _versuchtAm = beginn.Date;
+        _ordnerFehlte = false;
         Laeuft = true;
         MeldeKopf();
 
@@ -487,7 +492,15 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
 
     partial void OnDatenChanged(Datenlage value) => MeldeKopf();
 
-    partial void OnZielChanged(Ziellage value) => MeldeKopf();
+    partial void OnZielChanged(Ziellage value)
+    {
+        MeldeKopf();
+        _ordnerFehlte |= value == Ziellage.NichtErreichbar;
+        if (_ordnerFehlte && value is (Ziellage.Da or Ziellage.DateiFehlt))
+        {
+            Pruefe();
+        }
+    }
 
     private void MeldeKopf()
     {
@@ -511,7 +524,4 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
 
         Kopf = new Sicherungsstand(text, gut);
     }
-
-    [GeneratedRegex(@"\Awra-([0-9]{8}-[0-9]{6})\.wrsicherung\z")]
-    private static partial Regex Namensmuster();
 }

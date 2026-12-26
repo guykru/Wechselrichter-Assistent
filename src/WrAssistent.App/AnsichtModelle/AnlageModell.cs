@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WrAssistent.Daten;
@@ -56,6 +55,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
     private Anlage _gespeichert;
     private Sollwertsatz _satz;
     private IReadOnlyDictionary<string, Schrittstand> _staende;
+    private IReadOnlyList<Schritt> _betroffen = [];
     private string _modellId;
     private string _batterieId;
     private bool _bereit;
@@ -260,13 +260,13 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
     {
         ReiterId.Pruefung => "Zur Prüfung",
         ReiterId.Protokoll => "Zum Protokoll",
-        _ => Fortschritt.Erledigt == 0 ? "Einrichtung starten" : "Einrichtung fortsetzen",
+        _ => Fortschritt.Begonnen ? "Einrichtung fortsetzen" : "Einrichtung starten",
     };
 
     /// <summary>Solange die Ansicht dahinter fehlt, gibt es auch keinen Knopf.</summary>
     public bool ZeigtWeiter => ModellBekannt && _haupt.IstAngemeldet(Ziel);
 
-    public Fortschritt Fortschritt => new(Schritte, _staende);
+    public Fortschritt Fortschritt => new(Schritte, _staende, _betroffen);
 
     public string? Ungespeichert =>
         Speicherfehler is not null ? "Die letzte Änderung liess sich nicht speichern."
@@ -472,7 +472,7 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
             {
                 var alt = _gespeichert.Eckdaten;
                 _dienste.Eckdatenwechsel.Merke(Id, alt);
-                MerkeNachpruefung(alt);
+                _nachpruefung.Merke(Id, Auswahl.Schritte(Modul, alt), Auswahl.Berechne(Modul, alt), _staende);
             }
 
             neu = neu with { Geaendert = _dienste.Jetzt };
@@ -524,10 +524,10 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
                 _gespeichert.Ort, Anzeige.Geraet(Modul, Eckdaten), Anzeige.Module(Modul, Eckdaten),
             }.Where(t => t.Length > 0));
 
-        var betroffen = LiesBetroffene();
-        Aenderungswarnung = betroffen.Count == 0 ? null
+        _betroffen = _nachpruefung.Betroffen(Id, Schritte, _satz, _staende);
+        Aenderungswarnung = _betroffen.Count == 0 ? null
             : "Seit der Bestätigung haben sich Sollwerte geändert. Prüfe diese Schritte am Gerät nochmals: "
-                + string.Join(", ", betroffen.Select(s => $"{s.Nr} {s.Titel}")) + ".";
+                + string.Join(", ", _betroffen.Select(s => $"{s.Nr} {s.Titel}")) + ".";
 
         AktualisiereFreigabe();
         foreach (var name in new[]
@@ -538,31 +538,6 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
                  })
         {
             OnPropertyChanged(name);
-        }
-    }
-
-    // Unlesbar heisst: Von keinem bestätigten Schritt ist bekannt, für welche Sollwerte er galt.
-    private IReadOnlyList<Schritt> LiesBetroffene()
-    {
-        try
-        {
-            return _nachpruefung.Betroffen(Id, Schritte, _satz, _staende);
-        }
-        catch (JsonException)
-        {
-            return [.. Schritte.Where(s => _staende.GetValueOrDefault(s.Id) == Schrittstand.Erledigt)];
-        }
-    }
-
-    private void MerkeNachpruefung(Eckdaten alt)
-    {
-        try
-        {
-            _nachpruefung.Merke(Id, Auswahl.Schritte(Modul, alt), Auswahl.Berechne(Modul, alt), _staende);
-        }
-        catch (JsonException)
-        {
-            // Dann gelten ohnehin alle bestätigten Schritte als betroffen.
         }
     }
 
@@ -601,17 +576,50 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
         var alte = istwerte.Count > 0 ? _dienste.Eckdatenwechsel.Nochmals(Id, Eckdaten) : new HashSet<string>();
         return [.. inhalte.Select(i =>
             Sollwerte.FirstOrDefault(z => z.Inhalt == i && z.HoechstensA == hoechstensA
-                && z.IstAlt == (i.Offen is { } offen && alte.Contains(offen.Id)))
+                && (i.Offen is null || (z.IstAlt, z.IstGelesen) == Lage(i.Offen.Id)))
             ?? new SollwertZeile(i, i.Offen is { } o ? istwerte.GetValueOrDefault(o.Id) : null, hoechstensA,
                 i.Offen is { } a && alte.Contains(a.Id), SpeichereIstwert))];
+
+        (bool Alt, bool Gelesen) Lage(string id) => (alte.Contains(id),
+            istwerte.GetValueOrDefault(id)?.Herkunft == Herkunft.Ausgelesen);
     }
 
-    private string? SpeichereIstwert(string sollwertId, string wert) => Versuche(() =>
+    // Null löscht den Wert.
+    private string? SpeichereIstwert(string sollwertId, string? wert) => Versuche(() =>
     {
+        if (wert is null)
+        {
+            OeffneSchritt(sollwertId);
+        }
+
         _dienste.Entscheide.SetzeZurueck(Id, sollwertId);
-        _dienste.Anlagen.SpeichereIstwert(new Istwert(Id, sollwertId, wert, _dienste.Jetzt, Herkunft.Abgetippt));
+        if (wert is null)
+        {
+            _dienste.Anlagen.LoescheIstwert(Id, sollwertId);
+        }
+        else
+        {
+            _dienste.Anlagen.SpeichereIstwert(new Istwert(Id, sollwertId, wert, _dienste.Jetzt, Herkunft.Abgetippt));
+        }
+
         _dienste.Eckdatenwechsel.Bestaetigt(Id, sollwertId);
     });
+
+    // Ein Schritt, dem ein Wert fehlt, ist nicht mehr eingestellt.
+    private void OeffneSchritt(string sollwertId)
+    {
+        foreach (var schritt in Schritte.Where(s => _staende.GetValueOrDefault(s.Id) == Schrittstand.Erledigt
+                     && s.Felder.Any(f => f.SollwertId == sollwertId)))
+        {
+            _dienste.Anlagen.SetzeSchritt(Id, schritt.Id, Schrittstand.Offen);
+        }
+
+        _staende = _dienste.Anlagen.Schritte(Id);
+        _betroffen = _nachpruefung.Betroffen(Id, Schritte, _satz, _staende);
+        OnPropertyChanged(nameof(Fortschritt));
+        OnPropertyChanged(nameof(WeiterText));
+        OnPropertyChanged(nameof(ZeigtWeiter));
+    }
 
     private static string? Versuche(Action speichern, string was = "Nicht gespeichert")
     {

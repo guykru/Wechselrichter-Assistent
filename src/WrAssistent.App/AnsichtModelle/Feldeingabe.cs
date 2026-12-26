@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WrAssistent.Daten;
@@ -15,6 +16,7 @@ public sealed partial class Feldeingabe : ObservableObject
     private readonly string? _gespeichert;
     private readonly bool _warAbgelehnt;
     private readonly bool _veraltet;
+    private readonly Istwert? _gelesen;
     private readonly (bool Abweichend, string Eingabe, string Begruendung) _anfang;
 
     /// <param name="veraltet">Der Istwert gehört zu früheren Eckdaten.</param>
@@ -31,11 +33,13 @@ public sealed partial class Feldeingabe : ObservableObject
         _hoechstensA = hoechstensA;
         Vorgabe = IstOffen ? vorgabe : null;
         _gespeichert = ist?.Wert;
+        // Was das Gerät ab Werk hat, ist weder ein Sollwert noch ein Vorschlag. Es steht nur daneben.
+        _gelesen = IstOffen && ist?.Herkunft == Herkunft.Ausgelesen ? ist : null;
         _warAbgelehnt = entscheidung?.Entscheid == Entscheid.Abgelehnt;
 
         Abweichend = KannAbweichen && _warAbgelehnt && !IstSollwert(ist?.Wert);
         // Ohne Sollwert fiele ein alter Wert nicht auf, und ein Klick würde ihn für die neuen Eckdaten bestätigen.
-        Eingabe = (IstOffen && !veraltet) || Abweichend ? ist?.Wert ?? "" : "";
+        Eingabe = (IstOffen && !veraltet && _gelesen is null) || Abweichend ? ist?.Wert ?? "" : "";
         Begruendung = Abweichend ? entscheidung!.Begruendung : "";
         _anfang = (Abweichend, Eingabe, Begruendung);
     }
@@ -68,6 +72,16 @@ public sealed partial class Feldeingabe : ObservableObject
     public bool ZeigtVorgabe => Vorgabe is not null
         && !(Getippt.Wert is { } wert && Werteingabe.Gleich(Vorgabe.Wert, wert));
 
+    /// <summary>Was zuletzt vom Gerät gelesen wurde. Eingetragen wird es nur auf Knopfdruck.</summary>
+    public string? GelesenText => _gelesen is null ? null
+        : $"Am Gerät steht {Anzeige.Feldwert(Name, _gelesen.Wert, Soll!.Einheit)}, gelesen am "
+            + _gelesen.Zeit.ToLocalTime().ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+
+    public string GelesenName => $"{Name}, {GelesenText}, übernehmen";
+
+    public bool ZeigtGelesen => _gelesen is not null
+        && !(Getippt.Wert is { } wert && Werteingabe.Gleich(_gelesen.Wert, wert));
+
     /// <summary>Was die Anleitung zu einem offenen Wert schon sagt.</summary>
     public string? OffenerHinweis => !IstOffen ? null
         : Id is "qu.q1" or "qu.q4" ? "Vorgabe des Netzbetreibers. Mit dem cos φ bei der Anlage rechnet die App den Wert."
@@ -81,7 +95,7 @@ public sealed partial class Feldeingabe : ObservableObject
     public bool ZeigtAbweichen => KannAbweichen && !Abweichend;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Anzeigewert), nameof(Groesse), nameof(ZeigtOffen), nameof(ZeigtVorgabe))]
+    [NotifyPropertyChangedFor(nameof(Anzeigewert), nameof(Groesse), nameof(ZeigtOffen), nameof(ZeigtVorgabe), nameof(ZeigtGelesen))]
     public partial string Eingabe { get; set; }
 
     [ObservableProperty]
@@ -106,7 +120,7 @@ public sealed partial class Feldeingabe : ObservableObject
     public bool ZeigtOffen => IstOffen && Getippt.Wert is null;
 
     public string? Zusatz =>
-        IstOffen ? _veraltet ? ZuletztGespeichert : null
+        IstOffen ? _veraltet && _gelesen is null ? ZuletztGespeichert : null
         : Soll?.Wert is not { } soll ? null
         : Abweichend ? $"Sollwert {Anzeige.Feldwert(Name, soll, Soll.Einheit)}"
         : !IstSollwert(_gespeichert) ? ZuletztGespeichert
@@ -163,6 +177,9 @@ public sealed partial class Feldeingabe : ObservableObject
 
     [RelayCommand]
     private void UebernimmVorgabe() => Eingabe = Vorgabe?.Wert ?? Eingabe;
+
+    [RelayCommand]
+    private void UebernimmGelesen() => Eingabe = _gelesen?.Wert ?? Eingabe;
 
     [RelayCommand]
     private void WeicheAb() => Abweichend = true;

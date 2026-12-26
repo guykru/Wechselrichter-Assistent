@@ -12,21 +12,14 @@ public sealed record Sicherungsdatei(string Pfad, string Zeit, string Groesse, I
     public string KnopfName => $"Stand vom {Zeit} wiederherstellen";
 }
 
-/// <summary>Die Rückfrage vor dem Tausch, mit dem geprüften Inhalt der Sicherung.</summary>
-public sealed record Wiederherstellungsfrage(string Titel, string Text);
-
 /// <summary>
 /// Der Bereich «Backup»: Stand, Einrichtung und Wiederherstellen. «Alle Anlagen sind gesichert» steht nur da,
 /// wenn das letzte Backup gelang, vollständig ist und seither nichts geändert wurde.
 /// </summary>
-public sealed partial class SicherungModell : ObservableObject, IUngespeichert, IDisposable
+public sealed partial class SicherungModell : Wiederherstellungsablauf, IUngespeichert, IDisposable
 {
     private readonly HauptModell _haupt;
     private readonly Backupdienst _backup;
-    private bool _geschlossen;
-    private int _anfrage;
-    private (string Datei, string Passwort, int FehlendeFotos)? _geprueft;
-    private string? _datei;
 
     public SicherungModell(HauptModell haupt)
     {
@@ -262,6 +255,19 @@ public sealed partial class SicherungModell : ObservableObject, IUngespeichert, 
 
     // Frühere Stände
 
+    protected override TimeProvider Uhr => _haupt.Dienste.Uhr;
+
+    protected override IDateidialoge? Dateiauswahl => _haupt.Dialoge;
+
+    protected override string? GemerktesPasswort => _backup.Passwort;
+
+    protected override string WasErsetztWird =>
+        $", jetzt hat die App {NenneAnlagen(_haupt.Anlagen.Count)}. Der heutige Stand wird ganz ersetzt. " +
+        "Die App legt davon vorher eine Kopie im Datenordner ab.";
+
+    protected override void Ersetze(string datei, string passwort, int fehlendeFotos) =>
+        _haupt.StelleWiederHer?.Invoke(datei, passwort, fehlendeFotos);
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HatKeineDateien))]
     public partial IReadOnlyList<Sicherungsdatei> Dateien { get; private set; } = [];
@@ -272,124 +278,6 @@ public sealed partial class SicherungModell : ObservableObject, IUngespeichert, 
         : _backup.Ziel == Ziellage.Unbekannt ? "Der Zielordner wird gelesen …"
         : _backup.Ziel == Ziellage.NichtErreichbar ? "Der Zielordner ist gerade nicht erreichbar."
         : "Im Zielordner liegt noch kein Backup.";
-
-    [ObservableProperty]
-    public partial bool PrueftDatei { get; private set; }
-
-    [ObservableProperty]
-    public partial bool FragtPasswort { get; private set; }
-
-    [ObservableProperty]
-    public partial string Dateipasswort { get; set; } = "";
-
-    [ObservableProperty]
-    public partial string? Wiederherstellungsfehler { get; private set; }
-
-    [ObservableProperty]
-    public partial Wiederherstellungsfrage? Bestaetigung { get; private set; }
-
-    [RelayCommand]
-    private Task AndereDatei() => Versuche(async () =>
-    {
-        if (_haupt.Dialoge is { } dialoge && await dialoge.WaehleSicherung() is { } datei)
-        {
-            await PruefeDatei(datei, _backup.Passwort);
-        }
-    }, e => Wiederherstellungsfehler = e.Message);
-
-    [RelayCommand]
-    private Task DateipasswortPruefen() => _datei is { } datei && Dateipasswort.Length > 0
-        ? PruefeDatei(datei, Dateipasswort)
-        : Task.CompletedTask;
-
-    [RelayCommand]
-    private void Abbrechen()
-    {
-        _anfrage++;
-        _geprueft = null;
-        _datei = null;
-        Bestaetigung = null;
-        Wiederherstellungsfehler = null;
-        Dateipasswort = "";
-        FragtPasswort = PrueftDatei = false;
-    }
-
-    [RelayCommand]
-    private void Bestaetigen()
-    {
-        if (_geprueft is not { } g)
-        {
-            return;
-        }
-
-        Dateipasswort = "";
-        _haupt.StelleWiederHer?.Invoke(g.Datei, g.Passwort, g.FehlendeFotos);
-    }
-
-    // Öffnet die Sicherung ganz und zeigt erst dann, was darin ist. Geändert wird hier nichts.
-    private async Task PruefeDatei(string datei, string? passwort)
-    {
-        var getippt = passwort is not null && passwort == Dateipasswort;
-        var text = Dateipasswort;
-        Abbrechen();
-        _datei = datei;
-        if (passwort is null)
-        {
-            FragtPasswort = true;
-            return;
-        }
-
-        var anfrage = _anfrage;
-        PrueftDatei = true;
-        SicherungsInhalt? inhalt = null;
-        string? fehler = null;
-        var passwortfrage = false;
-        try
-        {
-            inhalt = await Task.Run(() => new Wiederherstellung(_haupt.Dienste.Uhr).Pruefe(datei, passwort));
-        }
-        catch (PasswortFalschOderBeschaedigt)
-        {
-            passwortfrage = true;
-            fehler = getippt ? "Die Sicherung lässt sich mit diesem Passwort nicht öffnen. Es ist falsch, oder die Datei ist beschädigt."
-                : "Das gespeicherte Passwort passt nicht zu dieser Sicherung. Gib das Passwort ein, das damals galt.";
-        }
-        // Auch Unerwartetes gehört hierher statt in einen Absturz. An den Daten ist nichts geändert.
-        catch (Exception e)
-        {
-            fehler = e.Message;
-        }
-
-        if (_geschlossen || anfrage != _anfrage)
-        {
-            return;
-        }
-
-        PrueftDatei = false;
-        Wiederherstellungsfehler = fehler;
-        FragtPasswort = passwortfrage;
-        Dateipasswort = passwortfrage && getippt ? text : "";
-        if (inhalt is not null)
-        {
-            _geprueft = (datei, passwort, inhalt.FehlendeFotos);
-            Bestaetigung = Frage(inhalt);
-        }
-    }
-
-    private Wiederherstellungsfrage Frage(SicherungsInhalt inhalt)
-    {
-        static string Anlagen(int n) => n == 1 ? "1 Anlage" : $"{n} Anlagen";
-        var zeit = TimeZoneInfo.ConvertTime(inhalt.Zeit, _haupt.Dienste.Uhr.LocalTimeZone);
-        return new Wiederherstellungsfrage(
-            $"Stand vom {zeit.ToString("dd.MM.yyyy, HH:mm", CultureInfo.InvariantCulture)} wiederherstellen?",
-            $"In dieser Sicherung sind {Anlagen(inhalt.Anlagen)}, jetzt hat die App {Anlagen(_haupt.Anlagen.Count)}. " +
-            "Der heutige Stand wird ganz ersetzt. Die App legt davon vorher eine Kopie im Datenordner ab." + NenneFehlendeFotos(inhalt.FehlendeFotos));
-    }
-
-    /// <summary>Leer, wenn die Sicherung alle Fotos hat.</summary>
-    internal static string NenneFehlendeFotos(int fotos) => fotos == 0 ? ""
-        : fotos == 1 ? " 1 Foto fehlt schon in der Sicherung und kommt nicht zurück."
-        : $" {fotos} Fotos fehlen schon in der Sicherung und kommen nicht zurück.";
 
     private void ZeigeDateien() => Dateien =
     [
@@ -427,23 +315,10 @@ public sealed partial class SicherungModell : ObservableObject, IUngespeichert, 
         JetztSichernCommand.NotifyCanExecuteChanged();
     }
 
-    private static async Task Versuche(Func<Task> aktion, Action<Exception> beiFehler)
-    {
-        try
-        {
-            await aktion();
-        }
-        // Auch die Dateiauswahl von Windows kann scheitern. Eine Ausnahme hier beendete die App.
-        catch (Exception e)
-        {
-            beiFehler(e);
-        }
-    }
-
     public void Dispose()
     {
-        _geschlossen = true;
+        Schliesse();
         _backup.PropertyChanged -= BeiAenderung;
-        Passwort = Wiederholung = Dateipasswort = "";
+        Passwort = Wiederholung = "";
     }
 }

@@ -99,7 +99,7 @@ public partial class Hauptfenster : Window
         {
             haupt.Dialoge ??= new Dateidialoge(this);
             haupt.StelleWiederHer = (datei, passwort, fehlendeFotos) =>
-                _ = StelleWiederHer(haupt, datei, passwort, fehlendeFotos);
+                _ = StelleWiederHer(haupt, haupt.Dienste.Datenordner, haupt.Dienste.Uhr, datei, passwort, fehlendeFotos);
             haupt.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(HauptModell.Inhalt) && haupt == DataContext)
@@ -112,13 +112,22 @@ public partial class Hauptfenster : Window
             haupt.Backup.Pruefe();
         }
 
+        if (DataContext is StartfehlerModell { Rettung: { } rettung })
+        {
+            rettung.Dialoge ??= new Dateidialoge(this);
+            rettung.StelleWiederHer = (datei, passwort, fehlendeFotos) =>
+                _ = StelleWiederHer(null, rettung.Datenordner, rettung.Zeitgeber, datei, passwort, fehlendeFotos);
+        }
+
         Content = DataContext is HauptModell
             ? new HauptAnsicht()
             : new StartfehlerAnsicht { NochmalsVersuchen = Starte, Beenden = Close };
     }
 
     // Schliesst alles, tauscht die Daten und öffnet neu. Scheitert es, gehen die bisherigen Daten wieder auf.
-    private async Task StelleWiederHer(HauptModell haupt, string datei, string passwort, int fehlendeFotos)
+    // Ohne HauptModell kommt der Aufruf von der Fehlerseite, dann ist nichts zu schliessen.
+    private async Task StelleWiederHer(HauptModell? haupt, string ordner, TimeProvider uhr, string datei, string passwort,
+        int fehlendeFotos)
     {
         if (_stelltWiederHer)
         {
@@ -126,20 +135,18 @@ public partial class Hauptfenster : Window
         }
 
         _stelltWiederHer = true;
-        var ordner = haupt.Dienste.Datenordner;
-        var uhr = haupt.Dienste.Uhr;
-        var backupPasswort = haupt.Backup.Passwort;
+        var backupPasswort = haupt?.Backup.Passwort;
         Content = new WartenAnsicht();
         string? fehler = null;
         try
         {
-            while (haupt.Backup.Laeuft)
+            while (haupt is { Backup.Laeuft: true })
             {
                 await haupt.Backup.WarteAuf();
             }
 
             DataContext = null;
-            haupt.Dispose();
+            haupt?.Dispose();
             await Task.Run(() =>
             {
                 // SQLite gibt die Datei erst frei, wenn auch vergessene Abfragen aufgeräumt sind.

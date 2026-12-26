@@ -109,7 +109,7 @@
 
           <Border Name="Nachpruefen" Classes="warnung" IsVisible="{Binding Nachpruefen}">
             <TextBlock Classes="text"
-                       Text="Seit deiner Bestätigung haben sich die Eckdaten geändert. Prüfe diese Werte am Gerät nochmals." />
+                       Text="Seit deiner Bestätigung haben sich die Sollwerte geändert. Prüfe diese Werte am Gerät nochmals." />
           </Border>
 
           <TextBlock Classes="text" Text="{Binding Grund}" />
@@ -147,6 +147,11 @@
                       <TextBox Text="{Binding Eingabe}" MaxLength="60"
                                Classes.ungueltig="{Binding Fehler, Converter={x:Static ObjectConverters.IsNotNull}}"
                                AutomationProperties.Name="{Binding Beschriftung, StringFormat='{}{0}, eingestellter Wert'}" />
+                      <FlexPanel Wrap="Wrap" ColumnSpacing="16" AlignItems="Center" IsVisible="{Binding ZeigtGelesen}">
+                        <TextBlock Classes="text" Text="{Binding GelesenText}" />
+                        <Button Classes="link" Content="Übernehmen" Command="{Binding UebernimmGelesenCommand}"
+                                AutomationProperties.Name="{Binding GelesenName}" />
+                      </FlexPanel>
                       <FlexPanel Wrap="Wrap" ColumnSpacing="16" AlignItems="Center" IsVisible="{Binding ZeigtVorgabe}">
                         <TextBlock Classes="text" Text="{Binding VorgabeText}" />
                         <Button Classes="link" Content="Übernehmen" Command="{Binding UebernimmVorgabeCommand}"

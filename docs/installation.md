@@ -29,11 +29,17 @@ Richte zuerst das Backup ein, sonst liegen deine Anlagen nur auf diesem Laptop.
 3. Passwort mit mindestens 10 Zeichen festlegen, am besten ein ganzer Satz.
 4. «Speichern und jetzt sichern».
 
-**Bewahre das Passwort ausserhalb des Laptops auf.** Ohne Passwort lässt sich kein Backup öffnen, und niemand kann es zurückholen. Danach sichert die App täglich, sobald sie läuft, und behält die letzten 30 Backups.
+**Bewahre das Passwort ausserhalb des Laptops auf.** Ohne Passwort lässt sich kein Backup öffnen, und niemand kann es zurückholen. Danach sichert die App täglich, sobald sie läuft, und behält die letzten 30 Backups, dazu das letzte von jedem Monat.
+
+Ein altes Backup löscht die App nur, wenn das neue mindestens so viele Anlagen enthält. Wie viele es sind, steht im Dateinamen, etwa `wra-20260615-120000-anlagen-12.wrsicherung`. Benenne die Dateien darum nicht um. Sichern zwei Laptops, gib jedem einen eigenen Ordner.
+
+Fehlt der USB-Stick beim täglichen Backup, versucht es die App am selben Tag noch einmal, sobald er steckt.
+
+Meldet die App beim Start «Die Daten lassen sich nicht lesen», wähle dort «Aus einem Backup wiederherstellen». Die beschädigten Daten bleiben als Kopie im Datenordner.
 
 ## Offene Werte
 
-Für einige Kombinationen hat die App keinen bestätigten Wert aus der Anleitung, etwa für den Ladestrom bei 15 kW Niedervolt. Dann fragt sie in der Einrichtung, was du einstellst. Bestätigst du den Schritt, merkt sie sich den Wert und schlägt ihn bei der nächsten Anlage mit demselben Modell, demselben Batteriemodul und derselben Anzahl Module vor. Eingetragen wird er erst, wenn du auf «Übernehmen» klickst, und er bleibt als «offen» gekennzeichnet.
+Für einige Kombinationen hat die App keinen bestätigten Wert aus der Anleitung, etwa für den Ladestrom bei 15 kW Niedervolt. Dann fragt sie in der Einrichtung, was du einstellst. Bestätigst du den Schritt, merkt sie sich den Wert und schlägt ihn bei der nächsten Anlage mit demselben Modell, demselben Batteriemodul und derselben Anzahl Module vor. Eingetragen wird er erst, wenn du auf «Übernehmen» klickst, und er bleibt als «offen» gekennzeichnet. Was die App vom Gerät gelesen hat, steht nur daneben: Ein Wert ab Werk ist keine Empfehlung.
 
 Ansehen und löschen kannst du diese Werte auf der Seite «Anlage» unter «Gemerkte Werte ansehen». Sie sind auch im Backup.
 

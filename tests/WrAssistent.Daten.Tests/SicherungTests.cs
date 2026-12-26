@@ -117,8 +117,8 @@ public sealed class SicherungTests : IDisposable
         Assert.Equal(3, ergebnis.Anlagen);
         Assert.Null(ergebnis.Fehler);
         Assert.Null(ergebnis.Warnungen);
-        Assert.Equal(Path.Combine(_ziel, "wra-20260615-120000.wrsicherung"), ergebnis.Pfad);
-        Assert.Equal(["wra-20260615-120000.wrsicherung"], Dateien());
+        Assert.Equal(Path.Combine(_ziel, $"wra-20260615-120000-anlagen-{ergebnis.Anlagen}.wrsicherung"), ergebnis.Pfad);
+        Assert.Equal([Path.GetFileName(ergebnis.Pfad!)], Dateien());
         Assert.Equal(_ziel, _einstellungen.Lies(Sicherung.SchluesselZielordner));
         Assert.Equal("2026-06-15T12:00:00.0000000+02:00",
             _einstellungen.Lies(Sicherung.SchluesselLetzteSicherung));
@@ -411,45 +411,80 @@ public sealed class SicherungTests : IDisposable
 
         var zwei = Erfolgreich().Pfad!;
 
-        Assert.Equal(["wra-20260615-120000.wrsicherung", "wra-20260615-120001.wrsicherung"], Dateien());
+        Assert.Equal(["wra-20260615-120000-anlagen-0.wrsicherung", "wra-20260615-120001-anlagen-0.wrsicherung"], Dateien());
         Assert.NotEqual(eins, zwei);
         Assert.Equal(inhalt, File.ReadAllBytes(eins));
     }
 
     // Vorhandene Sicherungen, je einen Tag auseinander. Ihr Inhalt spielt beim Aufräumen keine Rolle.
-    private List<string> AlteSicherungen(int anzahl)
+    private List<string> AlteSicherungen(int anzahl, string anlagen = "-anlagen-1")
     {
         var namen = Enumerable.Range(0, anzahl)
-            .Select(i => $"wra-{new DateTime(2026, 1, 1).AddDays(i):yyyyMMdd}-080000.wrsicherung").ToList();
+            .Select(i => $"wra-{new DateTime(2026, 1, 1).AddDays(i):yyyyMMdd}-080000{anlagen}.wrsicherung").ToList();
         foreach (var name in namen)
             File.WriteAllText(Path.Combine(_ziel, name), "alt");
         return namen;
     }
 
     [Fact]
-    public void Es_bleiben_30()
+    public void Es_bleiben_30_und_die_neuste_je_Monat()
     {
+        Anlage();
         string[] fremde =
         [
             "notizen.txt", "wra-20200101-000000.wrsicherung.bak", "wra-20200101-000000 - Kopie.wrsicherung",
             "alt-wra-20200101-000000.wrsicherung", "wra-20209999-000000.wrsicherung",
+            "wra-20200101-000000-anlagen-x.wrsicherung",
         ];
         foreach (var name in fremde)
             File.WriteAllText(Path.Combine(_ziel, name), "fremd");
         var erstellt = new List<string>();
 
-        for (var i = 0; i < 31; i++)
+        for (var i = 0; i < 50; i++)
         {
             erstellt.Add(Path.GetFileName(Erfolgreich().Pfad!));
             _uhr.Jetzt = _uhr.Jetzt.AddDays(1);
         }
 
-        Assert.Equal(erstellt.Skip(1).Concat(fremde).Order(), Dateien());
+        // Vom 15. Juni an 50 Tage: Der Juni wäre ganz weg, seine letzte bleibt.
+        Assert.StartsWith("wra-20260630", erstellt[15], StringComparison.Ordinal);
+        Assert.Equal(erstellt.Skip(20).Append(erstellt[15]).Concat(fremde).Order(), Dateien());
+    }
+
+    [Theory]
+    [InlineData(0, "-anlagen-0")] // Eine leere App räumt nie auf.
+    [InlineData(1, "-anlagen-2")] // Ein zweiter Laptop mit weniger Anlagen.
+    [InlineData(1, "")]           // Wie viel darin steckt, ist nicht bekannt.
+    public void Wenig_verdraengt_volle_Sicherungen_nicht(int anlagen, string alt)
+    {
+        var alte = AlteSicherungen(35, alt);
+        for (var i = 0; i < anlagen; i++)
+            Anlage();
+
+        // Auch am zweiten Tag: Dann ist die neuste schon eine mit wenig darin.
+        var neue = new[] { Path.GetFileName(Erfolgreich().Pfad!), Path.GetFileName(Erfolgreich().Pfad!) };
+
+        Assert.Equal(alte.Concat(neue).Order(), Dateien());
+    }
+
+    [Fact]
+    public void Aufgeraeumt_wird_nur_was_nicht_mehr_enthaelt()
+    {
+        Anlage();
+        var volle = AlteSicherungen(3, "-anlagen-5");
+        var gleiche = Enumerable.Range(1, 30).Select(i => $"wra-202603{i:00}-080000-anlagen-1.wrsicherung").ToList();
+        foreach (var name in gleiche)
+            File.WriteAllText(Path.Combine(_ziel, name), "alt");
+
+        var neu = Path.GetFileName(Erfolgreich().Pfad!);
+
+        Assert.Equal(volle.Concat(gleiche.Skip(1)).Append(neu).Order(), Dateien());
     }
 
     [Fact]
     public void Die_neue_Sicherung_bleibt_auch_bei_verstellter_Uhr()
     {
+        Anlage();
         var alte = AlteSicherungen(30);
         _uhr.Jetzt = new(2001, 1, 1, 0, 0, 0, TimeSpan.Zero);
 

@@ -299,6 +299,11 @@ public sealed class ProtokollTests : IDisposable
         Assert.DoesNotContain("Foto fehlt", Text(d));
     }
 
+    // Eine bestehende Anlage hat keine Einrichtung, dort lässt sich zu keinem Schritt ein Foto aufnehmen.
+    [Fact]
+    public void Pruefbericht_verlangt_keine_Schrittfotos() =>
+        Assert.DoesNotContain("Foto fehlt", Text(Daten(art: Berichtsart.Pruefung)));
+
     [Theory]
     [InlineData("geloescht", "Die Datei fehlt")]
     [InlineData("kaputt", "beschädigt")]

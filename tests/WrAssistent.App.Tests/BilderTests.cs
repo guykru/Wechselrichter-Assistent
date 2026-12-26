@@ -20,7 +20,7 @@ public sealed class BilderTests
         foreach (var name in new[]
                  {
                      "start", "leer", "anlage", "anlage-offen", "anlage-warnung", "anlage-gemerkt", "neu", "neu-gewaehlt", "hochvolt", "unbekannt",
-                     "loeschen", "startfehler", "fokus-knopf", "fokus-feld",
+                     "loeschen", "startfehler", "startfehler-rueckfrage", "start-nochmals", "einrichtung-gelesen", "protokoll-offen", "fokus-knopf", "fokus-feld",
                      "einrichtung", "einrichtung-offen", "einrichtung-vorschlag", "pruefung-gemerkt", "einrichtung-abweichung", "einrichtung-sicherheit",
                      "einrichtung-erledigt", "einrichtung-nachpruefen", "einrichtung-nachpruefen-offen",
                      "einrichtung-hochvolt", "protokoll", "protokoll-fertig", "protokoll-nachpruefen",
@@ -217,6 +217,45 @@ public sealed class BilderTests
             case "pruefung" or "pruefung-leer" or "pruefung-ordnung" or "pruefung-nochmals":
                 PruefungTests.Bereite(t, name);
                 break;
+            case "start-nochmals":
+                Protokoll(t, fertig: true);
+                var fertig = t.Oeffne(t.Speicher.Alle().Single());
+                fertig.WenigerModuleCommand.Execute(null);
+                fertig.WenigerModuleCommand.Execute(null);
+                t.Haupt.OeffneBereich(BereichId.Anlagen);
+                break;
+            case "einrichtung-gelesen":
+                var gelesen = t.Lege(Testumgebung.Zwoelf with { ModellId = "lv-15" }, erledigt: 1);
+                foreach (var id in new[] { "batterie.ladestrom", "batterie.entladestrom" })
+                {
+                    t.Speicher.SpeichereIstwert(new Istwert(gelesen.Id, id, "40", t.Haupt.Dienste.Jetzt, Herkunft.Ausgelesen));
+                }
+
+                t.Haupt.OeffneAnlage(gelesen.Id, ReiterId.Einrichtung);
+                break;
+            case "protokoll-offen":
+                var ohneSoll = Einrichtung(t, Testumgebung.Zwoelf with { ModellId = "lv-15" }, erledigt: 1);
+                ohneSoll.Aktuell.Felder[2].Eingabe = ohneSoll.Aktuell.Felder[3].Eingabe = "180";
+                ohneSoll.Bestaetige();
+                t.Haupt.OeffneReiter(ReiterId.Protokoll);
+                break;
+            case "startfehler-rueckfrage":
+                t.Lege();
+                var sicherung = t.Haupt.Dienste.Sicherung.Erstelle(t.Ordner, SicherungAnsichtTests.Passwort);
+                var defekt = StartfehlerModell.Aus(new DatenbankUnlesbar("Die Datei ist keine lesbare Datenbank."), "daten.db", new Testuhr());
+                var rettung = new Hauptfenster(() => defekt) { Width = breite, Height = hoehe };
+                defekt.Rettung!.Dialoge = new Testdialoge { Sicherung = sicherung.Pfad };
+                defekt.Rettung.AndereDateiCommand.Execute(null);
+                defekt.Rettung.Dateipasswort = SicherungAnsichtTests.Passwort;
+                defekt.Rettung.DateipasswortPruefenCommand.Execute(null);
+                rettung.Show();
+                for (var i = 0; i < 1000 && defekt.Rettung.Bestaetigung is null; i++)
+                {
+                    Testumgebung.Ruhe();
+                    Thread.Sleep(10);
+                }
+
+                return rettung;
             case "startfehler":
                 var fehler = new Hauptfenster(() => StartfehlerModell.Aus(
                     new DatenbankUnlesbar("Die Datei «daten.db» ist keine lesbare Datenbank."), @"C:\Daten\daten.db"))

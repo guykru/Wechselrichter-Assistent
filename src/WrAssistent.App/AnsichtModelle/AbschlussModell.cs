@@ -35,10 +35,16 @@ public sealed partial class AbschlussModell : ObservableObject, IUngespeichert
         var fotos = daten.Fotos.ToLookup(f => f.SchrittId,
             f => ProtokollErsteller.Fotofehler(f, pfade.GetValueOrDefault(f.Id)) is null);
 
-        OffenePunkte = [.. daten.Schritte
-            .Select(s => (s.Schritt, Text: WasFehlt(s, fotos[s.Schritt.Id])))
-            .Where(p => p.Text.Length > 0)
-            .Select(p => new OffenerPunkt(p.Schritt.Titel, p.Text, new RelayCommand(() => OeffneSchritt(p.Schritt.Id))))];
+        OffenePunkte =
+        [
+            .. daten.Schritte.SelectMany(s => OhneSollwert(daten, s.Schritt).Prepend(WasFehlt(s, fotos[s.Schritt.Id]))
+                .Where(text => text.Length > 0)
+                .Select(text => new OffenerPunkt(s.Schritt.Titel, text,
+                    new RelayCommand(() => OeffneSchritt(s.Schritt.Id))))),
+            .. new[] { Typenschild.Wechselrichter, Typenschild.Batterie }.Where(id => fotos[id].Contains(false))
+                .Select(id => new OffenerPunkt(Typenschild.Name(id)!, "Foto nicht darstellbar",
+                    new RelayCommand(() => haupt.OeffneReiter(ReiterId.Anlage)))),
+        ];
         Zeilen = [.. daten.Schritte.Select(s => Zeile(daten, s, fotos[s.Schritt.Id].Count(da => da)))];
         Kennzeile = $"{anlage.Name}, {anlage.Beschreibung}";
         Datum = daten.Erstellt.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
@@ -92,7 +98,7 @@ public sealed partial class AbschlussModell : ObservableObject, IUngespeichert
 
     private static string WasFehlt(SchrittMitStand s, IEnumerable<bool> fotos)
     {
-        var stand = s.Nachpruefen ? "Eckdaten haben sich geändert, nochmals prüfen"
+        var stand = s.Nachpruefen ? "Sollwerte haben sich geändert, nochmals prüfen"
             : s.Stand == Schrittstand.Spaeter ? "Auf später verschoben"
             : s.Stand == Schrittstand.Offen ? "Noch nicht eingestellt"
             : "";
@@ -100,6 +106,22 @@ public sealed partial class AbschlussModell : ObservableObject, IUngespeichert
             : fotos.Contains(false) ? "Foto nicht darstellbar"
             : "";
         return string.Join(", ", new[] { stand, foto }.Where(t => t.Length > 0));
+    }
+
+    // Eingestellt ist dort etwas, aber keine Quelle bestätigt es. Das PDF nennt es ebenso.
+    private static IEnumerable<string> OhneSollwert(ProtokollDaten daten, Schritt schritt)
+    {
+        foreach (var feld in schritt.Felder)
+        {
+            if (daten.Soll.Werte.FirstOrDefault(w => w.Id == feld.SollwertId) is { } soll
+                && (soll.Wert is null || soll.Status == RegelStatus.Offen)
+                && daten.Ist.FirstOrDefault(i => i.SollwertId == feld.SollwertId) is { } ist)
+            {
+                yield return (soll.Wert is null ? "Kein Sollwert für " : "Sollwert unbestätigt: ") + feld.Name
+                    + (ist.Herkunft == Herkunft.Ausgelesen ? ", ausgelesen " : ", von Hand ")
+                    + Anzeige.Feldwert(feld.Name, ist.Wert, soll.Einheit);
+            }
+        }
     }
 
     private static Protokollzeile Zeile(ProtokollDaten daten, SchrittMitStand s, int fotos)
