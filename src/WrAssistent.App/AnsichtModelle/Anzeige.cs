@@ -13,6 +13,10 @@ public static class Anzeige
         return einheit is null ? zahl : $"{zahl}\u00a0{einheit}";
     }
 
+    /// <summary>Wie <see cref="Wert"/>. Heisst die Auswahl am Gerät wie ihr Wert («Lithium»), steht «gewählt».</summary>
+    public static string Feldwert(string feld, string wert, string? einheit) =>
+        feld == wert ? "gewählt" : Wert(wert, einheit);
+
     public static string Quelle(Quelle q) =>
         q.Dokument == "PDF" ? $"Anleitung V8, {q.Stelle}" : $"{q.Dokument} {q.Stelle}";
 

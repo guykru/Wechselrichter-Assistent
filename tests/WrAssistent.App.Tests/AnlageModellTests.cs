@@ -7,7 +7,7 @@ namespace WrAssistent.App.Tests;
 // Ohne Fenster: Rechnen, Speichern, Warnen.
 public sealed class AnlageModellTests : IDisposable
 {
-    private readonly Testumgebung _t = new(mitEinrichtung: true);
+    private readonly Testumgebung _t = new();
 
     public void Dispose() => _t.Dispose();
 
@@ -170,7 +170,7 @@ public sealed class AnlageModellTests : IDisposable
 
         Assert.Equal("Einrichtung starten", m.WeiterText);
         m.WeiterCommand.Execute(null);
-        Assert.IsType<Testumgebung.Platzhalter>(_t.Haupt.Inhalt);
+        Assert.IsType<EinrichtungModell>(_t.Haupt.Inhalt);
     }
 
     // Datenträger voll, Datei gesperrt und Ähnliches: Die Eingabe bleibt stehen und lässt sich nochmals speichern.

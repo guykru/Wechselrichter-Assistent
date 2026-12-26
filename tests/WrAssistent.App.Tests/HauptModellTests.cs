@@ -9,7 +9,7 @@ namespace WrAssistent.App.Tests;
 
 public sealed class HauptModellTests : IDisposable
 {
-    private readonly Testumgebung _t = new(mitEinrichtung: true);
+    private readonly Testumgebung _t = new();
 
     public void Dispose() => _t.Dispose();
 
@@ -38,14 +38,14 @@ public sealed class HauptModellTests : IDisposable
         Assert.Contains("Haus Beispiel, Schritt 6 von 11", fenster.Texte());
         Assert.Contains("5 von 11 Schritten", fenster.Texte());
         fenster.Knopf("Einrichtung fortsetzen").Command!.Execute(null);
-        Assert.IsType<Testumgebung.Platzhalter>(_t.Haupt.Inhalt);
+        Assert.IsType<EinrichtungModell>(_t.Haupt.Inhalt);
         Assert.Equal("Haus Beispiel", _t.Haupt.Gewaehlt!.Name);
     }
 
     [AvaloniaFact]
     public void Ohne_angemeldete_Einrichtung_kein_toter_Knopf()
     {
-        using var t = new Testumgebung();
+        using var t = new Testumgebung(mitEinrichtung: false);
         var anlage = t.Lege(erledigt: 2);
         t.StarteNeu();
         var fenster = t.Zeige();

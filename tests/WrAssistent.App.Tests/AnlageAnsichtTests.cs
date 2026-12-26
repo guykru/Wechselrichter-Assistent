@@ -12,7 +12,7 @@ namespace WrAssistent.App.Tests;
 
 public sealed class AnlageAnsichtTests : IDisposable
 {
-    private readonly Testumgebung _t = new(mitEinrichtung: true);
+    private readonly Testumgebung _t = new();
 
     public void Dispose() => _t.Dispose();
 
@@ -165,7 +165,7 @@ public sealed class AnlageAnsichtTests : IDisposable
     }
 
     // Rollt zu jedem Bedienelement und prüft, dass es ganz im Fenster liegt.
-    private static void PruefeErreichbar(Window fenster)
+    internal static void PruefeErreichbar(Window fenster)
     {
         var elemente = fenster.Sichtbar<Control>()
             .Where(c => c is Button or TextBox or ComboBox && c.TemplatedParent is null).ToList();

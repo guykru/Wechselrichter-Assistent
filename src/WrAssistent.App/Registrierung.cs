@@ -1,5 +1,6 @@
 using WrAssistent.App.Ansichten;
 using WrAssistent.App.AnsichtModelle;
+using WrAssistent.Daten;
 
 namespace WrAssistent.App;
 
@@ -11,5 +12,9 @@ public static class Registrierung
 {
     public static Ansichtsregister Standard() => new Ansichtsregister()
         .Bereich<StartModell, StartAnsicht>(BereichId.Anlagen, "Anlagen", 10, h => new StartModell(h))
-        .Reiter<AnlageModell, AnlageAnsicht>(ReiterId.Anlage, "Anlage", 10, (_, a) => a);
+        .Reiter<AnlageModell, AnlageAnsicht>(ReiterId.Anlage, "Anlage", 10, (_, a) => a)
+        .Reiter<EinrichtungModell, EinrichtungAnsicht>(ReiterId.Einrichtung, "Einrichtung", 20,
+            (h, a) => new EinrichtungModell(h, a), a => a is { Art: Anlagenart.Neu, EinrichtungMoeglich: true })
+        .Reiter<AbschlussModell, AbschlussAnsicht>(ReiterId.Protokoll, "Protokoll", 40,
+            (h, a) => new AbschlussModell(h, a), a => a is { Art: Anlagenart.Neu, EinrichtungMoeglich: true });
 }

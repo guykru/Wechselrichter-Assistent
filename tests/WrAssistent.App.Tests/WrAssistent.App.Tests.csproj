@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless.XUnit" />
+    <PackageReference Include="PdfPig" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,104 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             x:Class="WrAssistent.App.Ansichten.AbschlussAnsicht"
+             x:DataType="m:AbschlussModell">
+  <FlexPanel Wrap="Wrap" ColumnSpacing="40" RowSpacing="24" AlignItems="FlexStart">
+
+    <StackPanel Flex.Basis="360" Flex.Grow="1" Spacing="20">
+      <TextBlock Name="Abschlusstitel" Classes="titel-schritt" Text="{Binding Titel}" AutomationProperties.HeadingLevel="2" />
+      <TextBlock Classes="text" Text="{Binding Text}" />
+
+      <Border Classes="karte" Padding="22,6" IsVisible="{Binding HatOffenes}">
+        <ItemsControl Name="Offenes" ItemsSource="{Binding OffenePunkte}" AutomationProperties.Name="Offene Punkte">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" MinHeight="60">
+                <StackPanel VerticalAlignment="Center" Margin="0,6">
+                  <TextBlock Classes="feld" Text="{Binding Titel}" />
+                  <TextBlock Classes="neben klein" Text="{Binding Text}" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="link" Content="Öffnen" Command="{Binding Oeffne}"
+                        AutomationProperties.Name="{Binding OeffnenName}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+
+      <StackPanel Spacing="6">
+        <TextBlock Classes="feld" Text="Bemerkung fürs Protokoll" />
+        <TextBox Name="Bemerkung" Classes="mehrzeilig" Text="{Binding Bemerkung}" MaxLength="4000"
+                 Classes.ungueltig="{Binding Bemerkungsfehler, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 AutomationProperties.Name="Bemerkung fürs Protokoll" />
+        <TextBlock Classes="fehler" Text="{Binding Bemerkungsfehler}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding Bemerkungsfehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+
+      <Button Name="PdfSpeichern" Classes="primaer gross" MinHeight="60" HorizontalAlignment="Stretch"
+              Content="Protokoll als PDF speichern" Command="{Binding SpeicherePdfCommand}" />
+
+      <TextBlock Classes="neben" Text="Das PDF wird geschrieben …" AutomationProperties.LiveSetting="Polite"
+                 IsVisible="{Binding SpeicherePdfCommand.IsRunning}" />
+      <Border Name="PdfErfolg" Classes="karte" Padding="22,14" IsVisible="{Binding PdfGespeichert}"
+              AutomationProperties.LiveSetting="Polite">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Classes="feld" Text="Protokoll gespeichert" />
+            <TextBlock Classes="neben klein" Text="{Binding PdfOrt}" />
+          </StackPanel>
+          <Button Name="PdfOeffnen" Grid.Column="1" Classes="link" Content="Öffnen" Command="{Binding OeffnePdfCommand}"
+                  AutomationProperties.Name="Protokoll öffnen" />
+        </Grid>
+      </Border>
+      <Border Name="PdfFehler" Classes="warnung" AutomationProperties.LiveSetting="Assertive"
+              IsVisible="{Binding PdfFehler, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock Classes="text" Text="{Binding PdfFehler}" />
+      </Border>
+    </StackPanel>
+
+    <Border Classes="blatt" Flex.Basis="520" Flex.Grow="1.7" AutomationProperties.Name="Vorschau des Protokolls">
+      <StackPanel Spacing="20">
+        <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="6" AlignItems="Center" JustifyContent="SpaceBetween">
+          <TextBlock Classes="titel-abschnitt" Text="Einstellprotokoll" AutomationProperties.HeadingLevel="3" />
+          <TextBlock Classes="text" Text="{Binding Datum}" />
+        </FlexPanel>
+        <TextBlock Classes="text" Text="{Binding Kennzeile}" />
+
+        <StackPanel>
+          <Border Classes="blattzeile">
+            <Grid ColumnDefinitions="28*,46*,11*,15*" ColumnSpacing="12">
+              <TextBlock Classes="text klein" FontWeight="Bold" Text="Schritt" />
+              <TextBlock Grid.Column="1" Classes="text klein" FontWeight="Bold" Text="Von Hand eingestellt" />
+              <TextBlock Grid.Column="2" Classes="text klein" FontWeight="Bold" Text="Foto" />
+              <TextBlock Grid.Column="3" Classes="text klein" FontWeight="Bold" Text="Stand" />
+            </Grid>
+          </Border>
+          <ItemsControl Name="Vorschau" Classes="tabelle" ItemsSource="{Binding Zeilen}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Classes="zeile blattzeile">
+                  <Grid ColumnDefinitions="28*,46*,11*,15*" ColumnSpacing="12">
+                    <TextBlock Classes="text klein" FontWeight="SemiBold" Text="{Binding Titel}" />
+                    <TextBlock Grid.Column="1" Classes="text klein" Text="{Binding Werte}" />
+                    <TextBlock Grid.Column="2" Classes="text klein" Text="{Binding Foto}" />
+                    <Panel Grid.Column="3">
+                      <TextBlock Classes="text klein" FontWeight="Bold" Text="{Binding Stand}" IsVisible="{Binding Erledigt}" />
+                      <TextBlock Classes="fehler" Text="{Binding Stand}" IsVisible="{Binding !Erledigt}" />
+                    </Panel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <TextBlock Classes="text klein" IsVisible="{Binding HatBemerkung}">
+          <Run FontWeight="Bold" Text="Bemerkung:" />
+          <Run Text="{Binding Bemerkung}" />
+        </TextBlock>
+        <TextBlock Classes="neben klein" Text="{Binding Regeln}" />
+      </StackPanel>
+    </Border>
+  </FlexPanel>
+</UserControl>
