@@ -138,6 +138,17 @@
         </FlexPanel>
       </Border>
 
+      <Border Classes="warnung" AutomationProperties.LiveSetting="Assertive" IsVisible="{Binding FalschesGeraet}">
+        <StackPanel Spacing="12">
+          <TextBlock Name="Seriennummerwarnung" Classes="text" Text="{Binding Seriennummerwarnung}" />
+          <TextBlock Classes="text" Text="Übernehmen kannst du erst, wenn das geklärt ist. Bist du am falschen Gerät, suche links das richtige. Ist es das richtige, wähle den Grund. Beides trägt die Seriennummer des Geräts bei der Anlage ein, «ersetzt» auch die Firmware." />
+          <FlexPanel Wrap="Wrap" ColumnSpacing="12" RowSpacing="10">
+            <Button Classes="sekundaer" Content="Nummer war falsch eingetippt" Command="{Binding SeriennummerBerichtigenCommand}" />
+            <Button Classes="sekundaer" Content="Gerät wurde ersetzt" Command="{Binding GeraetErsetztCommand}" />
+          </FlexPanel>
+        </StackPanel>
+      </Border>
+
       <Border Name="Konflikt" Classes="warnung" IsVisible="{Binding Modellkonflikt, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="12">
           <TextBlock Classes="text" Text="{Binding Modellkonflikt}" />
@@ -195,6 +206,7 @@
                     IsChecked="{Binding Verglichen}" />
           <FlexPanel Wrap="Wrap" ColumnSpacing="20" RowSpacing="10" AlignItems="Center">
             <Button Name="Uebernehmen" Classes="primaer" Content="Werte übernehmen" Command="{Binding UebernehmenCommand}" />
+            <TextBlock Classes="feld" Text="Kläre zuerst oben die Seriennummer." IsVisible="{Binding FalschesGeraet}" />
             <TextBlock Classes="feld" Text="{Binding Uebernommen}" AutomationProperties.LiveSetting="Polite"
                        IsVisible="{Binding Uebernommen, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <Button Classes="link" Content="Zur Prüfung" Command="{Binding ZurPruefungCommand}" IsVisible="{Binding KannZurPruefung}" />

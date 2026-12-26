@@ -36,6 +36,15 @@
       <TextBlock Classes="text" Text="{Binding Unterbruch}" />
     </Border>
 
+    <Border Classes="warnung" AutomationProperties.LiveSetting="Assertive"
+            IsVisible="{Binding Seriennummerwarnung, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Spacing="12">
+        <TextBlock Name="Seriennummerwarnung" Classes="text" Text="{Binding Seriennummerwarnung}" />
+        <TextBlock Classes="text" Text="Unter «Gerät auslesen» kannst du das richtige Gerät suchen oder die Seriennummer berichtigen." />
+        <Button Classes="sekundaer" HorizontalAlignment="Left" Content="Zu «Gerät auslesen»" Command="{Binding ZumAuslesenCommand}" />
+      </StackPanel>
+    </Border>
+
     <StackPanel Name="Werte" Spacing="24" IsVisible="{Binding HatWerte}">
       <Border Classes="nacht" CornerRadius="20" Padding="40,32,40,36">
         <StackPanel Spacing="18">
@@ -155,6 +164,7 @@
 
       <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="8" AlignItems="Center">
         <TextBlock Classes="feld" Text="{Binding Stand, StringFormat='Stand {0}'}" />
+        <TextBlock Classes="feld" Text="{Binding Seriennummer, StringFormat='Seriennummer {0}'}" IsVisible="{Binding HatSeriennummer}" />
         <TextBlock Classes="neben" Flex.Basis="420" Flex.Grow="1"
                    Text="Werte und Richtungen sind noch an keinem echten Gerät bestätigt. Vergleiche sie beim ersten Mal mit dem Display." />
       </FlexPanel>
