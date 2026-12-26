@@ -19,7 +19,7 @@
 1. **Nur 15 kW Niedervolt.** Andere Modelle kommen einzeln dazu, sobald an einem solchen Gerät getestet wurde. Hochvolt braucht vorher einen eigenen Nachtrag.
 2. **Elf Einstellungen**, siehe Tabelle «Schreibbar nach dem Test». Alles andere stellt der Installateur weiterhin am Display ein.
 3. **Der Schreibtest ist die einzige Ausnahme** von «nur getestete Modelle»: Mit einer eigenen Testversion wird am 15-kW-Gerät zum ersten Mal geschrieben. Der Installateur steht dabei am Display.
-4. **Von Hand eingegebener Ladestrom darf geschrieben werden.** Für 15 kW ist die Formel offen, die App hat also keinen eigenen Sollwert. Sie schreibt den eingegebenen Wert, höchstens 280 A (Grenze laut Handbuch), und protokolliert ihn als «offen, vom Installateur».
+4. **Von Hand eingegebener Ladestrom darf geschrieben werden.** Für 15 kW ist die Formel offen, die App hat also keinen eigenen Sollwert. Sie schreibt den eingegebenen Wert nur bis zur Stromgrenze von Batterie und Gerät (nächster Abschnitt) und protokolliert ihn als «offen, vom Installateur». Ohne belegte Batteriegrenze schreibt sie keinen Strom.
 5. **Sicherung:** Der alte Stand liegt vor jeder Änderung in der Datenbank, sonst wird nicht geschrieben. Zusätzlich startet die App ein verschlüsseltes Backup. Scheitert nur dieses, warnt sie und fragt nach.
 
 ## Voraussetzungen
@@ -55,10 +55,10 @@ Der Bau beginnt erst, wenn alle vier erfüllt sind:
 | Sollwert-Id | Register | Geschriebene Bits | Erlaubter Bereich | Quellen |
 | --- | --- | --- | --- | --- |
 | batterie.kapazitaet | 102 | alle | 1 bis 2000 Ah | P, S, C |
-| batterie.ladestrom | 108 | alle | 0 A bis `GeraeteMaxA` | P, S, C |
-| batterie.entladestrom | 109 | alle | 0 A bis `GeraeteMaxA` | P, S, C |
+| batterie.ladestrom | 108 | alle | 0 A bis Stromgrenze | P, S, C |
+| batterie.entladestrom | 109 | alle | 0 A bis Stromgrenze | P, S, C |
 | batterie.schwach | 117 | alle | 0 bis 100 %, mindestens 2 unter 166 bis 171 | P, S, C |
-| netzladung.strom.betrieb | 128 | alle | 0 A bis `GeraeteMaxA` | P, S, C |
+| netzladung.strom.betrieb | 128 | alle | 0 A bis Stromgrenze | P, S, C |
 | netzladung.aktiv | 130 | alle | 0 oder 1 | P, S, C |
 | solarverkauf | 145 | alle | 0 oder 1 | P, S, C |
 | wochentage | 146 | 0 bis 7 | 255 | P, S, C |
@@ -66,10 +66,25 @@ Der Bau beginnt erst, wenn alle vier erfüllt sind:
 | nutzungszeiten.netz | 172 bis 177 | nur 0 | 1 | P, S, C |
 | solar.max | 340 | alle | 1 bis 32 000 W | S und Gerätebericht |
 
-- P nennt bei den Strömen höchstens 185 A, das Handbuch der 15-kW-Geräte 280 A. Es gilt das Handbuch, der Schreibtest muss einen Wert über 185 A bestätigen.
+- P nennt bei den Strömen höchstens 185 A, das Handbuch der 15-kW-Geräte 280 A. Als Gerätegrenze gilt das Handbuch. Erlaubt die Batterie im Schreibtest keinen Wert über 185 A, bleibt 185 A die Obergrenze.
 - Bei 340 steht in P «reserviert». An einem SUN-8K-SG05LP3-EU-SM2 wurde das Register mit 0x10 geschrieben und richtig zurückgelesen ([Bericht](https://github.com/Developer089/deye-modbus-ha/issues/7)).
 - Bei 146 schaltet Bit 0 zugleich «Time of use» ein. Die Rückfrage sagt das.
 - 0x10 statt 0x06: Beim SUN-8K und SUN-12K der Reihe SG05LP3 blieb 0x06 ohne Wirkung ([Bericht SUN-8K](https://github.com/Developer089/deye-modbus-ha/issues/7), [Bericht SUN-12K](https://github.com/Developer089/deye-modbus-ha/pull/3)).
+
+**Stromgrenze**
+
+Es gilt der kleinere Wert: `GeraeteMaxA` des Wechselrichters (15 kW: 280 A) oder empfohlener Strom je Modul mal Modulzahl. Laden begrenzt 108 und 128, Entladen begrenzt 109.
+
+| Typenschild der Batterie | Laden je Modul | Entladen je Modul | Quelle |
+| --- | --- | --- | --- |
+| SE-G5.1 Pro-B | 50 A | 50 A | [Datenblatt](https://download.axilogi.com/DEYE/Datasheet/SE-G5_1Pro-B.pdf), empfohlen; Maximum 100 A |
+| SE-F16-A | 95 A | 157 A | [Deye](https://deye.com/product/se-f16-a/), empfohlen; Maximum dauernd 160 A und 230 A |
+
+- Beispiel 15 kW mit SE-G5.1 Pro-B: 2 Module 100 A, 4 Module 200 A, ab 6 Modulen 280 A. Die 100 A bei 2 Modulen decken sich mit der Anleitung für 12 kW.
+- Gerechnet wird mit dem empfohlenen Strom, nicht mit dem Maximum. Kein Datenblatt sagt, wie sich der Strom auf mehrere Module verteilt, darum bleibt Reserve. Das Multiplizieren mit der Modulzahl ist eine Annahme, Stand «offen», bis der Installateur sie bestätigt.
+- Steht der Typ nicht genau so in der Tabelle, fehlt er oder passt er nicht zur gewählten Batterie, sind 108, 109 und 128 gesperrt. Weitere Typen brauchen ein Datenblatt.
+- Die Kapazität im Gerät (102) muss Modulzahl mal Ah entsprechen. Sonst sind die Ströme gesperrt, bis Modulzahl oder Kapazität berichtigt ist.
+- Die Grenze gilt auch beim Zurückschreiben und für Sollwerte aus den Regeln. Die 240 A bei 4 Modulen am 12-kW-Gerät liegen darüber und brauchen bei dessen Freigabe einen eigenen Entscheid.
 
 **Offen, wird nicht geschrieben**
 
@@ -184,23 +199,26 @@ public sealed class SchreibenUngewiss : VerbindungsFehler;   // gesendet, aber k
 enum Freigabestand { ImTest, Frei }
 record Schreibeintrag(string Id, ushort Start, ushort Anzahl, ushort Maske, int Min, int? Max, IReadOnlyList<Quelle> Quellen);
 record Modellfreigabe(string ModellId, string Protokoll, Freigabestand Stand, IReadOnlyList<string> SollwertIds, string Beleg);
-record Schreibkarte(string Version, IReadOnlyList<Schreibeintrag> Register, IReadOnlyList<Modellfreigabe> Freigaben) { static Schreibkarte Eingebettet { get; } }
+record Batteriegrenze(string Typenschild, string BatterieId, int LadenJeModulA, int EntladenJeModulA, Quelle Quelle);
+record Schreibkarte(string Version, IReadOnlyList<Schreibeintrag> Register, IReadOnlyList<Modellfreigabe> Freigaben,
+    IReadOnlyList<Batteriegrenze> Batterien) { static Schreibkarte Eingebettet { get; } }
 static class Schreibschranke { static IReadOnlySet<ushort> Erlaubt { get; } }
 
 enum Postenstand { Schreibbar, SchonRichtig, Gesperrt }
 record Zielwert(string SollwertId, string Wert, RegelStatus Status, Quelle Quelle);
 record Schreibposten(Zielwert Ziel, ushort Start, IReadOnlyList<ushort> Vorher, IReadOnlyList<ushort> Nachher,
     Postenstand Stand, string Grund);
-class Schreibplan(Schreibkarte karte, IReadOnlyList<Modell> modelle, bool testversion) {
-    IReadOnlyList<Schreibposten> Erstelle(Auslesung auslesung, string modellDerAnlage, string seriennummerDerAnlage, IReadOnlyList<Zielwert> ziele);
-    Schreibposten Rueckweg(Auslesung auslesung, string modellDerAnlage, string seriennummerDerAnlage, string sollwertId, IReadOnlyList<ushort> alteRohwerte);
+record Anlagenbezug(string ModellId, string Seriennummer, string BatterieId, string Batterietyp, int Module);
+class Schreibplan(Schreibkarte karte, IReadOnlyList<Modell> modelle, IReadOnlyList<Batterietyp> batterien, bool testversion) {
+    IReadOnlyList<Schreibposten> Erstelle(Auslesung auslesung, Anlagenbezug anlage, IReadOnlyList<Zielwert> ziele);
+    Schreibposten Rueckweg(Auslesung auslesung, Anlagenbezug anlage, string sollwertId, IReadOnlyList<ushort> alteRohwerte);
 }
 ```
 
-`Rueckweg` stellt die Bits der Maske auf den Stand vor der Änderung. Freigabe, Schranke und der Abstand von 2 % gelten auch hier, der Bereich aus der Tabelle nicht, denn der Wert stand schon im Gerät.
+`Rueckweg` stellt die Bits der Maske auf den Stand vor der Änderung. Freigabe, Schranke und der Abstand von 2 % gelten auch hier, ebenso die Stromgrenze. Der übrige Bereich aus der Tabelle gilt nicht, denn der Wert stand schon im Gerät.
 
 
-`Max` null heisst `GeraeteMaxA` des Modells. Nachher = (Vorher ohne Maske) oder neuer Wert. `Protokoll` ist Register 2. `ImTest` zählt nur, wenn `testversion` wahr ist. Fehlt ein Zielwert, gibt es keinen Posten. Ist das ganze Gerät gesperrt, nennt jeder Posten denselben Grund.
+`Max` null heisst Stromgrenze. Das Typenschild wird ohne Gross- und Kleinschreibung und ohne Leerzeichen verglichen, sonst genau. Nachher = (Vorher ohne Maske) oder neuer Wert. `Protokoll` ist Register 2. `ImTest` zählt nur, wenn `testversion` wahr ist. Fehlt ein Zielwert, gibt es keinen Posten. Ist das ganze Gerät gesperrt, nennt jeder Posten denselben Grund.
 
 - [ ] Test `Schranke_genau`: `Erlaubt` ist genau 102, 108, 109, 117, 128, 130, 145, 146, 166 bis 177 und 340.
 - [ ] Test `Karte_bleibt_in_der_Schranke`: Jedes Register der Karte liegt darin, jeder Eintrag hat mindestens eine Quelle, keine Id steht in der Liste «Nie schreibbar».
@@ -208,7 +226,10 @@ class Schreibplan(Schreibkarte karte, IReadOnlyList<Modell> modelle, bool testve
 - [ ] Test `Fremde_Bits_bleiben`: 172 bis 177 mit 32, 34, 0, 1, 2, 3 ergeben 33, 35, 1, 1, 3, 3.
 - [ ] Test `Unerwartetes_oberes_Byte`: 166 mit 12820 ist `Gesperrt`, weil dort bei Niedervolt nur ein Wert stehen darf.
 - [ ] Test `Gesperrt_wenn`: Modell unbekannt, Modell von Hand gewählt, Modell nicht freigegeben, andere Protokollversion, `ImTest` ohne Testversion, Modell oder Seriennummer passt nicht zur Anlage, Seriennummer leer, Register nicht gelesen, Wert keine ganze Zahl.
-- [ ] Test `Grenzen`: lv-15 mit 280 A ist `Schreibbar`, 281 A und −1 sind `Gesperrt`.
+- [ ] Test `Stromgrenze` für lv-15: SE-G5.1 Pro-B mit 2 Modulen 100 A `Schreibbar`, 101 A `Gesperrt`; 4 Module 200 und 201 A; 6 und 8 Module 280 und 281 A. −1 A `Gesperrt`. SE-F16-A mit 1 Modul: Laden 95 und 96 A, Entladen 157 und 158 A. Der Grund nennt Batterie oder Wechselrichter.
+- [ ] Test `Ohne_Batteriegrenze_kein_Strom`: Typ leer, «SE-G5.1 Pro», SE-F16-A bei gewählten 5.1-kWh-Modulen, Modulzahl 0. Jeweils sind 108, 109 und 128 `Gesperrt`, die anderen Einstellungen nicht.
+- [ ] Test `Kapazitaet_passt_nicht_zur_Modulzahl`: Gerät 200 Ah, Anlage 4 Module zu 100 Ah, Ströme `Gesperrt`.
+- [ ] Test `Rueckweg_ueber_Stromgrenze`: Alter Wert 280 A bei 2 Modulen ist `Gesperrt`, mit Hinweis aufs Display.
 - [ ] Test `Abstand_stimmt_auch_dazwischen`: Gerät 117 = 20, 166 bis 171 = 30, Ziel 10 und 12. Zuerst ist nur 117 schreibbar, die Nutzungszeiten sind `Gesperrt` mit «Zuerst Batterie schwach ändern». Gerät 5 und 8, Ziel 10 und 12: umgekehrt.
 - [ ] Test `Rueckweg`: 146 von 255 zurück auf 62 geht, obwohl nur 255 neu geschrieben wird. 172 mit Bit 5, inzwischen am Display gesetzt, behält dieses Bit. Ohne Freigabe `Gesperrt`.
 - [ ] Test `Nur_bestaetigte_Leseregister`: Jede Id einer Modellfreigabe ist in der Lesekarte für dieses Modell «bestätigt» (`Registereintrag.Bestaetigung(modellId)`).
@@ -261,7 +282,7 @@ enum Ausgang { Bestaetigt, NichtUebernommen, Abgelehnt, Ungewiss }
 record Schreibergebnis(Ausgang Ausgang, IReadOnlyList<ushort>? Gelesen, string Hinweis);
 class SchreibenAbgebrochen : Exception;      // vor dem Senden, am Gerät ist nichts geändert
 class Schreibablauf(Sitzung sitzung, Schreibplan plan, IAenderungsprotokoll protokoll, TimeProvider uhr) {
-    Task<Schreibergebnis> FuehreAusAsync(Schreibposten posten, string modellDerAnlage, string seriennummerDerAnlage,
+    Task<Schreibergebnis> FuehreAusAsync(Schreibposten posten, Anlagenbezug anlage,
         CancellationToken ct, Guid? machtRueckgaengig = null);
 }
 ```
@@ -284,7 +305,7 @@ Die Sitzung gibt ihre Verbindung nur an `WrAssistent.DeyeSchreiben` weiter (`int
 
 - Zuerst liest der Reiter das Gerät frisch aus. Danach steht je Einstellung eine Zeile: Menüpfad, jetzt, neu, Quelle des Sollwerts, Knopf «Schreiben».
 - Zielwerte kommen aus bestätigten Sollwerten. Bei offenen Strömen gilt die Eingabe des Installateurs (`Vorgaben`), mit dem Vermerk «offen, vom Installateur».
-- Der Knopf öffnet die `Rueckfrage`: «Netzladestrom von 60 A auf 100 A ändern?» mit «Schreiben» und «Abbrechen». Bei 146 zusätzlich: «Schaltet auch Time of use ein.»
+- Der Knopf öffnet die `Rueckfrage`: «Netzladestrom von 60 A auf 100 A ändern?» mit «Schreiben» und «Abbrechen». Bei Strömen steht die Grenze samt Rechnung dabei, etwa «höchstens 200 A: 4 × 50 A, SE-G5.1 Pro-B». Bei 146 zusätzlich: «Schaltet auch Time of use ein.»
 - Vor der ersten Änderung einer Sitzung startet `Backup.Sichere()`. Scheitert es, folgt eine eigene Rückfrage.
 - Gesperrte Zeilen nennen den Grund und den Menüpfad zum Einstellen von Hand.
 - Nach `NichtUebernommen` und `Ungewiss` sind alle Knöpfe gesperrt, bis neu ausgelesen ist.
@@ -320,7 +341,8 @@ Zuerst eine unabhängige Prüfung des ganzen Branches mit superpowers:requesting
   2. Mit der App den Sollwert schreiben und am Display vergleichen.
   3. Mit der App den alten Wert zurückschreiben und am Display vergleichen.
   4. Den Wert vom Anfang wieder einstellen.
-- [ ] Den Ladestrom einmal über 185 A setzen, wenn die Batterie das zulässt, und zurück.
+- [ ] Vor den Strömen Typenschild und Modulzahl der Batterie vor Ort prüfen. Ohne belegte Grenze entfällt der Test der Ströme.
+- [ ] Nur wenn die Stromgrenze es erlaubt: den Ladestrom einmal über 185 A setzen und zurück. Sonst entfällt dieser Punkt.
 - [ ] Prüfen, dass das Gerät keine Störung meldet und weiterläuft.
 - [ ] Am Schluss neu auslesen. Ausser Messwerten und Uhrzeit ist jedes Register gleich wie am Anfang, besonders 178 bis 193.
 - [ ] Wenn der Installateur einen Neustart für vertretbar hält: neu starten und nochmals auslesen. Ein geschriebener Wert bleibt erhalten.
