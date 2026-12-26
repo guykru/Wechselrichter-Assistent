@@ -13,13 +13,17 @@ public static class Anwendungsstart
         "Wechselrichter-Assistent", "daten.db");
 
     /// <summary>Liefert ein <see cref="HauptModell"/> oder ein <see cref="StartfehlerModell"/>.</summary>
-    public static object Starte(string pfad, Ansichtsregister register, Func<IHerstellerModul>? modul = null)
+    public static object Starte(string pfad, Ansichtsregister register, Func<IHerstellerModul>? modul = null,
+        TimeProvider? uhr = null, Func<Datenbank, IPasswortTresor>? tresor = null)
     {
         Dienste? dienste = null;
         try
         {
             var regeln = (modul ?? (() => new DeyeModul()))();
-            dienste = new Dienste(Datenbank.Oeffne(pfad), regeln);
+            // Hat ein Stromausfall eine Wiederherstellung unterbrochen, muss sie vor dem Öffnen fertig werden.
+            Wiederherstellung.SetzeFort(Path.GetDirectoryName(Path.GetFullPath(pfad))!);
+            var db = Datenbank.Oeffne(pfad);
+            dienste = new Dienste(db, regeln, uhr, tresor?.Invoke(db));
             return new HauptModell(dienste, register);
         }
         // Hier zählt jede Ausnahme: Ohne diese Seite sähe der Installateur nur, dass nichts startet.

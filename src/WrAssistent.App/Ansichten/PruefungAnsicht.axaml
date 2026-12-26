@@ -1,0 +1,168 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             xmlns:k="using:WrAssistent.Kern"
+             x:Class="WrAssistent.App.Ansichten.PruefungAnsicht"
+             x:DataType="m:PruefungModell">
+  <UserControl.Resources>
+    <!-- Ein Feld vom Display: links Name und Ort, rechts die Eingabe. -->
+    <DataTemplate x:Key="Feldvorlage" x:DataType="m:Pruefwert">
+      <StackPanel Spacing="4" Margin="0,0,0,14">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="6">
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Classes="feld" Text="{Binding Beschriftung}" />
+            <TextBlock Classes="neben klein" Text="{Binding Ort}" />
+          </StackPanel>
+          <TextBox Grid.Column="1" Width="112" VerticalAlignment="Center" MaxLength="20" Text="{Binding Eingabe}"
+                   IsVisible="{Binding !HatAuswahl}" Classes.ungueltig="{Binding HatFehler}"
+                   AutomationProperties.Name="{Binding EingabeName}" />
+          <Panel Grid.Column="1" IsVisible="{Binding HatAuswahl}">
+            <ComboBox Width="186" VerticalAlignment="Center" ItemsSource="{Binding Auswahl}"
+                      SelectedItem="{Binding Wahl}" IsVisible="{Binding !IstBreit}"
+                      AutomationProperties.Name="{Binding EingabeName}" />
+          </Panel>
+          <Panel Grid.Row="1" Grid.ColumnSpan="2" IsVisible="{Binding HatAuswahl}">
+            <ComboBox ItemsSource="{Binding Auswahl}" SelectedItem="{Binding Wahl}" IsVisible="{Binding IstBreit}"
+                      AutomationProperties.Name="{Binding EingabeName}" />
+          </Panel>
+        </Grid>
+        <TextBlock Classes="fehler" Text="{Binding Fehler}" IsVisible="{Binding HatFehler}"
+                   AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Classes="neben klein" Text="{Binding Herkunft}" IsVisible="{Binding HatHerkunft}" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <FlexPanel Wrap="Wrap" ColumnSpacing="36" RowSpacing="24" AlignItems="FlexStart">
+
+    <!-- Eingaben -->
+    <Border Classes="karte" Flex.Basis="340" Flex.Grow="1">
+      <StackPanel>
+        <TextBlock Classes="titel-karte" Text="Werte vom Display" AutomationProperties.HeadingLevel="2" />
+        <TextBlock Classes="neben" Text="Lies sie ab und tippe sie ein." />
+        <TextBlock Classes="neben klein" Margin="0,0,0,16" Text="{Binding Eingabestand}" />
+        <ItemsControl ItemsSource="{Binding Wichtigste}" ItemTemplate="{StaticResource Feldvorlage}" />
+        <ItemsControl ItemsSource="{Binding Gruppen}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="m:Pruefgruppe">
+              <Border BorderBrush="{StaticResource Linie}" BorderThickness="0,1,0,0" Padding="0,14,0,0">
+                <StackPanel>
+                  <TextBlock Classes="titel-app" Margin="0,0,0,10" Text="{Binding Titel}" TextWrapping="Wrap"
+                             AutomationProperties.HeadingLevel="3" />
+                  <ItemsControl ItemsSource="{Binding Felder}" ItemTemplate="{StaticResource Feldvorlage}" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="neben klein" IsVisible="{Binding MenueUnbestaetigt}"
+                   Text="Die Menünamen sind noch nicht am Gerät bestätigt. Sie können dort leicht anders heissen." />
+      </StackPanel>
+    </Border>
+
+    <!-- Ergebnis -->
+    <StackPanel Flex.Basis="520" Flex.Grow="2" Spacing="16">
+      <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="12" AlignItems="Center" JustifyContent="SpaceBetween">
+        <TextBlock Name="Ergebnis" Classes="titel-schritt" Text="{Binding Titel}"
+                   AutomationProperties.HeadingLevel="2" AutomationProperties.LiveSetting="Polite" />
+        <Button Name="Bericht" Classes="sekundaer" Content="{Binding BerichtText}" Command="{Binding BerichtCommand}" />
+      </FlexPanel>
+      <TextBlock Classes="neben" Text="{Binding Zusammenfassung}" />
+
+      <Border Classes="hinweis" AutomationProperties.LiveSetting="Polite"
+              IsVisible="{Binding Berichtsmeldung, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock Classes="text" Text="{Binding Berichtsmeldung}" />
+      </Border>
+      <Border Classes="warnung" AutomationProperties.LiveSetting="Assertive"
+              IsVisible="{Binding Berichtsfehler, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock Classes="text" Text="{Binding Berichtsfehler}" />
+      </Border>
+
+      <ItemsControl ItemsSource="{Binding Vorschlaege}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="16" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="m:Vorschlagskarte">
+            <Border Background="{StaticResource Flaeche}" CornerRadius="14">
+              <StackPanel>
+                <Button Classes="aufklappen" Command="{Binding KlappeCommand}"
+                        AutomationProperties.Name="{Binding KopfName}">
+                  <Grid ColumnDefinitions="116,*,112" ColumnSpacing="20">
+                    <TextBlock VerticalAlignment="Center" FontWeight="Bold" Text="{Binding Stufe}"
+                               Classes.sicherheit="{Binding IstSicherheit}" Classes.stufe-fehler="{Binding IstFehler}"
+                               Classes.optimierung="{Binding IstOptimierung}" />
+                    <FlexPanel Grid.Column="1" Wrap="Wrap" ColumnSpacing="20" RowSpacing="2" AlignItems="Center">
+                      <TextBlock Flex.Basis="200" Flex.Grow="1" FontSize="19" FontWeight="Bold" TextWrapping="Wrap"
+                                 Text="{Binding Feld}" />
+                      <TextBlock FontSize="19" FontWeight="Bold" TextWrapping="Wrap"
+                                 FontFamily="{StaticResource SchriftTitel}"><Run Text="{Binding Ist, Mode=OneWay}" /><Run Text=" statt " FontSize="17" FontWeight="Medium" FontFamily="{StaticResource SchriftText}" /><Run Text="{Binding Soll, Mode=OneWay}" /></TextBlock>
+                    </FlexPanel>
+                    <TextBlock Grid.Column="2" Classes="neben" VerticalAlignment="Center" TextAlignment="Right"
+                               Text="{Binding StandText}" />
+                  </Grid>
+                </Button>
+                <StackPanel IsVisible="{Binding Aufgeklappt}" Margin="24,2,24,24" Spacing="10">
+                  <TextBlock Classes="text" MaxWidth="640" HorizontalAlignment="Left"><Run FontWeight="Bold" Text="Grund: " /><Run Text="{Binding Vorschlag.Grund, Mode=OneWay}" /></TextBlock>
+                  <TextBlock Classes="text" MaxWidth="640" HorizontalAlignment="Left"><Run FontWeight="Bold" Text="Wirkung: " /><Run Text="{Binding Vorschlag.Wirkung, Mode=OneWay}" /></TextBlock>
+                  <TextBlock Classes="text" MaxWidth="640" HorizontalAlignment="Left"><Run FontWeight="Bold" Text="Am Display: " /><Run Text="{Binding AmDisplay, Mode=OneWay}" /></TextBlock>
+                  <StackPanel IsVisible="{Binding FragtNachGrund}" Spacing="6">
+                    <TextBlock Classes="feld" Text="Warum nicht? Die Begründung steht im Prüfbericht." />
+                    <TextBox Text="{Binding Begruendung}" MaxLength="500" Classes.ungueltig="{Binding HatFehler}"
+                             AutomationProperties.Name="Begründung" />
+                  </StackPanel>
+                  <TextBlock Classes="fehler" Text="{Binding Fehler}" IsVisible="{Binding HatFehler}"
+                             AutomationProperties.LiveSetting="Assertive" />
+                  <WrapPanel ItemSpacing="10" LineSpacing="10" Margin="0,6,0,0">
+                    <Button Classes="primaer" Content="{Binding AnnehmenText}" Command="{Binding AnnehmenCommand}" />
+                    <Button Classes="sekundaer" Content="{Binding AblehnenText}" Command="{Binding AblehnenCommand}" />
+                  </WrapPanel>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <TextBlock Classes="text" IsVisible="{Binding HatRichtige}"><Run FontWeight="Bold" Text="Das stimmt: " /><Run Text="{Binding Richtige, Mode=OneWay}" /></TextBlock>
+
+      <Border Classes="hinweis" IsVisible="{Binding Luecken.Count}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="feld" FontWeight="Bold" Text="Nicht geprüft" AutomationProperties.HeadingLevel="3" />
+          <ItemsControl ItemsSource="{Binding Luecken}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="8" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="m:Luecke">
+                <StackPanel>
+                  <TextBlock Classes="feld" Text="{Binding Titel}" />
+                  <TextBlock Classes="text" Text="{Binding Text}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <ItemsControl ItemsSource="{Binding Hinweise}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="10" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="k:Hinweis">
+            <Border Classes="hinweis">
+              <TextBlock Classes="text" Text="{Binding Text}" />
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </FlexPanel>
+</UserControl>

@@ -94,6 +94,9 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert
 
     public Anlagenart Art => _gespeichert.Art;
 
+    /// <summary>Die Anlage, wie sie in der Datenbank steht.</summary>
+    internal Anlage Gespeichert => _gespeichert;
+
     private IHerstellerModul Modul => _dienste.Modul;
 
     // Eingaben

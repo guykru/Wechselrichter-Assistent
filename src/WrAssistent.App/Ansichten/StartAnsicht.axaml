@@ -6,6 +6,21 @@
              x:DataType="m:StartModell">
   <StackPanel Spacing="24">
 
+    <!-- Ohne Backup liegen die Daten nur auf diesem Laptop. -->
+    <Border Name="Backupmahnung" Classes="hinweis" IsVisible="{Binding !Backup.IstEingerichtet}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+        <TextBlock Classes="text" VerticalAlignment="Center"
+                   Text="Für das tägliche Backup fehlen noch Passwort oder Zielordner." />
+        <Button Grid.Column="1" Classes="link" Content="Backup einrichten" Command="{Binding ZumBackupCommand}" />
+      </Grid>
+    </Border>
+    <Border Classes="warnung" IsVisible="{Binding Backup.Stand.Fehler, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+        <TextBlock Classes="text" VerticalAlignment="Center" Text="{Binding Backup.Stand.Fehler}" />
+        <Button Grid.Column="1" Classes="link" Content="Zum Backup" Command="{Binding ZumBackupCommand}" />
+      </Grid>
+    </Border>
+
     <!-- Noch keine Anlage -->
     <Border Classes="nacht" IsVisible="{Binding IstLeer}">
       <StackPanel Spacing="14">

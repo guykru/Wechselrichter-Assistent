@@ -19,7 +19,7 @@ public sealed class HauptModellTests : IDisposable
         var fenster = _t.Zeige();
 
         Assert.Contains("Erfasse deine erste Anlage", fenster.Texte());
-        Assert.Contains("Noch kein Backup", fenster.Texte());
+        Assert.Contains("Noch nicht gesichert", fenster.Texte());
         Assert.DoesNotContain("Fortschritt", fenster.Texte());
 
         fenster.Knopf("Bestehende prüfen").Command!.Execute(null);
@@ -54,7 +54,7 @@ public sealed class HauptModellTests : IDisposable
         t.Oeffne(anlage);
         Testumgebung.Ruhe();
 
-        Assert.Equal(["Anlage"], t.Haupt.Reiter.Select(r => r.Name));
+        Assert.Equal(["Anlage", "Prüfung"], t.Haupt.Reiter.Select(r => r.Name));
         Assert.DoesNotContain(fenster.Sichtbar<Button>(), b => b.Name == "Weiter");
     }
 

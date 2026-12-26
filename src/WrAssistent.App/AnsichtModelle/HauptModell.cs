@@ -39,12 +39,27 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
         _bereiche = register.BereicheSortiert;
         _reiter = register.ReiterSortiert;
         Bereiche = [.. _bereiche.Select(b => new NavigationsEintrag(b.Id, b.Name, OeffneBereich))];
+        Backup = new Backupdienst(dienste);
+        Sicherung = Backup.Kopf;
+        Backup.PropertyChanged += (_, _) => Sicherung = Backup.Kopf;
         ZeigeBereich(_bereiche[0].Id);
     }
+
+    /// <summary>Erstellt die Sicherungen und kennt ihren Stand.</summary>
+    public Backupdienst Backup { get; }
+
+    /// <summary>
+    /// Ersetzt alle Daten durch eine Sicherung, Datei und Passwort. Das macht das Fenster, weil dafür auch
+    /// dieses Modell geschlossen wird.
+    /// </summary>
+    public Action<string, string>? StelleWiederHer { get; set; }
 
     public Dienste Dienste { get; }
 
     public Ansichtsregister Register { get; }
+
+    /// <summary>Dateiauswahl, setzt das Fenster. Ohne Fenster gibt es keine.</summary>
+    public IDateidialoge? Dialoge { get; set; }
 
     public IReadOnlyList<NavigationsEintrag> Bereiche { get; }
 
@@ -66,9 +81,9 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
 
     public bool ZeigtAnlage => Gewaehlt is not null;
 
-    /// <summary>Setzt die Backup-Ansicht. Ohne sie ist noch nichts gesichert, und das steht auch da.</summary>
+    /// <summary>Folgt dem <see cref="Backup"/>.</summary>
     [ObservableProperty]
-    public partial Sicherungsstand Sicherung { get; set; } = new("Noch kein Backup", false);
+    public partial Sicherungsstand Sicherung { get; set; } = new("Noch nicht gesichert", false);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HatKeineRueckfrage))]
@@ -79,6 +94,18 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     /// <summary>Eine Meldung oben auf der Seite, bis man sie schliesst.</summary>
     [ObservableProperty]
     public partial string? Meldung { get; set; }
+
+    /// <summary>Die Meldung nennt einen Erfolg und keinen Fehler.</summary>
+    [ObservableProperty]
+    public partial bool MeldungIstGut { get; private set; }
+
+    public void MeldeErfolg(string text)
+    {
+        Meldung = text;
+        MeldungIstGut = true;
+    }
+
+    partial void OnMeldungChanged(string? value) => MeldungIstGut = false;
 
     /// <summary>Ein Satz, wenn beim Schliessen Eingaben verloren gingen, sonst null.</summary>
     public string? Ungespeichert =>
@@ -136,6 +163,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     public void Dispose()
     {
         RaeumeInhaltAuf();
+        Backup.Dispose();
         Dienste.Dispose();
     }
 
@@ -165,6 +193,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
 
         Dienste.Anlagen.Loesche(id);
         new Nachpruefung(Dienste.Einstellungen).Vergiss(id);
+        new Pruefentscheide(Dienste.Anlagen, Dienste.Einstellungen).Vergiss(id);
         ZeigeBereich(BereichId.Anlagen);
         Meldung = rest;
     });

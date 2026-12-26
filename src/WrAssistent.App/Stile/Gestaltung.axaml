@@ -357,6 +357,27 @@
     <Setter Property="BorderBrush" Value="{StaticResource Blau}" />
   </Style>
 
+  <!-- Kopf eines Vorschlags, klappt die Einzelheiten auf -->
+  <Style Selector="Button.aufklappen">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="MinHeight" Value="64" />
+    <Setter Property="Padding" Value="24,10" />
+  </Style>
+  <Style Selector="Button.aufklappen:pointerover">
+    <Setter Property="Background" Value="{StaticResource BlauHell}" />
+  </Style>
+  <Style Selector="TextBlock.sicherheit">
+    <Setter Property="Foreground" Value="{StaticResource FehlerText}" />
+  </Style>
+  <Style Selector="TextBlock.stufe-fehler">
+    <Setter Property="Foreground" Value="{StaticResource OffenText}" />
+  </Style>
+  <Style Selector="TextBlock.optimierung">
+    <Setter Property="Foreground" Value="{StaticResource Blau}" />
+  </Style>
+
   <!-- Auswahl als Knopfgruppe, etwa Leistung oder Batteriemodul -->
   <Style Selector="RadioButton.wahl">
     <Setter Property="Background" Value="{StaticResource Flaeche}" />

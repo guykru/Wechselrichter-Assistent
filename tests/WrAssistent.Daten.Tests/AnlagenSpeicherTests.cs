@@ -339,4 +339,20 @@ public sealed class AnlagenSpeicherTests : IDisposable
 
         Assert.Equal("D:\\Sicherung für Büro", einstellungen.Lies("zielordner"));
     }
+
+    [Fact]
+    public void Istwert_loeschen_trifft_nur_diesen()
+    {
+        var anlage = Gespeichert();
+        var andere = Gespeichert("Andere");
+        _speicher.SpeichereIstwert(Ist(anlage.Id, "1"));
+        _speicher.SpeichereIstwert(Ist(anlage.Id, "2", "strom"));
+        _speicher.SpeichereIstwert(Ist(andere.Id, "3"));
+
+        _speicher.LoescheIstwert(anlage.Id, "spannung");
+        _speicher.LoescheIstwert(anlage.Id, "spannung");
+
+        Assert.Equal("strom", Assert.Single(_speicher.Istwerte(anlage.Id)).SollwertId);
+        Assert.Equal("3", Assert.Single(_speicher.Istwerte(andere.Id)).Wert);
+    }
 }
