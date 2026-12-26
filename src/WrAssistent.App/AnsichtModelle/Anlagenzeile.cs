@@ -22,7 +22,9 @@ public sealed class Anlagenzeile(HauptModell haupt, Anlage anlage, IReadOnlyList
 
     public bool ZeigtFortschritt => Anlage.Art == Anlagenart.Neu;
 
-    public string Stand => ZeigtFortschritt ? Fortschritt.Text : "Prüfung offen";
+    public string Stand => Auswahl.Fehlt(haupt.Dienste.Modul, Anlage.Eckdaten).Count > 0 ? "Eckdaten fehlen noch"
+        : ZeigtFortschritt ? Fortschritt.Text
+        : "Prüfung offen";
 
     public string OeffnenName => $"{Name} öffnen";
 

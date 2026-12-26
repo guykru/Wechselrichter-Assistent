@@ -17,7 +17,7 @@ public sealed class BilderTests
         var faelle = new TheoryData<string, int, int>();
         foreach (var name in new[]
                  {
-                     "start", "leer", "anlage", "anlage-offen", "anlage-warnung", "neu", "hochvolt", "unbekannt",
+                     "start", "leer", "anlage", "anlage-offen", "anlage-warnung", "neu", "neu-gewaehlt", "hochvolt", "unbekannt",
                      "loeschen", "startfehler", "fokus-knopf", "fokus-feld",
                  })
         {
@@ -82,6 +82,10 @@ public sealed class BilderTests
                 break;
             case "neu":
                 t.Haupt.NeueAnlage();
+                break;
+            case "neu-gewaehlt":
+                t.Haupt.NeueAnlage();
+                t.Haupt.Gewaehlt!.Modelle[0].Gewaehlt = true;
                 break;
             case "hochvolt":
                 t.Oeffne(t.Lege(new("hv-30", "hv-5", 8, 28000, 0.95m, false, false), "Werkstatt Muster"));

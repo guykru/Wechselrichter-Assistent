@@ -21,6 +21,103 @@ public sealed class AnlageModellTests : IDisposable
         Assert.Equal(anlage.Id, _t.Haupt.Gewaehlt!.Id);
     }
 
+    // Eine Vorauswahl, die niemand bemerkt, ergäbe falsche Sollwerte.
+    [Theory]
+    [InlineData(Anlagenart.Neu)]
+    [InlineData(Anlagenart.Bestand)]
+    public void Neue_Anlage_ohne_Vorauswahl(Anlagenart art)
+    {
+        if (art == Anlagenart.Neu)
+        {
+            _t.Haupt.NeueAnlage();
+        }
+        else
+        {
+            _t.Haupt.BestehendePruefen();
+        }
+
+        var m = _t.Haupt.Gewaehlt!;
+        Assert.DoesNotContain(m.Modelle, w => w.Gewaehlt);
+        Assert.Equal(0, m.Module);
+        Assert.False(m.ModellUnbekannt);
+        Assert.Contains("Leistung laut Typenschild, Batteriemodul und Anzahl Module", m.Auswahlhinweis);
+        m.WpText = "9600";
+        PruefeGesperrt(m);
+
+        m.Modelle.Single(w => w.Id == "lv-12").Gewaehlt = true;
+        Assert.DoesNotContain(m.Batterien, w => w.Gewaehlt);
+        Assert.Contains("Batteriemodul und Anzahl Module", m.Auswahlhinweis);
+        PruefeGesperrt(m);
+
+        m.MehrModuleCommand.Execute(null);
+        Assert.Equal(1, m.Module);
+        Assert.False(m.WenigerModuleCommand.CanExecute(null));
+        Assert.EndsWith("Batteriemodul.", m.Auswahlhinweis);
+        PruefeGesperrt(m);
+
+        m.Batterien.Single(w => w.Id == "lv-5").Gewaehlt = true;
+        Assert.Null(m.Auswahlhinweis);
+        Assert.NotEmpty(m.Sollwerte);
+        Assert.True(m.EinrichtungMoeglich);
+        Assert.Equal(new Kern.Eckdaten("lv-12", "lv-5", 1, 9600, null, false, false),
+            _t.Speicher.Alle().Single().Eckdaten);
+    }
+
+    private static void PruefeGesperrt(AnlageModell m)
+    {
+        Assert.Empty(m.Sollwerte);
+        Assert.Empty(m.Schritte);
+        Assert.False(m.EinrichtungMoeglich);
+    }
+
+    [Fact]
+    public void Unvollstaendige_Auswahl_uebersteht_Neustart_und_Startseite()
+    {
+        _t.Haupt.NeueAnlage();
+        var m = _t.Haupt.Gewaehlt!;
+        m.WpText = "9600";
+        m.Modelle.Single(w => w.Id == "lv-12").Gewaehlt = true;
+        m.Batterien.Single(w => w.Id == "lv-16").Gewaehlt = true;
+
+        _t.StarteNeu();
+
+        var start = Assert.IsType<StartModell>(_t.Haupt.Inhalt);
+        Assert.False(start.HatLaufende);
+        Assert.Equal("Eckdaten fehlen noch", start.Anlagen.Single().Stand);
+        m = _t.Oeffne(_t.Speicher.Alle().Single());
+        Assert.Equal(("lv-12", "lv-16", 0), (m.Eckdaten.ModellId, m.Eckdaten.BatterieId, m.Eckdaten.Module));
+        PruefeGesperrt(m);
+    }
+
+    // Bei Hochvolt gibt es nur ein Batteriemodul. Nach der Anzahl fragt die App trotzdem.
+    [Fact]
+    public void Einzige_Batterie_ist_keine_Vorauswahl()
+    {
+        _t.Haupt.NeueAnlage();
+        var m = _t.Haupt.Gewaehlt!;
+
+        m.Modelle.Single(w => w.Id == "hv-30").Gewaehlt = true;
+        Assert.Equal("hv-5", m.Eckdaten.BatterieId);
+        Assert.EndsWith("Anzahl Module.", m.Auswahlhinweis);
+        m.Modelle.Single(w => w.Id == "lv-12").Gewaehlt = true;
+
+        Assert.Equal("", m.Eckdaten.BatterieId);
+        Assert.DoesNotContain(m.Batterien, w => w.Gewaehlt);
+    }
+
+    [Fact]
+    public void Anderes_Modell_ohne_weitere_Auswahl()
+    {
+        _t.Haupt.NeueAnlage();
+        var m = _t.Haupt.Gewaehlt!;
+
+        m.Modelle.Single(w => w.Id == AnlageModell.AnderesModell).Gewaehlt = true;
+
+        Assert.True(m.ModellUnbekannt);
+        Assert.Null(m.Auswahlhinweis);
+        PruefeGesperrt(m);
+    }
+
     [Fact]
     public void Gueltige_Eingaben_ueberstehen_einen_Neustart()
     {

@@ -66,8 +66,7 @@ public sealed class AnlageAnsichtTests : IDisposable
     [AvaloniaFact]
     public void CosPhi_ohne_Vorauswahl()
     {
-        _t.Haupt.NeueAnlage();
-        var modell = _t.Haupt.Gewaehlt!;
+        var modell = _t.Oeffne(_t.Lege(Testumgebung.Zwoelf with { CosPhi = null }));
         var fenster = _t.Zeige();
         var feld = fenster.Finde<ComboBox>("CosPhi");
 
@@ -80,6 +79,29 @@ public sealed class AnlageAnsichtTests : IDisposable
         Assert.Equal(0.92m, _t.Speicher.Alle().Single().Eckdaten.CosPhi);
         Assert.Contains(modell.Sollwerte, z => z is { Feld: "Q1 / Q4", IstOffen: false }
             && z.Wert == "43.6 / −43.6\u00a0%");
+    }
+
+    [AvaloniaFact]
+    public void Neue_Anlage_bittet_um_die_Auswahl()
+    {
+        _t.Haupt.NeueAnlage();
+        var fenster = _t.Zeige();
+
+        Assert.Contains("Noch keine Sollwerte", fenster.Texte());
+        Assert.DoesNotContain("Berechnete Sollwerte", fenster.Texte());
+        Assert.DoesNotContain(fenster.Sichtbar<RadioButton>(), r => r.IsChecked == true);
+
+        fenster.Sichtbar<RadioButton>().Single(r => AutomationProperties.GetName(r) == "12 kW Niedervolt").IsChecked = true;
+        Testumgebung.Ruhe();
+        fenster.Sichtbar<RadioButton>().Single(r => r.Content as string == "5.1\u00a0kWh").IsChecked = true;
+        Testumgebung.Ruhe();
+
+        Assert.Equal("–", fenster.Finde<TextBlock>("Anzahl").Text);
+        _t.Haupt.Gewaehlt!.MehrModuleCommand.Execute(null);
+        Testumgebung.Ruhe();
+
+        Assert.Contains("Berechnete Sollwerte", fenster.Texte());
+        Assert.DoesNotContain("Noch keine Sollwerte", fenster.Texte());
     }
 
     [AvaloniaTheory]

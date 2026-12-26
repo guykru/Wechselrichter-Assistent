@@ -23,13 +23,14 @@ public static class Anzeige
         b.Name.Replace($" {Art(b.Art)}", "", StringComparison.Ordinal).Replace(' ', '\u00a0');
 
     public static string Geraet(IHerstellerModul modul, Eckdaten e) =>
-        modul.Modelle.FirstOrDefault(m => m.Id == e.ModellId)?.Name ?? "Modell unbekannt";
+        modul.Modelle.FirstOrDefault(m => m.Id == e.ModellId)?.Name
+            ?? (e.ModellId.Length == 0 ? "Modell noch nicht gewählt" : "Modell unbekannt");
 
     /// <summary>«4 Module zu 5.1 kWh», leer bei unbekanntem Modell.</summary>
     public static string Module(IHerstellerModul modul, Eckdaten e)
     {
         var anzahl = e.Module == 1 ? "1 Modul" : $"{e.Module} Module";
-        return modul.Modelle.All(m => m.Id != e.ModellId) ? ""
+        return e.Module == 0 || modul.Modelle.All(m => m.Id != e.ModellId) ? ""
             : modul.Batterien.FirstOrDefault(b => b.Id == e.BatterieId) is { } b ? $"{anzahl} zu {Batterie(b)}"
             : anzahl;
     }
