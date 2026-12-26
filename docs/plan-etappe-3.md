@@ -124,10 +124,10 @@ Der Bau beginnt erst, wenn alle vier erfüllt sind:
 | `src/WrAssistent.DeyeSchreiben/Schreibschranke.cs` | Feste Registerliste im Code, unabhängig vom JSON |
 | `src/WrAssistent.DeyeSchreiben/Schreibplan.cs` | Entscheidet, was schreibbar ist |
 | `src/WrAssistent.DeyeSchreiben/Schreibablauf.cs` | Führt eine Änderung aus |
-| `src/WrAssistent.Daten/Migrationen/005_aenderungen.sql`, `Aenderungsbuch.cs` | Gerätestand und Änderungen |
+| `src/WrAssistent.Daten/Migrationen/006_aenderungen.sql`, `Aenderungsbuch.cs` | Gerätestand und Änderungen |
 | `src/WrAssistent.App/AnsichtModelle/SchreibenModell.cs`, `Ansichten/SchreibenAnsicht.axaml` | Reiter «Werte schreiben» |
 
-Die Migrationen 001 bis 004 bleiben unverändert. Ist 005 beim Baubeginn schon vergeben, gilt die nächste freie Nummer.
+Die Migrationen 001 bis 004 bleiben unverändert. 005 ist für die Kundenverwaltung reserviert. Ist diese beim Baubeginn noch nicht drin, wird die Nummer mit ihr abgestimmt, denn die Nummern müssen lückenlos sein.
 
 ## Aufgabe 1: Schreibbefehl als Rahmen
 
@@ -218,7 +218,7 @@ Die Karte beginnt mit einer Freigabe: `lv-15`, `ImTest`, Protokollversion aus de
 
 ## Aufgabe 4: Gerätestand und Änderungsbuch
 
-**Dateien:** `005_aenderungen.sql`, `src/WrAssistent.Daten/Aenderungsbuch.cs`, `docs/sicherung-format.md` (Schemaversion), Test `AenderungsbuchTests.cs`, `SicherungTests.cs`
+**Dateien:** `006_aenderungen.sql`, `src/WrAssistent.Daten/Aenderungsbuch.cs`, `docs/sicherung-format.md` (Schemaversion), `Backupdienst.cs` (neue Tabellen im `Abdruck`), Test `AenderungsbuchTests.cs`, `SicherungTests.cs`
 
 **Liefert:**
 
@@ -241,7 +241,8 @@ class Aenderungsbuch(Datenbank db) {
 - [ ] Test `Beginne_ganz_oder_gar_nicht`: Unbekannte Anlage, danach gibt es weder Stand noch Änderung.
 - [ ] Test `Beende_nur_einmal`: Ein zweites `Beende` wirft `InvalidOperationException`. Es gibt keine Methode zum Löschen einer Änderung.
 - [ ] Test `Anlage_loeschen` nimmt Stände und Änderungen mit.
-- [ ] Test `Sicherung_enthaelt_Aenderungen`: sichern, wiederherstellen, vergleichen. Test `Datenbank_Stand_4_wird_gehoben` mit vorhandenen Daten.
+- [ ] Test `Sicherung_enthaelt_Aenderungen`: sichern, wiederherstellen, vergleichen. Test `Ausgelieferte_Datenbank_wird_gehoben` ab Stand 4 mit vorhandenen Daten.
+- [ ] Test `Neue_Aenderung_verlangt_Backup`: Nach `Beginne` meldet die Kopfzeile, dass seit dem letzten Backup etwas geändert wurde.
 - [ ] Rot, umsetzen, grün, Commit.
 
 ## Aufgabe 5: Ablauf einer Änderung
