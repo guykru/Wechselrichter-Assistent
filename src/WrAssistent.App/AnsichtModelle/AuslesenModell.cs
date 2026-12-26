@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WrAssistent.Daten;
@@ -29,6 +30,7 @@ public sealed record Tippzeile(string Text, bool HatFeld, IRelayCommand Eingeben
 /// </summary>
 public sealed partial class AuslesenModell : ObservableObject, IDisposable
 {
+    private const string Berichtshinweis = "Alle gelesenen Werte als Textdatei, ohne IP-Adresse und Seriennummern.";
     private const string Inbetriebnahme = "netzladung.strom.inbetriebnahme";
 
     private readonly HauptModell _haupt;
@@ -136,9 +138,13 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string Geraetezusatz { get; private set; } = "";
 
-    /// <summary>Gerät und Eckdaten nennen verschiedene Modelle. Dann gibt es keinen Vergleich.</summary>
+    /// <summary>Eckdaten nennen ein anderes Modell oder sind unvollständig. Dann gibt es keinen Vergleich.</summary>
     [ObservableProperty]
     public partial string? Modellkonflikt { get; private set; }
+
+    /// <summary>Das ausgelesene Modell lässt sich mit einem Klick in die Eckdaten übernehmen.</summary>
+    [ObservableProperty]
+    public partial bool KannAnpassen { get; private set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HatZeilen))]
@@ -238,8 +244,14 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
         var gewaehlt = Zeilen.Where(z => z is { Uebernehmen: true, Wert: not null }).ToList();
         try
         {
+            var bisher = _haupt.Dienste.Anlagen.Istwerte(_anlage.Id).ToDictionary(i => i.SollwertId, i => i.Wert);
             foreach (var zeile in gewaehlt)
             {
+                if (bisher.GetValueOrDefault(zeile.SollwertId) != zeile.Wert)
+                {
+                    _haupt.Dienste.Entscheide.SetzeZurueck(_anlage.Id, zeile.SollwertId);
+                }
+
                 _haupt.Dienste.Anlagen.SpeichereIstwert(new Istwert(_anlage.Id, zeile.SollwertId, zeile.Wert!,
                     _haupt.Dienste.Jetzt, Herkunft.Ausgelesen));
             }
@@ -264,6 +276,32 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
 
         _anlage.Aktualisiere();
         Uebernommen = gewaehlt.Count == 1 ? "1 Wert übernommen." : $"{gewaehlt.Count} Werte übernommen.";
+    }
+
+    /// <summary>Wo der Testbericht liegt, oder warum er nicht gespeichert ist.</summary>
+    [ObservableProperty]
+    public partial string Berichtstand { get; private set; } = Berichtshinweis;
+
+    [RelayCommand]
+    private async Task SpeichereBericht()
+    {
+        if (Testbericht is not { } text || _haupt.Dialoge is not { } dialoge)
+        {
+            return;
+        }
+
+        try
+        {
+            if (await dialoge.SpeichereText("Testbericht speichern", TestberichtName) is { } pfad)
+            {
+                await Task.Run(() => Dateiablage.Schreibe(pfad, strom => strom.Write(Encoding.UTF8.GetBytes(text))));
+                Berichtstand = $"Gespeichert als «{Path.GetFileName(pfad)}».";
+            }
+        }
+        catch (Exception e)
+        {
+            Berichtstand = $"Nicht gespeichert: {e.Message}";
+        }
     }
 
     private bool KannUebernehmen => !Laeuft && Verglichen && HatZeilen;
@@ -319,6 +357,7 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
         Verglichen = false;
         Uebernommen = null;
         Testbericht = null;
+        Berichtstand = Berichtshinweis;
     }
 
     private Verbindungsangaben? LiesFormular()
@@ -445,19 +484,25 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
             geraet.Seriennummer.Length > 0 ? $"Seriennummer {geraet.Seriennummer}" : "",
         }.Where(t => t.Length > 0));
 
-        if (_anlage.Eckdaten.ModellId != id)
+        var modul = _haupt.Dienste.Modul;
+        var eckdaten = _anlage.Eckdaten;
+        KannAnpassen = eckdaten.ModellId != id;
+        Modellkonflikt = eckdaten.ModellId.Length == 0
+                ? "In den Eckdaten ist noch kein Modell gewählt. Ohne Modell gibt es keinen Vergleich."
+            : KannAnpassen ? $"In den Eckdaten steht {Anzeige.Geraet(modul, eckdaten)}. "
+                + "Mit den Sollwerten eines anderen Modells wird nicht verglichen."
+            : Auswahl.Fehlt(modul, eckdaten) is { Count: > 0 } fehlt
+                ? $"Für den Vergleich fehlt bei den Eckdaten noch: {string.Join(", ", fehlt)}. Danach nochmals auslesen."
+            : null;
+        if (Modellkonflikt is not null
+            || Auswahl.Pruefe(modul, eckdaten, Istwertleser.FuerPruefung(auslesung.Werte)) is not { } pruefung)
         {
             Zeilen = [];
-            Modellkonflikt = $"In den Eckdaten steht {Anzeige.Geraet(_haupt.Dienste.Modul, _anlage.Eckdaten)}. "
-                + "Mit den Sollwerten eines anderen Modells wird nicht verglichen.";
             return;
         }
 
-        Modellkonflikt = null;
-        var modul = _haupt.Dienste.Modul;
         var orte = Orte();
-        var soll = modul.Berechne(_anlage.Eckdaten).Werte.ToDictionary(w => w.Id);
-        var pruefung = modul.Pruefe(_anlage.Eckdaten, Istwertleser.FuerPruefung(auslesung.Werte));
+        var soll = Auswahl.Berechne(modul, eckdaten).Werte.ToDictionary(w => w.Id);
         var abweichend = pruefung.Vorschlaege.Select(v => v.SollwertId).ToHashSet();
         var ungeprueft = pruefung.NichtGeprueft.ToHashSet();
         var erfasst = _haupt.Dienste.Anlagen.Istwerte(_anlage.Id).ToDictionary(i => i.SollwertId);

@@ -41,7 +41,7 @@ public sealed class PruefungTests : IDisposable
     // Die Zustände für die Bilder.
     internal static void Bereite(Testumgebung t, string name)
     {
-        var anlage = t.Lege(Testumgebung.Zwoelf with { Generator = name == "pruefung" }, "Haus Bestand", Anlagenart.Bestand, "Stäfa");
+        var anlage = t.Lege(Testumgebung.Zwoelf with { Generator = name == "pruefung" }, name == "pruefung-umstellen" ? "Haus Geprüft" : "Haus Bestand", Anlagenart.Bestand, "Stäfa");
         if (name == "pruefung")
         {
             t.Speicher.SpeichereIstwert(new Istwert(anlage.Id, "arbeitsmodus", "Zero Export To CT", t.Haupt.Dienste.Jetzt, Herkunft.Ausgelesen));
@@ -52,6 +52,13 @@ public sealed class PruefungTests : IDisposable
         if (name == "pruefung-ordnung")
         {
             FuelleRichtig(m);
+        }
+
+        if (name == "pruefung-umstellen")
+        {
+            FuelleRichtig(m);
+            Gib(m, "signalinsel", "aus");
+            m.Vorschlaege.Single().AnnehmenCommand.Execute(null);
         }
 
         if (name != "pruefung")
@@ -243,7 +250,7 @@ public sealed class PruefungTests : IDisposable
         _t.Speicher.SpeichereIstwert(new Istwert(anlage.Id, "batterie.ladestrom", "120", _t.Haupt.Dienste.Jetzt, Herkunft.Ausgelesen));
         m = Pruefe(anlage);
         Assert.Equal(Entscheid.Offen, m.Vorschlaege.Single().Entscheid);
-        Assert.Equal(Entscheid.Offen, _t.Speicher.Entscheidungen(anlage.Id).Single().Entscheid);
+        Assert.Empty(Protokollablage.Einrichtung(_t.Haupt.Dienste, anlage.Id).Entscheidungen);
 
         // Auch beim Tippen, und ebenso wenn sich der Sollwert ändert.
         m.Vorschlaege.Single().AnnehmenCommand.Execute(null);

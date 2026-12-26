@@ -29,7 +29,7 @@ public sealed partial class AbschlussModell : ObservableObject, IUngespeichert
     {
         _haupt = haupt;
         _anlageId = anlage.Id;
-        var daten = Protokollablage.Stelle(haupt.Dienste, anlage.Id);
+        var daten = Protokollablage.Einrichtung(haupt.Dienste, anlage.Id);
         var betroffen = new Nachpruefung(haupt.Dienste.Einstellungen)
             .Betroffen(anlage.Id, [.. daten.Schritte.Select(s => s.Schritt)], daten.Soll,
                 daten.Schritte.ToDictionary(s => s.Schritt.Id, s => s.Stand))
@@ -78,9 +78,6 @@ public sealed partial class AbschlussModell : ObservableObject, IUngespeichert
 
     [ObservableProperty]
     public partial string? Bemerkungsfehler { get; private set; }
-
-    /// <summary>Setzt die Ansicht.</summary>
-    public IDateidialog? Dialog { get; set; }
 
     [ObservableProperty]
     public partial string? PdfFehler { get; private set; }
@@ -171,8 +168,9 @@ public sealed partial class AbschlussModell : ObservableObject, IUngespeichert
         try
         {
             // Die Bemerkung von hier, falls sie sich nicht in die Datenbank schreiben liess.
-            var daten = Protokollablage.Stelle(_haupt.Dienste, _anlageId) with { Bemerkung = Bemerkung };
-            if (Dialog is null || await Dialog.WaehlePdfZiel(ProtokollErsteller.Dateiname(daten)) is not { } ziel)
+            var daten = Protokollablage.Einrichtung(_haupt.Dienste, _anlageId) with { Bemerkung = Bemerkung };
+            if (_haupt.Dialoge is not { } dialoge
+                || await dialoge.SpeicherePdf("Protokoll speichern", ProtokollErsteller.Dateiname(daten)) is not { } ziel)
             {
                 return;
             }
@@ -192,14 +190,14 @@ public sealed partial class AbschlussModell : ObservableObject, IUngespeichert
     [RelayCommand]
     private async Task OeffnePdf()
     {
-        if (_gespeichertUnter is not { } pfad || Dialog is null)
+        if (_gespeichertUnter is not { } pfad || _haupt.Dialoge is not { } dialoge)
         {
             return;
         }
 
         try
         {
-            PdfFehler = File.Exists(pfad) && await Dialog.Oeffne(pfad) ? null
+            PdfFehler = File.Exists(pfad) && await dialoge.Oeffne(pfad) ? null
                 : $"Das PDF lässt sich hier nicht öffnen. Es liegt unter {pfad}.";
         }
         // Was ein fremdes Programm beim Start tut, soll die App nicht beenden.

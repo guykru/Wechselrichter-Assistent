@@ -104,6 +104,44 @@ public sealed class AuslesenModellTests : IAsyncDisposable
         Assert.Equal("TEST000001", _t.Speicher.Alle().Single().Seriennummer);
     }
 
+    // Neue Anlagen beginnen ohne Vorauswahl. Ohne vollständige Eckdaten gibt es keinen Vergleich.
+    [Fact]
+    public async Task Unvollstaendige_Eckdaten_geben_keinen_Vergleich()
+    {
+        var m = Oeffne(_t.Lege(Auswahl.Leer));
+
+        await m.SucheCommand.ExecuteAsync(null);
+
+        Assert.Empty(m.Zeilen);
+        Assert.True(m.KannAnpassen);
+        Assert.StartsWith("In den Eckdaten ist noch kein Modell gewählt.", m.Modellkonflikt);
+
+        m.EckdatenAnpassenCommand.Execute(null);
+
+        Assert.Empty(m.Zeilen);
+        Assert.False(m.KannAnpassen);
+        Assert.Contains("Batteriemodul, Anzahl Module", m.Modellkonflikt);
+        Assert.Equal("lv-15", _t.Speicher.Alle().Single().Eckdaten.ModellId);
+    }
+
+    [Fact]
+    public async Task Testbericht_landet_am_gewaehlten_Ort()
+    {
+        var m = Oeffne(_t.Lege(Fuenfzehn));
+        await m.SucheCommand.ExecuteAsync(null);
+        var ziel = Path.Combine(_t.Ordner, "bericht.txt");
+        var dialoge = new Testdialoge { Text = ziel };
+        _t.Haupt.Dialoge = dialoge;
+
+        await m.SpeichereBerichtCommand.ExecuteAsync(null);
+        Assert.Equal(m.Testbericht, File.ReadAllText(ziel));
+        Assert.Contains("Gespeichert als «bericht.txt»", m.Berichtstand);
+
+        dialoge.Text = Path.Combine(_t.Ordner, "fehlt", "bericht.txt");
+        await m.SpeichereBerichtCommand.ExecuteAsync(null);
+        Assert.StartsWith("Nicht gespeichert: ", m.Berichtstand);
+    }
+
     [Fact]
     public async Task Vorhandene_Seriennummer_bleibt()
     {

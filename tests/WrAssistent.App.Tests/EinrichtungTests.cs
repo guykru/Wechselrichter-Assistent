@@ -232,13 +232,13 @@ public sealed class EinrichtungTests : IDisposable
         Assert.StartsWith("Nicht gespeichert: ", m.Aktuell.Fehler);
         Assert.Equal("batterie-schwach", m.Aktuell.Id);
         Assert.NotNull(m.Ungespeichert);
-        // Halb gespeichert gilt nicht als erledigt.
-        Assert.False(m.Zellen[3].Erledigt);
-        Assert.Equal(Schrittstand.Offen, _t.Speicher.Schritte(anlage.Id)["batterie-schwach"]);
+        // Nichts ist halb gespeichert: Es gilt noch die erste Bestätigung mit dem Sollwert.
+        Assert.Equal("10", Ist(anlage)["batterie.schwach"]);
+        Assert.Equal(Schrittstand.Erledigt, _t.Speicher.Schritte(anlage.Id)["batterie-schwach"]);
 
         Sql("ALTER TABLE weg RENAME TO entscheidungen");
         m.Bestaetige();
-        Assert.Equal(Schrittstand.Erledigt, _t.Speicher.Schritte(anlage.Id)["batterie-schwach"]);
+        Assert.Equal("15", Ist(anlage)["batterie.schwach"]);
         Assert.Equal("arbeitsmodus", m.Aktuell.Id);
     }
 
@@ -369,31 +369,31 @@ public sealed class EinrichtungTests : IDisposable
     {
         var anlage = _t.Lege();
         var a = Abschluss(anlage);
-        var dialog = new Testdialog { Ziel = Path.Combine(_t.Ordner, "protokoll.pdf") };
-        a.Dialog = dialog;
-        File.WriteAllText(dialog.Ziel, "alt");
+        var dialog = new Testdialoge { Pdf = Path.Combine(_t.Ordner, "protokoll.pdf") };
+        _t.Haupt.Dialoge = dialog;
+        File.WriteAllText(dialog.Pdf, "alt");
 
         await a.SpeicherePdfCommand.ExecuteAsync(null);
 
         Assert.StartsWith("Protokoll_Haus-Beispiel_", dialog.Vorschlag);
-        Assert.Equal("%PDF"u8.ToArray(), File.ReadAllBytes(dialog.Ziel)[..4]);
-        Assert.Equal([dialog.Ziel], Directory.GetFiles(_t.Ordner, "protokoll.pdf*"));
+        Assert.Equal("%PDF"u8.ToArray(), File.ReadAllBytes(dialog.Pdf)[..4]);
+        Assert.Equal([dialog.Pdf], Directory.GetFiles(_t.Ordner, "protokoll.pdf*"));
         await a.OeffnePdfCommand.ExecuteAsync(null);
-        Assert.Equal(dialog.Ziel, dialog.Geoeffnet);
+        Assert.Equal(dialog.Pdf, dialog.Geoeffnet);
 
         // Abbrechen ist kein Fehler.
-        dialog.Ziel = null;
+        dialog.Pdf = null;
         await a.SpeicherePdfCommand.ExecuteAsync(null);
         Assert.Null(a.PdfFehler);
 
         // Ein Ort, der nicht geht: Meldung, keine Reste, kein «gespeichert».
-        dialog.Ziel = Path.Combine(_t.Ordner, "fehlt", "protokoll.pdf");
+        dialog.Pdf = Path.Combine(_t.Ordner, "fehlt", "protokoll.pdf");
         await a.SpeicherePdfCommand.ExecuteAsync(null);
         Assert.StartsWith("Das PDF ist nicht gespeichert", a.PdfFehler);
         Assert.False(a.PdfGespeichert);
 
-        dialog.Ziel = Path.Combine(_t.Ordner, "ordner.pdf");
-        Directory.CreateDirectory(dialog.Ziel);
+        dialog.Pdf = Path.Combine(_t.Ordner, "ordner.pdf");
+        Directory.CreateDirectory(dialog.Pdf);
         await a.SpeicherePdfCommand.ExecuteAsync(null);
         Assert.NotNull(a.PdfFehler);
         Assert.Empty(Directory.GetFiles(_t.Ordner, "*.tmp"));
@@ -406,7 +406,7 @@ public sealed class EinrichtungTests : IDisposable
         var m = Einrichtung(anlage);
         var kaputt = Path.Combine(_t.Ordner, "kaputt.jpg");
         File.WriteAllText(kaputt, "kein Bild");
-        m.Dialog = new Testdialog { Fotos = [Bild("a.jpg"), kaputt, Bild("b.png")] };
+        _t.Haupt.Dialoge = new Testdialoge { Fotos = [Bild("a.jpg"), kaputt, Bild("b.png")] };
 
         await m.WaehleFotosCommand.ExecuteAsync(null);
 
@@ -509,7 +509,7 @@ public sealed class EinrichtungTests : IDisposable
     private async Task<string> SpeicherePdf(AbschlussModell a)
     {
         var ziel = Path.Combine(_t.Ordner, "aus-der-app.pdf");
-        a.Dialog = new Testdialog { Ziel = ziel };
+        _t.Haupt.Dialoge = new Testdialoge { Pdf = ziel };
         await a.SpeicherePdfCommand.ExecuteAsync(null);
         Assert.Null(a.PdfFehler);
         Testumgebung.Ruhe();
@@ -532,31 +532,6 @@ public sealed class EinrichtungTests : IDisposable
         }
 
         Assert.True(bis());
-    }
-}
-
-public sealed class Testdialog : IDateidialog
-{
-    public IReadOnlyList<string> Fotos { get; init; } = [];
-
-    public string? Ziel { get; set; }
-
-    public string? Vorschlag { get; private set; }
-
-    public string? Geoeffnet { get; private set; }
-
-    public Task<IReadOnlyList<string>> WaehleFotos() => Task.FromResult(Fotos);
-
-    public Task<string?> WaehlePdfZiel(string dateiname)
-    {
-        Vorschlag = dateiname;
-        return Task.FromResult(Ziel);
-    }
-
-    public Task<bool> Oeffne(string pfad)
-    {
-        Geoeffnet = pfad;
-        return Task.FromResult(true);
     }
 }
 

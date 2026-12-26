@@ -45,6 +45,10 @@ public static class Auswahl
     public static IReadOnlyList<Schritt> Schritte(IHerstellerModul modul, Eckdaten e) =>
         IstGetroffen(e) ? modul.Schritte(e) : [];
 
+    /// <summary>Null, solange etwas fehlt. Ein leeres Ergebnis sähe aus wie «alles in Ordnung».</summary>
+    public static Pruefergebnis? Pruefe(IHerstellerModul modul, Eckdaten e, IReadOnlyDictionary<string, string> ist) =>
+        IstGetroffen(e) ? modul.Pruefe(e, ist) : null;
+
     private static bool IstGetroffen(Eckdaten e) =>
         e is { ModellId.Length: > 0, BatterieId.Length: > 0, Module: > 0 };
 }

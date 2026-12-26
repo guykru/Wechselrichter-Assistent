@@ -69,6 +69,7 @@ public sealed class BilderTests
                 t.Lege(Testumgebung.Zwoelf with { Module = 2, Wp = 7200, CosPhi = 0.9m }, "Hof Vorlage",
                     ort: "Hinwil", erledigt: 11);
                 t.Lege(name: "Haus Bestand", art: Anlagenart.Bestand, ort: "Stäfa");
+                PruefungTests.Bereite(t, "pruefung-umstellen");
                 t.StarteNeu();
                 t.Haupt.Sicherung = new Sicherungsstand("Backup heute, 07:42", true);
                 break;
@@ -231,7 +232,7 @@ public sealed class BilderTests
         if (fertig)
         {
             a.Bemerkung = "Zählerschrank beschriftet.\nKunde eingewiesen.";
-            a.Dialog = new Testdialog { Ziel = Path.Combine(t.Ordner, "Protokoll_Haus-Beispiel_2026-12-26.pdf") };
+            t.Haupt.Dialoge = new Testdialoge { Pdf = Path.Combine(t.Ordner, "Protokoll_Haus-Beispiel_2026-12-26.pdf") };
             var speichern = a.SpeicherePdfCommand.ExecuteAsync(null);
             for (var i = 0; i < 1000 && !speichern.IsCompleted; i++)
             {

@@ -1,6 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using WrAssistent.App.AnsichtModelle;
 using WrAssistent.DeyeLesen;
@@ -43,36 +41,4 @@ public partial class AuslesenAnsicht : UserControl
         feld.BringIntoView();
         feld.Focus();
     }, DispatcherPriority.Background);
-
-    private async void SpeichereBericht(object? sender, RoutedEventArgs e)
-    {
-        if (_modell?.Testbericht is not { } text || TopLevel.GetTopLevel(this) is not { } fenster)
-        {
-            return;
-        }
-
-        try
-        {
-            var datei = await fenster.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-            {
-                Title = "Testbericht speichern",
-                SuggestedFileName = _modell.TestberichtName,
-                DefaultExtension = "txt",
-                FileTypeChoices = [FilePickerFileTypes.TextPlain],
-            });
-            if (datei is null)
-            {
-                return;
-            }
-
-            await using var strom = await datei.OpenWriteAsync();
-            await using var schreiber = new StreamWriter(strom);
-            await schreiber.WriteAsync(text);
-            Berichtstand.Text = $"Gespeichert als «{datei.Name}».";
-        }
-        catch (Exception fehler) when (fehler is IOException or UnauthorizedAccessException)
-        {
-            Berichtstand.Text = $"Nicht gespeichert: {fehler.Message}";
-        }
-    }
 }

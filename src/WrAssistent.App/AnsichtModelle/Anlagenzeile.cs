@@ -20,11 +20,14 @@ public sealed class Anlagenzeile(HauptModell haupt, Anlage anlage, IReadOnlyList
 
     public Fortschritt Fortschritt { get; } = new(schritte, staende);
 
+    // Einmal beim Laden der Liste, die Anzeige fragt mehrmals.
+    private string Pruefung { get; } = anlage.Art == Anlagenart.Bestand ? Pruefstand.Text(haupt.Dienste, anlage) : "";
+
     public bool ZeigtFortschritt => Anlage.Art == Anlagenart.Neu;
 
     public string Stand => Auswahl.Fehlt(haupt.Dienste.Modul, Anlage.Eckdaten).Count > 0 ? "Eckdaten fehlen noch"
         : ZeigtFortschritt ? Fortschritt.Text
-        : "Prüfung offen";
+        : Pruefung;
 
     public string OeffnenName => $"{Name} öffnen";
 

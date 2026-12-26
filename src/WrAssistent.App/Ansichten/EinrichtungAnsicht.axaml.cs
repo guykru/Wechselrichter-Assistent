@@ -34,7 +34,6 @@ public partial class EinrichtungAnsicht : UserControl
         _modell = DataContext as EinrichtungModell;
         if (_modell is not null)
         {
-            _modell.Dialog ??= new Dateidialog(this);
             _modell.PropertyChanged += BeiAenderung;
         }
     }
@@ -60,7 +59,7 @@ public partial class EinrichtungAnsicht : UserControl
         {
             e.Handled = true;
             // Uebernimm fängt seine Fehler selbst und zeigt sie beim Schritt.
-            _ = modell.Aktuell.Fotos.Uebernimm(Dateidialog.Pfade(dateien));
+            _ = modell.Aktuell.Fotos.Uebernimm(Dateidialoge.Pfade(dateien));
         }
     }
 }

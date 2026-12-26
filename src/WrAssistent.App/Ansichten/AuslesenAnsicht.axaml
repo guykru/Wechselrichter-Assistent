@@ -141,7 +141,8 @@
       <Border Name="Konflikt" Classes="warnung" IsVisible="{Binding Modellkonflikt, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="12">
           <TextBlock Classes="text" Text="{Binding Modellkonflikt}" />
-          <Button Classes="sekundaer" HorizontalAlignment="Left" Command="{Binding EckdatenAnpassenCommand}">
+          <Button Classes="sekundaer" HorizontalAlignment="Left" Command="{Binding EckdatenAnpassenCommand}"
+                  IsVisible="{Binding KannAnpassen}">
             <TextBlock Text="{Binding Geraetename, StringFormat='{}{0} in die Eckdaten übernehmen'}" />
           </Button>
         </StackPanel>
@@ -202,9 +203,9 @@
       </Border>
 
       <FlexPanel Wrap="Wrap" ColumnSpacing="20" RowSpacing="6" AlignItems="Center" IsVisible="{Binding HatTestbericht}">
-        <Button Name="Bericht" Classes="sekundaer" Content="Testbericht speichern" Click="SpeichereBericht" />
+        <Button Name="Bericht" Classes="sekundaer" Content="Testbericht speichern" Command="{Binding SpeichereBerichtCommand}" />
         <TextBlock Name="Berichtstand" Classes="neben" Flex.Basis="260" Flex.Grow="1" AutomationProperties.LiveSetting="Polite"
-                   Text="Alle gelesenen Werte als Textdatei, ohne IP-Adresse und Seriennummern." />
+                   Text="{Binding Berichtstand}" />
       </FlexPanel>
     </StackPanel>
   </FlexPanel>

@@ -190,7 +190,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
 
         Dienste.Anlagen.Loesche(id);
         new Nachpruefung(Dienste.Einstellungen).Vergiss(id);
-        new Pruefentscheide(Dienste.Anlagen, Dienste.Einstellungen).Vergiss(id);
+        Dienste.Entscheide.Vergiss(id);
         ZeigeBereich(BereichId.Anlagen);
         Meldung = rest;
     });

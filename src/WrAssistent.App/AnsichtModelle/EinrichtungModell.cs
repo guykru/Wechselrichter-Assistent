@@ -47,6 +47,7 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
 {
     private readonly HauptModell _haupt;
     private readonly Guid _anlageId;
+    private readonly Anlage _anlage;
     private readonly int _hoechstensA;
     private readonly Sollwertsatz _satz;
     private readonly IReadOnlyList<Schritt> _schritte;
@@ -62,6 +63,7 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
     {
         _haupt = haupt;
         _anlageId = anlage.Id;
+        _anlage = anlage.Gespeichert;
         var modul = haupt.Dienste.Modul;
         _satz = Auswahl.Berechne(modul, anlage.Eckdaten);
         _schritte = Auswahl.Schritte(modul, anlage.Eckdaten);
@@ -80,9 +82,6 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
 
     [ObservableProperty]
     public partial Einrichtungsschritt Aktuell { get; private set; } = null!;
-
-    /// <summary>Setzt die Ansicht.</summary>
-    public IDateidialog? Dialog { get; set; }
 
     public string? Ungespeichert =>
         _besucht.Values.FirstOrDefault(s => s.HatUngespeichertes) is { } s
@@ -173,7 +172,7 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
     {
         // Der Schritt von jetzt, auch wenn er während des Kopierens weiterblättert.
         var fotos = Aktuell.Fotos;
-        if (Dialog is { } dialog && await dialog.WaehleFotos() is { Count: > 0 } pfade)
+        if (_haupt.Dialoge is { } dialoge && await dialoge.WaehleFotos() is { Count: > 0 } pfade)
         {
             await fotos.Uebernimm(pfade);
         }
@@ -181,27 +180,12 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
 
     private void Speichere(Einrichtungsschritt schritt)
     {
-        // Beim zweiten Bestätigen zuerst öffnen: Ein halb gespeicherter Schritt darf nie erledigt heissen.
-        if (Zellen[Index].Stand == Schrittstand.Erledigt)
-        {
-            Speicher.SetzeSchritt(_anlageId, schritt.Id, Schrittstand.Offen);
-        }
-
         var jetzt = _haupt.Dienste.Jetzt;
-        foreach (var feld in schritt.Felder)
-        {
-            if (feld.Istwert is { } wert)
-            {
-                Speicher.SpeichereIstwert(new Istwert(_anlageId, feld.Id, wert, jetzt, Herkunft.Abgetippt));
-            }
-
-            if (feld.Entscheidung is var (entscheid, begruendung))
-            {
-                Speicher.SpeichereEntscheidung(new Entscheidung(_anlageId, feld.Id, entscheid, begruendung));
-            }
-        }
-
-        Speicher.SetzeSchritt(_anlageId, schritt.Id, Schrittstand.Erledigt);
+        _haupt.Dienste.Entscheide.BestaetigeSchritt(_anlageId, schritt.Id, _satz,
+            [.. schritt.Felder.Where(f => f.Istwert is not null)
+                .Select(f => new Istwert(_anlageId, f.Id, f.Istwert!, jetzt, Herkunft.Abgetippt))],
+            [.. schritt.Felder.Where(f => f.Entscheidung is not null).Select(f =>
+                new Entscheidung(_anlageId, f.Id, f.Entscheidung!.Value.Entscheid, f.Entscheidung.Value.Begruendung))]);
         _nachpruefung.Bestaetigt(_anlageId, schritt.Id);
     }
 
@@ -250,7 +234,8 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
         }
 
         _istwerte = Speicher.Istwerte(_anlageId);
-        _entscheidungen = Speicher.Entscheidungen(_anlageId);
+        _entscheidungen = [.. _haupt.Dienste.Entscheide.Gueltige(_anlageId, _satz,
+            Pruefstand.Lies(_haupt.Dienste, _anlage)?.Vorschlaege ?? []).Values];
     }
 
     private static string? Versuche(Action aktion)

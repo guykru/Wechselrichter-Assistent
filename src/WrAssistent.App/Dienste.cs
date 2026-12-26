@@ -16,6 +16,8 @@ public sealed class Dienste(Datenbank db, IHerstellerModul modul, TimeProvider? 
 
     public Einstellungen Einstellungen { get; } = new(db);
 
+    public Pruefentscheide Entscheide { get; } = new(new AnlagenSpeicher(db), new Einstellungen(db));
+
     public IPasswortTresor Tresor { get; } = tresor ?? Sitzungstresor.Passend(db);
 
     public TimeProvider Uhr { get; } = uhr ?? TimeProvider.System;
