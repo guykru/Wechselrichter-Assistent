@@ -59,7 +59,7 @@
       <StackPanel Spacing="4">
         <TextBlock Classes="feld" Text="Das Gerät hat nicht alle Werte geliefert" />
         <TextBlock Name="Unvollstaendig" Classes="text" Text="{Binding Unvollstaendig}" />
-        <TextBlock Classes="text" Text="Die Sicherung vor einer Änderung hätte Lücken. Lies das Gerät am besten nochmals aus." />
+        <TextBlock Classes="text" Text="Ohne vollständige Sicherung schreibt die App nichts. Lies das Gerät nochmals aus." />
       </StackPanel>
     </Border>
 

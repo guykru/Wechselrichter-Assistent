@@ -50,6 +50,28 @@ public class SchreibplanTests
         Assert.Equal(Postenstand.Gesperrt, posten.Stand);
     }
 
+    // Was die App nicht deuten kann, überschreibt sie nicht. Zurück käme sonst auch nur etwas Unverstandenes.
+    [Theory]
+    [InlineData("netzladung.aktiv", "ein", 130, 258)]
+    [InlineData("netzladung.aktiv", "ein", 130, 2)]
+    [InlineData("solarverkauf", "ein", 145, 256)]
+    [InlineData("batterie.schwach", "9", 117, 5130)]
+    [InlineData("nutzungszeiten.soc", "12", 168, 101)]
+    [InlineData("solar.max", "14500", 340, 65000)]
+    [InlineData("batterie.kapazitaet", "400", 102, 40000)]
+    [InlineData("batterie.ladestrom", "150", 108, 281)]
+    public void Unverstaendlicher_Inhalt_wird_nicht_ueberschrieben(string id, string wert, int register, int roh)
+    {
+        var posten = Posten(id, wert, Fall.Geraet((register, roh)));
+
+        Assert.Equal(Postenstand.Gesperrt, posten.Stand);
+        Assert.Contains("nicht deuten", posten.Grund);
+    }
+
+    [Fact]
+    public void Rueckweg_nimmt_nichts_Unverstaendliches() => Assert.Equal(Postenstand.Gesperrt, Fall.Plan().Rueckweg(
+        Fall.Auslesung(Fall.Geraet()), Fall.Anlage, "nutzungszeiten.soc", [12, 12, 200, 12, 12, 12]).Stand);
+
     [Fact]
     public void Nur_volle_Werte_werden_geschrieben()
     {

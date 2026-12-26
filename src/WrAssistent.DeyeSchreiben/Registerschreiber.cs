@@ -7,7 +7,8 @@ public sealed class SchreibenUngewiss(Exception ursache)
     : VerbindungsFehler($"Gesendet, aber ohne gültige Antwort: {ursache.Message}", ursache);
 
 /// <summary>
-/// Sendet einen Schreibbefehl, genau einmal und nur für die erlaubten Register. Wiederholt wird nie.
+/// Sendet einen Schreibbefehl, genau einmal, nur für die erlaubten Register und nur über die schon
+/// offene Verbindung. Wiederholt wird nie.
 /// </summary>
 internal sealed class Registerschreiber(TcpLeser verbindung, IReadOnlySet<ushort> erlaubt)
 {
@@ -53,7 +54,7 @@ internal sealed class Registerschreiber(TcpLeser verbindung, IReadOnlySet<ushort
                     vorDemSenden.Token.ThrowIfCancellationRequested();
                     gesendet = true;
                 }
-            });
+            }, nurOffen: true);
         }
         catch (Exception e) when (gesendet && e is not GeraeteFehler)
         {

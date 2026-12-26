@@ -115,7 +115,7 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
 
     public bool HatVerlauf => Verlauf.Count > 0;
 
-    private bool Bereit => !Laeuft && !MussNeuAuslesen && _haupt.Vorgang is null;
+    private bool Bereit => !Laeuft && !MussNeuAuslesen && Unvollstaendig is null && _haupt.Vorgang is null;
 
     private bool KannAuslesen => !Laeuft && !BrauchtVerbindung;
 
@@ -315,10 +315,10 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
                 $"Am Gerät steht das Feld unter {ort.Menue}, {ort.Seite}.",
                 machtRueckgaengig is not null ? "Das ist der Wert von vor der Änderung."
                     : posten.Ziel.Status == RegelStatus.Offen
-                        ? "Den neuen Wert hast du selbst eingegeben, er stammt nicht aus den Regeln." : "",
+                        ? $"Der neue Wert ist eine Eingabe {posten.Ziel.Quelle.Stelle} für diese Kombination aus Modell, Batterie und Modulzahl. Er stammt nicht aus den Regeln." : "",
                 posten.Grenze.Length > 0 ? $"Erlaubt sind {posten.Grenze}." : "",
                 posten.Ziel.SollwertId == "wochentage" && ((posten.Vorher[0] ^ posten.Nachher[0]) & 1) != 0 ? "Das Register enthält auch den Schalter «Time of use», er ändert sich mit." : "",
-                Unvollstaendig is null ? "" : "Das Gerät hat nicht alle Werte geliefert, die Sicherung vor der Änderung hat also Lücken.",
+                Rohwerte.Text(posten.Start, ("jetzt", posten.Vorher), ("neu", posten.Nachher)),
                 "Die App schreibt nur diesen einen Wert und liest ihn danach zurück.",
             }.Where(t => t.Length > 0)),
             "Schreiben", () =>
@@ -405,7 +405,7 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
         var zusatz = "";
         try
         {
-            ergebnis = await ablauf.FuehreAusAsync(posten, Bezug, _ende.Token, machtRueckgaengig, _auslesung);
+            ergebnis = await ablauf.FuehreAusAsync(posten, Bezug, _ende.Token, machtRueckgaengig);
         }
         catch (ErgebnisNichtGespeichert e)
         {
@@ -444,7 +444,7 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
             $"Nicht übernommen, das Gerät meldet {eintrag.Text(e.Gelesen)}. Bitte am Display prüfen. {e.Hinweis}",
         Ausgang.Abgelehnt => $"Nichts geändert. {e.Hinweis}",
         _ => $"Ergebnis unbekannt. Bitte neu auslesen oder am Display prüfen. {e.Hinweis}",
-    }).TrimEnd();
+    }).TrimEnd() + " " + Rohwerte.Text(posten.Start, ("vorher", posten.Vorher), ("neu", posten.Nachher), ("gelesen", e.Gelesen));
 
     // Ist die Seite schon verlassen, steht das Ergebnis oben im Rahmen.
     private void Melde(string text, bool gut)
@@ -537,6 +537,12 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
         RelayCommand? Zurueck(Aenderung a)
         {
             if (_auslesung is null || !orte.TryGetValue(a.SollwertId, out var ort))
+            {
+                return null;
+            }
+
+            // Nach einem Gerätetausch gehört der alte Wert zu einem anderen Gerät.
+            if (_haupt.Dienste.Aenderungen.Stand(a.GeraetestandId)?.Seriennummer != _auslesung.Geraet.Seriennummer)
             {
                 return null;
             }

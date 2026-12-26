@@ -226,7 +226,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     });
 
     /// <summary>Löscht den Kunden samt Anlagen, Fotos und Verlauf. Die Rückfrage kommt vorher.</summary>
-    internal void LoescheKunde(Kunde kunde) => Versuche(() =>
+    internal void LoescheKunde(Kunde kunde) => OhneVorgang(() =>
     {
         var (anlagen, fotos) = Dienste.Kunden.Loesche(kunde.Id);
         var rest = LoescheDateien(fotos);
@@ -287,7 +287,20 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
         Dienste.Dispose();
     }
 
-    private void Loesche(Guid id) => Versuche(() =>
+    // Löschen oder Wiederherstellen nähme der laufenden Arbeit den Eintrag im Änderungsbuch weg.
+    internal void OhneVorgang(Action aktion)
+    {
+        if (Vorgang is null)
+        {
+            Versuche(aktion);
+        }
+        else
+        {
+            Meldung = "Eine Änderung am Wechselrichter läuft noch. Warte, bis ihr Ergebnis da ist.";
+        }
+    }
+
+    private void Loesche(Guid id) => OhneVorgang(() =>
     {
         var rest = LoescheDateien(Dienste.Anlagen.Loesche(id));
         Vergiss(id);

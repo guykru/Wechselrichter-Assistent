@@ -89,10 +89,22 @@ public sealed class Schreibplan(Schreibkarte karte, IReadOnlyList<Modell> modell
             return Gesperrt(vorher, "Das Register ist bei diesem Gerät anders belegt als bekannt.");
         }
 
+        if (!vorher.All(v => IstDeutbar(e, v, anlage.ModellId)))
+        {
+            return Gesperrt(vorher, "Was jetzt im Gerät steht, kann die App nicht deuten. Bitte am Display prüfen.");
+        }
+
         var (werte, grund) = deute(e);
         if (werte is null)
         {
             return Gesperrt(vorher, grund);
+        }
+
+        // Neue Werte liegen schon im Bereich der Karte. Ein früherer Wert muss sich wenigstens deuten lassen. Bei Strömen
+        // prüft die Stromgrenze unten beides.
+        if (e.Strom is null && !werte.All(w => IstDeutbar(e, w, anlage.ModellId)))
+        {
+            return Gesperrt(vorher, "Den früheren Wert kann die App nicht deuten. Bitte am Display einstellen.");
         }
 
         var grenze = "";
@@ -118,6 +130,39 @@ public sealed class Schreibplan(Schreibkarte karte, IReadOnlyList<Modell> modell
 
         Schreibposten Gesperrt(ushort[] bisher, string warum) =>
             new(ziel, e.Start, bisher, [], Postenstand.Gesperrt, warum);
+    }
+
+    // Nach unten gibt es keine Grenze: Auch ein zu tiefer Wert lässt sich lesen und berichtigen.
+    private bool IstDeutbar(Schreibeintrag e, ushort roh, string modellId) => e.Bits is not null || e.Maske == 1
+        || (e.Texte is { } texte ? texte.Values.Contains(roh & e.Maske)
+            : (roh & e.Maske) <= (e.Max ?? modelle.First(m => m.Id == modellId).GeraeteMaxA));
+
+    /// <summary>
+    /// Was unmittelbar vor dem Senden nochmals zu lesen ist: wer antwortet, wovon die Freigabe abhängt und zuletzt
+    /// das Ziel selbst.
+    /// </summary>
+    internal IReadOnlyList<(ushort Start, ushort Anzahl)> Pruefbloecke(Schreibposten posten)
+    {
+        var ziel = karte.Register.First(e => e.Id == posten.Ziel.SollwertId);
+        string[] noetig = ziel.Strom is not null ? [Kapazitaet]
+            : ziel.Id == Schwach ? [Ladestand] : ziel.Id == Ladestand ? [Schwach] : [];
+        return
+        [
+            (0, 16), (16, 7),
+            .. karte.Register.Where(e => noetig.Contains(e.Id)).Append(ziel).Select(e => (e.Start, e.Anzahl)),
+        ];
+    }
+
+    /// <summary>Der Stand mit neueren Registern. Erkennt auch das Gerät daraus neu.</summary>
+    internal Auslesung Aktualisiere(Auslesung stand, IReadOnlyDictionary<ushort, ushort> neuer)
+    {
+        var register = new Dictionary<ushort, ushort>(stand.Register);
+        foreach (var (nummer, wert) in neuer)
+        {
+            register[nummer] = wert;
+        }
+
+        return stand with { Geraet = Geraeteerkennung.Erkenne(register, modelle), Register = register };
     }
 
     private string? Geraetegrund(Auslesung auslesung, Anlagenbezug anlage, string sollwertId)
@@ -195,7 +240,7 @@ public sealed class Schreibplan(Schreibkarte karte, IReadOnlyList<Modell> modell
         var geraet = modelle.First(m => m.Id == anlage.ModellId).GeraeteMaxA;
         var summe = (long)jeModul * anlage.Module;
         return summe <= geraet
-            ? ((int)summe, $"höchstens {summe} A: {anlage.Module} × {jeModul} A, {batterie.Typenschild}")
+            ? ((int)summe, $"höchstens {summe} A: {anlage.Module} × {jeModul} A, {batterie.Typenschild} (Rechnung mit der Modulzahl offen)")
             : (geraet, $"höchstens {geraet} A: Grenze des Wechselrichters");
     }
 

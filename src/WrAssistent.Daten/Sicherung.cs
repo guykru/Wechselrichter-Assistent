@@ -172,7 +172,7 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
                 FileStream strom;
                 try
                 {
-                    strom = File.OpenRead(foto.Pfad);
+                    strom = FotoSpeicher.Oeffne(foto.Pfad);
                 }
                 catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
                 {

@@ -22,10 +22,16 @@ public abstract class TcpLeser : IRegisterLeser
         ModbusRahmen.LesePdu(start, anzahl), ModbusRahmen.LeseAntwortLaenge(anzahl),
         antwort => ModbusRahmen.LiesPdu(antwort, anzahl), ct);
 
+    // Wie LiesAsync, aber nur über die schon offene Verbindung.
+    internal Task<ushort[]> LiesOffenAsync(ushort start, ushort anzahl, CancellationToken ct) => TauscheAsync(
+        ModbusRahmen.LesePdu(start, anzahl), ModbusRahmen.LeseAntwortLaenge(anzahl),
+        antwort => ModbusRahmen.LiesPdu(antwort, anzahl), ct, nurOffen: true);
+
     // Schickt eine fertige Anfrage und deutet die Antwort. Dieses Projekt baut selbst nur Leseanfragen.
     // vorSenden läuft unmittelbar bevor das erste Byte hinausgeht. Wirft es, wird nichts gesendet.
+    // nurOffen: Steht keine Verbindung, scheitert die Anfrage, statt eine neue aufzubauen.
     internal async Task<T> TauscheAsync<T>(byte[] pdu, int antwortLaenge, Func<byte[], T> deute,
-        CancellationToken ct, Action? vorSenden = null)
+        CancellationToken ct, Action? vorSenden = null, bool nurOffen = false)
     {
         using var beides = CancellationTokenSource.CreateLinkedTokenSource(ct, _ende.Token);
         try
@@ -41,6 +47,11 @@ public abstract class TcpLeser : IRegisterLeser
         {
             return await MitFristAsync(async frist =>
             {
+                if (nurOffen && _client is null)
+                {
+                    throw new VerbindungsFehler("Die Verbindung zum Gerät ist inzwischen abgebrochen.");
+                }
+
                 var strom = await StromAsync(frist);
                 return deute(await FrageAsync(strom, pdu, antwortLaenge, vorSenden, frist));
             }, ct);

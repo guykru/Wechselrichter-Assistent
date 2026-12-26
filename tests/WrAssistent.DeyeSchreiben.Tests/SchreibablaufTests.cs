@@ -25,6 +25,8 @@ public sealed class SchreibablaufTests
 
         public Exception? BeimBeenden { get; set; }
 
+        public Action? NachBeginn { get; set; }
+
         public (Auslesung Stand, Schreibposten Posten, Guid? Rueck)? Begonnen { get; private set; }
 
         public Schreibergebnis? Beendet { get; private set; }
@@ -40,6 +42,7 @@ public sealed class SchreibablaufTests
 
             spur.Add("beginne");
             Begonnen = (stand, posten, machtRueckgaengig);
+            NachBeginn?.Invoke();
             return _id;
         }
 
@@ -121,8 +124,8 @@ public sealed class SchreibablaufTests
         Assert.Equal([14500], ergebnis.Gelesen!);
         Assert.Equal("", ergebnis.Hinweis);
         Assert.Same(ergebnis, _buch.Beendet);
-        Assert.Equal(["beginne", "schreibe 340", "lies 340", "beende"], _spur[^4..]);
-        Assert.Contains("lies 0", _spur[..^4]);
+        Assert.Equal(["beginne", "lies 0", "lies 16", "lies 340", "schreibe 340", "lies 340", "beende"], _spur[^7..]);
+        Assert.Contains("lies 0", _spur[..^7]);
         Assert.Equal(14000, _buch.Begonnen!.Value.Stand.Register[Solar]);
         Assert.True(_buch.Begonnen.Value.Posten.IstGleich(posten));
         Assert.Equal(1, Befehle(geraet));
@@ -279,22 +282,88 @@ public sealed class SchreibablaufTests
         Assert.Equal(2, LesungenNachDemSchreiben(geraet));
     }
 
-    // Der gespeicherte Stand ist die Sicherung. Fehlt darin etwas, das der Installateur vorher noch sah, wird nicht geschrieben.
+    // Der gespeicherte Stand ist die Sicherung. Hat er Lücken, wird nicht geschrieben, auch wenn das Ziel selbst da ist.
     [Fact]
-    public async Task Diesmal_unvollstaendig_gelesen()
+    public async Task Unvollstaendig_gelesen()
     {
         await using var geraet = Geraet();
         await using var sitzung = await Oeffne(geraet);
-        var gezeigt = await sitzung.LiesAsync(Ct);
-        var posten = await Freigabe(sitzung);
         geraet.Gesperrt.Add(178);
+        var posten = await Freigabe(sitzung);
 
-        var e = await Assert.ThrowsAsync<SchreibenAbgebrochen>(() =>
-            Ablauf(sitzung).FuehreAusAsync(posten, Fall.Anlage, Ct, gezeigt: gezeigt));
+        var e = await Abgebrochen(geraet, sitzung, posten);
 
-        Assert.Contains("nicht alle Werte", e.Message, StringComparison.Ordinal);
-        Assert.Equal(0, Befehle(geraet));
-        Assert.Null(_buch.Begonnen);
+        Assert.Contains("Register 178 bis 193", e.Message, StringComparison.Ordinal);
+    }
+
+    // Zwischen dem Auslesen und dem Befehl vergehen Sekunden. Was jemand in dieser Lücke am Gerät ändert, bleibt.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task In_der_Luecke_geaendertes_Bit_bleibt(bool solarman)
+    {
+        await using var geraet = Geraet(solarman, (173, 0));
+        await using var sitzung = await Oeffne(geraet, solarman);
+        var posten = await Freigabe(sitzung, "alle ein", "nutzungszeiten.netz");
+        _buch.NachBeginn = () => geraet.Register[173] = 2;
+
+        await NichtGesendet(geraet, sitzung, posten);
+
+        Assert.Equal(2, geraet.Register[173]);
+    }
+
+    [Fact]
+    public async Task In_der_Luecke_verlorener_Abstand()
+    {
+        await using var geraet = Geraet(false, [.. Enumerable.Range(166, 6).Select(r => (r, 30))]);
+        await using var sitzung = await Oeffne(geraet);
+        var posten = await Freigabe(sitzung, "25", "batterie.schwach");
+        _buch.NachBeginn = () => geraet.Register[170] = 12;
+
+        await NichtGesendet(geraet, sitzung, posten);
+
+        Assert.Equal(10, geraet.Register[117]);
+    }
+
+    [Fact]
+    public async Task In_der_Luecke_geaenderte_Kapazitaet_sperrt_den_Strom()
+    {
+        await using var geraet = Geraet();
+        await using var sitzung = await Oeffne(geraet);
+        var posten = await Freigabe(sitzung, "150", "batterie.ladestrom");
+        _buch.NachBeginn = () => geraet.Register[102] = 200;
+
+        await NichtGesendet(geraet, sitzung, posten);
+    }
+
+    [Fact]
+    public async Task In_der_Luecke_anderes_Geraet()
+    {
+        await using var geraet = Geraet();
+        await using var sitzung = await Oeffne(geraet);
+        var posten = await Freigabe(sitzung);
+        _buch.NachBeginn = () => geraet.Register[7] = 0x3032;
+
+        await NichtGesendet(geraet, sitzung, posten);
+    }
+
+    // Reisst die Verbindung vor dem Befehl, ist nicht mehr sicher, wer am anderen Ende antwortet.
+    [Fact]
+    public async Task Nach_der_letzten_Pruefung_keine_neue_Verbindung()
+    {
+        await using var geraet = Geraet();
+        await using var sitzung = await Oeffne(geraet);
+        var posten = await Freigabe(sitzung);
+        var stumm = false;
+        _buch.NachBeginn = () => stumm = true;
+        geraet.Sende = antwort =>
+        {
+            var schweigt = stumm;
+            stumm = false;
+            return schweigt ? [] : [antwort];
+        };
+
+        await NichtGesendet(geraet, sitzung, posten);
     }
 
     // Lesen geht, nur der Schreibbefehl wird abgelehnt.
@@ -447,6 +516,18 @@ public sealed class SchreibablaufTests
         Assert.Equal(erste, _buch.Begonnen!.Value.Rueck);
         Assert.Equal(0x0001, geraet.Register[146]);
         Assert.Equal(2, Befehle(geraet));
+    }
+
+    // Die Änderung steht schon im Buch, der Befehl ging aber nicht hinaus.
+    private async Task NichtGesendet(DeyeAttrappe geraet, Sitzung sitzung, Schreibposten posten)
+    {
+        var ergebnis = await Ablauf(sitzung).FuehreAusAsync(posten, Fall.Anlage, Ct);
+
+        Assert.Equal(Ausgang.NichtUebernommen, ergebnis.Ausgang);
+        Assert.Null(ergebnis.Gelesen);
+        Assert.Contains("nichts gesendet", ergebnis.Hinweis, StringComparison.Ordinal);
+        Assert.Same(ergebnis, _buch.Beendet);
+        Assert.Equal(0, Befehle(geraet));
     }
 
     private async Task<SchreibenAbgebrochen> Abgebrochen(DeyeAttrappe geraet, Sitzung sitzung, Schreibposten posten)

@@ -346,6 +346,21 @@ public sealed class FotoSpeicherTests : IDisposable
         Assert.Throws<AnlageUnbekannt>(() => _fotos.Importiere(Guid.NewGuid(), "s", quelle));
     }
 
+    // Die App lädt Vorschaubilder im Hintergrund. Unter Windows bliebe das Foto sonst liegen.
+    [Fact]
+    public void Loeschen_geht_auch_waehrend_das_Bild_offen_ist()
+    {
+        var foto = Importiere("a.jpg", Jpeg());
+
+        using (var strom = FotoSpeicher.Oeffne(_fotos.Pfad(foto)))
+        {
+            _fotos.Loesche(foto.Id);
+            Assert.NotEqual(-1, strom.ReadByte());
+        }
+
+        Assert.False(File.Exists(_fotos.Pfad(foto)));
+    }
+
     [Fact]
     public void Loeschen_entfernt_Eintrag_und_Datei()
     {

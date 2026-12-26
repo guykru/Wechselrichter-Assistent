@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace WrAssistent.DeyeSchreiben;
 
 /// <summary>
@@ -6,11 +8,11 @@ namespace WrAssistent.DeyeSchreiben;
 /// </summary>
 public static class Schreibschranke
 {
-    public static IReadOnlySet<ushort> Erlaubt { get; } = new HashSet<ushort>
+    public static IReadOnlySet<ushort> Erlaubt { get; } = new ushort[]
     {
         102, 108, 109, 117, 128, 130, 145, 146,
         166, 167, 168, 169, 170, 171,
         172, 173, 174, 175, 176, 177,
         340,
-    };
+    }.ToFrozenSet();
 }

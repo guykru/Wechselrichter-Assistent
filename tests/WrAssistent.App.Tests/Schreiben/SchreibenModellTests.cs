@@ -345,22 +345,76 @@ public sealed class SchreibenModellTests : IAsyncDisposable
         Assert.DoesNotContain("Schalter «Time of use»", _t.Haupt.Rueckfrage.Text);
     }
 
+    // «Vorher sichern» heisst alles. Mit Lücken schreibt die App nicht.
     [Fact]
-    public async Task Unvollstaendig_gelesen_steht_da_und_in_der_Rueckfrage()
+    public async Task Unvollstaendig_gelesen_sperrt()
     {
         _geraet.Register[117] = 9;
         _geraet.Gesperrt.Add(178);
         var m = await Lies();
 
         Assert.Contains("Register 178 bis 193", m.Unvollstaendig);
-        Zeile(m, "batterie.schwach").Schreibe.Execute(null);
-        Assert.Contains("nicht alle Werte", _t.Haupt.Rueckfrage!.Text);
+        Assert.False(Zeile(m, "batterie.schwach").Schreibe.CanExecute(null));
 
         _geraet.Gesperrt.Clear();
         await m.AuslesenCommand.ExecuteAsync(null);
         Assert.Null(m.Unvollstaendig);
-        Zeile(m, "batterie.schwach").Schreibe.Execute(null);
-        Assert.DoesNotContain("nicht alle Werte", _t.Haupt.Rueckfrage!.Text);
+        Assert.True(Zeile(m, "batterie.schwach").Schreibe.CanExecute(null));
+    }
+
+    // Beim Schreibtest vergleicht man Rohwerte. Sie stehen überall dort, wo die lesbaren Werte stehen.
+    [Fact]
+    public async Task Rohwerte_in_Rueckfrage_Ergebnis_und_Verlauf()
+    {
+        RichteBackupEin();
+        _geraet.Register[146] = 0x13F;
+        var m = await Lies();
+
+        Zeile(m, "wochentage").Schreibe.Execute(null);
+        Assert.Contains("Rohwert in Register 146: jetzt 319, neu 511.", _t.Haupt.Rueckfrage!.Text);
+        _t.Haupt.Rueckfrage.Ja.Execute(null);
+        await m.Lauf;
+
+        Assert.Contains("Rohwert in Register 146: vorher 319, neu 511, gelesen 511.", m.Ergebnis);
+        Assert.Contains("Rohwert in Register 146: vorher 319, neu 511, gelesen 511.", Assert.Single(m.Verlauf).Text);
+    }
+
+    // Nach einem Gerätetausch gehört der alte Wert zu einem anderen Gerät.
+    [Fact]
+    public async Task Kein_Zurueck_auf_ein_anderes_Geraet()
+    {
+        RichteBackupEin();
+        _geraet.Register[117] = 9;
+        var m = await Lies();
+        await Schreibe(m, "batterie.schwach");
+        Assert.True(Assert.Single(m.Verlauf).KannZurueck);
+        m.Dispose();
+        _geraet.Register[7] = 0x3032;
+        var anlage = _t.Speicher.Alle().Single(a => a.Id == Id) with { Seriennummer = "TEST000002" };
+        _t.Speicher.Speichere(anlage);
+        _t.Oeffne(anlage);
+        m = _modell = new SchreibenModell(_t.Haupt, _t.Haupt.Gewaehlt!, AuslesenModellTests.Zugang(modbus: _geraet));
+
+        await m.AuslesenCommand.ExecuteAsync(null);
+
+        Assert.Null(m.GemeinsamerGrund);
+        Assert.False(Assert.Single(m.Verlauf).KannZurueck);
+    }
+
+    // Löschen nähme der laufenden Änderung den Eintrag im Änderungsbuch weg.
+    [Fact]
+    public void Waehrend_einer_Aenderung_loescht_die_App_keine_Anlage()
+    {
+        var anlage = Lege(_t);
+        _t.Oeffne(anlage);
+        _t.Haupt.Vorgang = new Vorgang("läuft");
+
+        _t.Haupt.FrageLoeschen(_t.Haupt.Gewaehlt!);
+        _t.Haupt.Rueckfrage!.Ja.Execute(null);
+
+        Assert.Contains("läuft noch", _t.Haupt.Meldung);
+        Assert.Contains(_t.Speicher.Alle(), a => a.Id == anlage.Id);
+        _t.Haupt.Vorgang = null;
     }
 
     [Fact]

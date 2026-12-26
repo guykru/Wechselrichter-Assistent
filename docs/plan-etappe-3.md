@@ -158,7 +158,12 @@ Die Migrationen 001 bis 004 bleiben unverändert. 005 ist für die Kundenverwalt
 - Der GitHub-Lauf legt das Setup der Testversion nur ab, wenn das Repository privat ist.
 - Die Testversion geht als ZIP an Guy, gebaut mit `dotnet publish -r win-x64 --self-contained -p:Schreibtest=true`. Der GitHub-Lauf testet nur.
 - Ihre Backups heissen `wra-schreibtest-…`. Keine Version zeigt oder löscht die Backups der anderen.
-- Liefert das Gerät nicht alle Werte, steht das im Reiter und in der Rückfrage. Fehlt vor dem Senden etwas, das beim Auslesen noch da war, schreibt die App nicht.
+- Liefert das Gerät nicht alle Werte, steht das im Reiter und in der Rückfrage. Mit Lücken schreibt die App nicht.
+- Unmittelbar vor dem Befehl liest die App auf derselben Verbindung nochmals, wer antwortet, das Ziel und wovon es abhängt (117 zu 166 bis 171, 102 bei Strömen). Hat sich etwas geändert oder ist die Verbindung weg, sendet sie nichts. Ein kleiner Moment bleibt: Während des Schreibens bedient niemand Display oder Cloud.
+- Steht im Register etwas, das die App nicht deuten kann, überschreibt sie es nicht.
+- Zurückschreiben geht nur am selben Gerät, geprüft mit der Seriennummer des gespeicherten Stands.
+- Rückfrage, Ergebnis und Verlauf zeigen die Rohwerte. Während einer Änderung löscht oder ersetzt die App keine Anlagen.
+- Offen: Register 115 und 116 (Shutdown, Restart) liest die App nicht. Ob «Low Batt» darunter liegen darf, ist nicht belegt.
 - Register 340 heisst im Deye-Protokoll V100 «Max Solar Sell Power», in den Regeln «Max Solar Power». Der gelesene Wert stimmte am 26.12.2026 mit dem Display überein. Im Schreibtest am Display prüfen, dass sich genau dieses Feld ändert und nicht «Max Sell Power» (143).
 
 ## Aufgabe 1: Schreibbefehl als Rahmen

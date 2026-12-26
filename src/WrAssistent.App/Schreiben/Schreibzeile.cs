@@ -30,7 +30,8 @@ public sealed record Aenderungszeile(string Titel, string Text, string Ergebnis,
     public static Aenderungszeile Aus(Aenderung a, IRelayCommand? zurueck, bool laeuft = false) => new(
         a.Bezeichnung + (a.MachtRueckgaengig is null ? ""
             : a.Stand == Schreibstand.Bestaetigt ? ", alter Wert zurückgeschrieben" : ", alten Wert zurückschreiben"),
-        $"{a.Begonnen.ToString("dd.MM.yyyy, HH:mm", CultureInfo.InvariantCulture)}, von {a.VorherText} auf {a.NachherText}",
+        $"{a.Begonnen.ToString("dd.MM.yyyy, HH:mm", CultureInfo.InvariantCulture)}, von {a.VorherText} auf {a.NachherText}. "
+            + Rohwerte.Text(a.Start, ("vorher", a.Vorher), ("neu", a.Nachher), ("gelesen", a.Gelesen)),
         string.Join(" ", new[] { laeuft ? "Läuft noch." : Name(a), a.Hinweis }.Where(t => t.Length > 0)),
         a.Stand == Schreibstand.Bestaetigt, zurueck);
 

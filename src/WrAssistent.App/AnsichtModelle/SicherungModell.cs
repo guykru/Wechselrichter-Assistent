@@ -266,7 +266,7 @@ public sealed partial class SicherungModell : Wiederherstellungsablauf, IUngespe
         "Die App legt davon vorher eine Kopie im Datenordner ab.";
 
     protected override void Ersetze(string datei, string passwort, int fehlendeFotos) =>
-        _haupt.StelleWiederHer?.Invoke(datei, passwort, fehlendeFotos);
+        _haupt.OhneVorgang(() => _haupt.StelleWiederHer?.Invoke(datei, passwort, fehlendeFotos));
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HatKeineDateien))]
