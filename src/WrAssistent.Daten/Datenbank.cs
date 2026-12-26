@@ -43,7 +43,16 @@ public sealed class Datenbank : IDisposable
         try
         {
             // Zuerst nur lesen: Eine fremde oder neuere Datei darf nicht verändert werden.
-            PruefeVorhandeneDatei(pfad, migrationen.Count);
+            var datei = new FileInfo(pfad);
+            if (!datei.Exists || datei.Length == 0)
+            {
+                PruefeAufReste(pfad);
+                LegeAn(pfad, migrationen);
+            }
+            else
+            {
+                PruefeVorhandeneDatei(pfad, migrationen.Count);
+            }
             db.Migriere(migrationen);
             return db;
         }
@@ -132,15 +141,27 @@ public sealed class Datenbank : IDisposable
                 "Sie muss auf einem lokalen Laufwerk liegen.");
     }
 
+    // Entsteht unter anderem Namen und wird erst fertig umbenannt: Fällt beim allerersten Start der Strom
+    // aus, liegt unter «pfad» nichts Halbes, das den nächsten Start blockiert.
+    private static void LegeAn(string pfad, IReadOnlyList<string> migrationen)
+    {
+        var neu = pfad + ".neu";
+        foreach (var endung in new[] { "", "-wal", "-shm", "-journal" })
+            File.Delete(neu + endung);
+
+        using (var db = new Datenbank(neu))
+            db.Migriere(migrationen);
+
+        // Erst ohne WAL steht alles in der Datei selbst.
+        if (File.Exists(neu + "-wal"))
+            throw new IOException($"Die neue Datenbank «{neu}» liess sich nicht sauber schliessen.");
+
+        // Überschrieben wird höchstens die leere Datei, die vorher schon da war.
+        File.Move(neu, pfad, overwrite: File.Exists(pfad) && new FileInfo(pfad).Length == 0);
+    }
+
     private static void PruefeVorhandeneDatei(string pfad, int bekannt)
     {
-        var datei = new FileInfo(pfad);
-        if (!datei.Exists || datei.Length == 0)
-        {
-            PruefeAufReste(pfad);
-            return;
-        }
-
         // SQLite hält sehr kurze Dateien für leer und würde sie überschreiben.
         Span<byte> kopf = stackalloc byte[16];
         using (var strom = new FileStream(pfad, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))

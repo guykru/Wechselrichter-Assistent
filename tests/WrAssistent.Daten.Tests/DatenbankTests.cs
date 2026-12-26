@@ -205,6 +205,42 @@ public sealed class DatenbankTests : IDisposable
         Assert.Equal("v", new Einstellungen(neu).Lies("k"));
     }
 
+    [Fact]
+    public void Abgebrochene_Erstanlage_hinterlaesst_keine_Datenbank()
+    {
+        var pfad = _ordner.Datei();
+
+        Assert.Throws<SqliteException>(() =>
+            Datenbank.Oeffne(pfad, [.. Datenbank.Migrationen, "KAPUTT;"]));
+
+        Assert.False(File.Exists(pfad));
+        Assert.False(File.Exists(pfad + "-wal"));
+        Assert.False(File.Exists(pfad + "-journal"));
+        using var db = Datenbank.Oeffne(pfad);
+        Assert.Equal(Datenbank.Migrationen.Count, db.SchemaVersion);
+    }
+
+    // So sieht es aus, wenn beim allerersten Start der Strom ausfällt.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Reste_einer_Erstanlage_werden_verworfen(bool leereDatei)
+    {
+        var pfad = _ordner.Datei();
+        if (leereDatei)
+            File.WriteAllBytes(pfad, []);
+        foreach (var endung in new[] { ".neu", ".neu-wal", ".neu-shm", ".neu-journal" })
+            File.WriteAllBytes(pfad + endung, [1, 2, 3, 4]);
+
+        using var db = Datenbank.Oeffne(pfad);
+
+        Assert.Equal(Datenbank.Migrationen.Count, db.SchemaVersion);
+        Assert.Equal("wal", Pragma(db, "journal_mode"));
+        Assert.False(File.Exists(pfad + ".neu"));
+        Assert.False(File.Exists(pfad + ".neu-wal"));
+        Assert.False(File.Exists(pfad + ".neu-journal"));
+    }
+
     private static object? Pragma(Datenbank db, string name) =>
         db.Transaktion(t => t.Befehl($"PRAGMA {name}").ExecuteScalar());
 }
