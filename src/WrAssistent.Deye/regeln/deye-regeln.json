@@ -33,6 +33,7 @@
     { "id": "solarverkauf", "quelle": { "dokument": "PDF", "stelle": "S. 4" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "ein" } },
     { "id": "lastzuerst", "quelle": { "dokument": "PDF", "stelle": "S. 4" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "ein" } },
     { "id": "solar.max", "einheit": "Wp", "quelle": { "dokument": "PDF", "stelle": "S. 4" }, "status": "bestätigt", "wert": { "art": "wp-aus-eckdaten" } },
+    { "id": "nutzungszeiten.aktiv", "quelle": { "dokument": "PDF", "stelle": "S. 5" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "ein" } },
     { "id": "nutzungszeiten.soc", "einheit": "%", "quelle": { "dokument": "PDF", "stelle": "S. 5, Antwort 6" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "12" } },
     { "id": "nutzungszeiten.netz", "quelle": { "dokument": "PDF", "stelle": "S. 5" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "alle ein" } },
     { "id": "wochentage", "quelle": { "dokument": "PDF", "stelle": "S. 5" }, "status": "bestätigt", "wert": { "art": "festwert", "text": "alle ein" } },

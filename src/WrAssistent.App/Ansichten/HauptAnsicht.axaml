@@ -39,7 +39,8 @@
         <VisualLayerManager>
           <StackPanel MaxWidth="1440" Margin="40,28,40,32" Spacing="24">
 
-            <Border Classes="warnung" IsVisible="{Binding Meldung, Converter={x:Static ObjectConverters.IsNotNull}}"
+            <Border Classes.warnung="{Binding !MeldungIstGut}" Classes.hinweis="{Binding MeldungIstGut}"
+                    IsVisible="{Binding Meldung, Converter={x:Static ObjectConverters.IsNotNull}}"
                     AutomationProperties.LiveSetting="Assertive">
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
                 <TextBlock Classes="text" VerticalAlignment="Center" Text="{Binding Meldung}" />

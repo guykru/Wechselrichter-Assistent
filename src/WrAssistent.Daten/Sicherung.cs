@@ -12,7 +12,11 @@ namespace WrAssistent.Daten;
 /// fehlt oder auffällig ist, und soll angezeigt werden.
 /// </summary>
 public record SicherungsErgebnis(bool Erfolg, string? Pfad, int Anlagen, string? Fehler,
-    IReadOnlyList<string>? Warnungen = null);
+    IReadOnlyList<string>? Warnungen = null)
+{
+    /// <summary>Was hinter «Fehler» steckt, für die Fehlersuche. Nicht anzeigen.</summary>
+    internal Exception? Ursache { get; init; }
+}
 
 /// <summary>Verschlüsselte Sicherung von Datenbank und Fotos in einen Ordner.</summary>
 public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr)
@@ -26,8 +30,7 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
     private const int Behalten = 30;
     private const string Zeitmuster = "yyyyMMdd-HHmmss";
 
-    // AES-GCM rechnet im Speicher: Das ZIP muss in ein einziges Feld passen, rund 2 GB.
-    internal long HoechstGroesse { get; set; } = Array.MaxLength;
+    internal long HoechstGroesse { get; set; } = SicherungsFormat.HoechstGroesse;
 
     /// <summary>Nur für Tests: verändert die geschriebene Datei vor dem Zurücklesen.</summary>
     internal Action<string>? VorDerPruefung { get; set; }
@@ -49,7 +52,10 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
         // Alles andere meldet das Ergebnis: Eine gescheiterte Sicherung darf die App nicht beenden.
         catch (Exception e)
         {
-            return new(false, null, 0, $"Die Sicherung nach «{zielordner}» ist fehlgeschlagen: {Grund(e)}");
+            return new(false, null, 0, $"Die Sicherung nach «{zielordner}» ist fehlgeschlagen: {Grund(e)}")
+            {
+                Ursache = e,
+            };
         }
     }
 
@@ -77,12 +83,12 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
         var vorlaeufig = Path.Combine(ordner, $"wra-{Guid.NewGuid():N}.tmp");
         try
         {
-            RaeumeArbeitsordnerAuf();
+            RaeumeResteAuf(ordner);
             Directory.CreateDirectory(arbeit);
             var kopie = Path.Combine(arbeit, SicherungsFormat.DatenbankName);
             var anlagen = db.Schnappschuss(kopie);
 
-            var zip = Packe(kopie, anlagen, jetzt, warnungen);
+            var zip = Packe(kopie, anlagen, jetzt, warnungen, out var fotosFehlen);
             using (var strom = new FileStream(vorlaeufig, FileMode.CreateNew, FileAccess.Write))
             {
                 SicherungsFormat.Verschluessle(strom, zip.GetBuffer().AsSpan(0, (int)zip.Length), passwort);
@@ -95,7 +101,9 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
             Pruefe(vorlaeufig, passwort, Path.Combine(arbeit, "pruefung.db"), anlagen);
 
             var ziel = Benenne(vorlaeufig, ordner, jetzt.DateTime);
-            RaeumeAuf(ordner, ziel, warnungen);
+            // Fehlt hier ein Foto, steckt es vielleicht noch in einer alten Sicherung.
+            if (!fotosFehlen)
+                RaeumeAuf(ordner, ziel, warnungen);
             Merke(ordner, jetzt, warnungen);
             return new(true, ziel, anlagen, null, warnungen.Count > 0 ? warnungen : null);
         }
@@ -107,7 +115,7 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
     }
 
     // Reste nach einem Absturz. Erst nach einem Tag, damit keine laufende Sicherung betroffen ist.
-    private void RaeumeArbeitsordnerAuf()
+    private void RaeumeResteAuf(string zielordner)
     {
         var grenze = uhr.GetUtcNow().UtcDateTime.AddDays(-1);
         foreach (var rest in Directory.EnumerateDirectories(Path.GetDirectoryName(db.Pfad)!, "sicherung-arbeit-*"))
@@ -115,9 +123,21 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
             if (Directory.GetLastWriteTimeUtc(rest) < grenze)
                 LoescheWennMoeglich(() => Directory.Delete(rest, recursive: true));
         }
+        LoescheWennMoeglich(() =>
+        {
+            foreach (var rest in Directory.GetFiles(zielordner, "wra-*.tmp"))
+            {
+                if (Restmuster().IsMatch(Path.GetFileName(rest)) && File.GetLastWriteTimeUtc(rest) < grenze)
+                    LoescheWennMoeglich(() => File.Delete(rest));
+            }
+        });
     }
 
-    private MemoryStream Packe(string kopie, int anlagen, DateTimeOffset jetzt, List<string> warnungen)
+    [GeneratedRegex(@"\Awra-[0-9a-f]{32}\.tmp\z")]
+    private static partial Regex Restmuster();
+
+    private MemoryStream Packe(string kopie, int anlagen, DateTimeOffset jetzt, List<string> warnungen,
+        out bool fotosFehlen)
     {
         // Gepackt wird, was der Schnappschuss aufführt, nicht was gerade im Ordner liegt.
         var (schema, fotos) = LiesSchnappschuss(kopie);
@@ -156,11 +176,24 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
                         foto.Dateiname);
                     continue;
                 }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    throw Unlesbar(foto, e);
+                }
 
                 using (strom)
                 {
-                    // JPEG und PNG sind schon komprimiert.
-                    var gepackt = Lege(zip, name, strom, CompressionLevel.NoCompression);
+                    SicherungsDatei gepackt;
+                    try
+                    {
+                        // JPEG und PNG sind schon komprimiert.
+                        gepackt = Lege(zip, name, strom, CompressionLevel.NoCompression);
+                    }
+                    // Geschrieben wird nur in den Speicher, also ist das Lesen gescheitert.
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                        throw Unlesbar(foto, e);
+                    }
                     dateien.Add(gepackt);
                     if (gepackt.Sha256 != foto.Sha256)
                         warnungen.Add($"Ein Foto der Anlage «{foto.Anlage}» wurde seit dem Import verändert " +
@@ -172,8 +205,12 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
                 new(SicherungsFormat.Version, jetzt, schema, anlagen, dateien, fehlend));
         }
 
+        fotosFehlen = fehlend.Count > 0;
         return puffer;
     }
+
+    private static SicherungsAbbruch Unlesbar(Eintrag foto, Exception ursache) => new(
+        $"Das Foto «{foto.Dateiname}» der Anlage «{foto.Anlage}» lässt sich nicht lesen. {Grund(ursache)}", ursache);
 
     private static SicherungsDatei Lege(ZipArchive zip, string name, Stream quelle, CompressionLevel stufe)
     {
@@ -198,16 +235,14 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
     private (int Schema, List<Eintrag> Fotos) LiesSchnappschuss(string kopie)
     {
         using var verbindung = OeffneNurLesend(kopie);
-        var schema = Convert.ToInt32(Abfrage(verbindung, "PRAGMA user_version").ExecuteScalar());
-        using var zeilen = Abfrage(verbindung,
+        var schema = Convert.ToInt32(verbindung.Wert("PRAGMA user_version"));
+        var fotos = verbindung.Lies(z =>
+            {
+                var name = Path.GetFileName(z.GetString(0));
+                return new Eintrag(name, Path.Combine(fotoOrdner, name), z.GetString(1), z.GetString(2));
+            },
             "SELECT f.dateiname, f.sha256, a.name FROM fotos f JOIN anlagen a ON a.id = f.anlage_id " +
-            "ORDER BY f.rowid").ExecuteReader();
-        var fotos = new List<Eintrag>();
-        while (zeilen.Read())
-        {
-            var name = Path.GetFileName(zeilen.GetString(0));
-            fotos.Add(new(name, Path.Combine(fotoOrdner, name), zeilen.GetString(1), zeilen.GetString(2)));
-        }
+            "ORDER BY f.rowid");
         return (schema, fotos.DistinctBy(f => f.Dateiname).ToList());
     }
 
@@ -225,16 +260,16 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
             zip.GetEntry(SicherungsFormat.DatenbankName)!.ExtractToFile(datenbank);
 
             using var verbindung = OeffneNurLesend(datenbank);
-            if (Abfrage(verbindung, "PRAGMA integrity_check").ExecuteScalar() as string != "ok")
+            if (verbindung.Wert("PRAGMA integrity_check") as string != "ok")
                 throw new SicherungsAbbruch("Die Datenbank in der Sicherung ist beschädigt.");
-            var gezaehlt = Convert.ToInt32(Abfrage(verbindung, "SELECT count(*) FROM anlagen").ExecuteScalar());
+            var gezaehlt = Convert.ToInt32(verbindung.Wert("SELECT count(*) FROM anlagen"));
             if (gezaehlt != anlagen || inhalt.Anlagen != anlagen)
                 throw new SicherungsAbbruch("Die Anzahl der Anlagen in der Sicherung stimmt nicht.");
         }
         catch (Exception e) when (e is CryptographicException or InvalidDataException or SqliteException)
         {
             throw new SicherungsAbbruch(
-                "Die geschriebene Datei liess sich nicht fehlerfrei zurücklesen. Bitte Datenträger prüfen.");
+                "Die geschriebene Datei liess sich nicht fehlerfrei zurücklesen. Bitte Datenträger prüfen.", e);
         }
     }
 
@@ -288,14 +323,14 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
             einstellungen.Setze(SchluesselZielordner, ordner);
             einstellungen.Setze(SchluesselLetzteSicherung, zeit.ToString("O", CultureInfo.InvariantCulture));
         }
-        catch (SqliteException)
+        catch (Exception e) when (e is SqliteException or ObjectDisposedException)
         {
             // Die Sicherung selbst ist gelungen und geprüft.
             warnungen.Add("Die Sicherung ist erstellt, ihr Zeitpunkt liess sich aber nicht speichern.");
         }
     }
 
-    private static SqliteConnection OeffneNurLesend(string pfad)
+    internal static SqliteConnection OeffneNurLesend(string pfad)
     {
         var verbindung = new SqliteConnection(new SqliteConnectionStringBuilder
         {
@@ -307,15 +342,8 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
         return verbindung;
     }
 
-    private static SqliteCommand Abfrage(SqliteConnection verbindung, string sql)
-    {
-        var befehl = verbindung.CreateCommand();
-        befehl.CommandText = sql;
-        return befehl;
-    }
-
     // Ein Rest beim Aufräumen darf weder den Erfolg noch den eigentlichen Fehler verdecken.
-    private static void LoescheWennMoeglich(Action loesche)
+    internal static void LoescheWennMoeglich(Action loesche)
     {
         try
         {
@@ -329,7 +357,7 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
     private const string ZuGross =
         "Die Daten sind zu gross für eine Sicherung (höchstens rund 2 GB, vor allem Fotos zählen).";
 
-    private static string Grund(Exception e) => e switch
+    internal static string Grund(Exception e) => e switch
     {
         SicherungsAbbruch => e.Message,
         OutOfMemoryException => "Die Daten sind zu gross für den freien Arbeitsspeicher. " +
@@ -347,5 +375,5 @@ public partial class Sicherung(Datenbank db, string fotoOrdner, TimeProvider uhr
     };
 
     /// <summary>Ein Grund, dessen Meldung schon für die Anzeige formuliert ist.</summary>
-    private sealed class SicherungsAbbruch(string meldung) : Exception(meldung);
+    private sealed class SicherungsAbbruch(string meldung, Exception? ursache = null) : Exception(meldung, ursache);
 }

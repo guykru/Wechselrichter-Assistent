@@ -23,7 +23,7 @@ Dateiname: `wra-JJJJMMTT-HHMMSS.wrsicherung` (Ortszeit).
 | Eintrag | Inhalt |
 | --- | --- |
 | `daten.db` | SQLite-Datenbank, eine einzelne Datei ohne WAL |
-| `fotos/<Name>` | die Fotos, Namen wie in der Tabelle `fotos` |
+| `fotos/<Name>` | die Fotos, Namen wie in der Tabelle `fotos`: 32 Zeichen `0-9a-f`, dann `.jpg` oder `.png` |
 | `inhalt.json` | Verzeichnis, siehe unten |
 
 `inhalt.json` (UTF-8):
@@ -32,7 +32,7 @@ Dateiname: `wra-JJJJMMTT-HHMMSS.wrsicherung` (Ortszeit).
 {
   "format": 1,
   "zeit": "2026-06-15T12:00:00+02:00",
-  "schemaVersion": 2,
+  "schemaVersion": 4,
   "anlagen": 1,
   "dateien": [
     { "name": "daten.db", "groesse": 40960, "sha256": "64 Zeichen, hexadezimal, klein" }
@@ -46,6 +46,25 @@ Dateiname: `wra-JJJJMMTT-HHMMSS.wrsicherung` (Ortszeit).
 - `fehlend`: Fotos, die in der Datenbank stehen, deren Datei beim Sichern aber nicht mehr da war.
 
 Die Datei mit dem gespeicherten Passwort (`sicherung.tresor`) ist nie enthalten.
+
+Ausgepackt sind alle Einträge zusammen höchstens 2 147 483 591 Byte gross (rund 2 GB), `inhalt.json` allein höchstens 64 MB.
+
+## Wiederherstellen
+
+Vor dem ersten Schreiben prüft die App: Kennung, Passwort und Prüfwert, Format und Schema, Namen, Grössen, Prüfsummen, `PRAGMA integrity_check` und die Anzahl Anlagen. Andere, doppelte oder nicht aufgeführte Einträge führen zur Ablehnung. Ein neueres `format` oder eine höhere `schemaVersion` meldet sie als «zu neu», eine ältere Datenbank hebt sie auf ihrer Arbeitskopie an.
+
+Im Datenordner entstehen dabei:
+
+| Name | Inhalt |
+| --- | --- |
+| `vor-wiederherstellung/JJJJ-MM-TT_HHMMSS/` | der Stand davor: `daten.db` und `fotos`. Die neuesten 3 bleiben. War die Datenbank beschädigt, liegen ihre Dateien unverändert da. |
+| `wiederherstellung-arbeit/` | Arbeitskopie, verschwindet am Ende |
+| `wiederherstellung-zurueck.marke` | Tausch läuft. Nach einem Stromausfall holt der nächste Start den alten Stand zurück. |
+| `wiederherstellung-fertigstellen.marke` | Tausch läuft. Der nächste Start stellt den neuen Stand fertig. |
+
+Liegt eine Marke da, weder sie noch den Arbeitsordner löschen: Darin sind Daten. Die App neu starten genügt.
+
+Zielordner und Zeit der letzten Sicherung bleiben die des Rechners. Hat er noch keinen Zielordner, gilt der aus der Sicherung; die Zeit wird nie übernommen.
 
 ## Von Hand entschlüsseln
 

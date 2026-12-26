@@ -15,6 +15,9 @@ public class FotoSpeicher(Datenbank db)
 
     private readonly string _ordner = Path.Combine(Path.GetDirectoryName(db.Pfad)!, "fotos");
 
+    /// <summary>Nur für Tests: läuft, wenn die Datei liegt und der Eintrag noch fehlt.</summary>
+    internal Action<string>? VorDemEintrag { get; set; }
+
     /// <summary>Kopiert das Foto ohne Standort und andere Metadaten. Das Original bleibt, wie es ist.</summary>
     public Foto Importiere(Guid anlageId, string schrittId, string quellpfad)
     {
@@ -27,18 +30,21 @@ public class FotoSpeicher(Datenbank db)
         Schreibe(Pfad(foto), daten);
         try
         {
-            db.Transaktion(t => t.Befehl(
+            VorDemEintrag?.Invoke(Pfad(foto));
+            db.Transaktion(t => t.Fuehre(
                     $"INSERT INTO fotos ({Spalten}) VALUES ($id, $anlage, $schritt, $name, $sha256)",
                     ("$id", Text(foto.Id)), ("$anlage", Text(anlageId)), ("$schritt", schrittId),
-                    ("$name", foto.Dateiname), ("$sha256", foto.Sha256))
-                .ExecuteNonQuery());
+                    ("$name", foto.Dateiname), ("$sha256", foto.Sha256)));
         }
         catch (Exception e)
         {
-            File.Delete(Pfad(foto));
+            Sicherung.LoescheWennMoeglich(() => File.Delete(Pfad(foto)));
             const int Fremdschluessel = 787; // SQLITE_CONSTRAINT_FOREIGNKEY
             if (e is SqliteException { SqliteExtendedErrorCode: Fremdschluessel })
                 throw new AnlageUnbekannt($"Die Anlage {anlageId} gibt es nicht. Es wurde nichts gespeichert.", e);
+            if (e is SqliteException)
+                throw new FotoFehler("Das Foto liess sich nicht in die Datenbank eintragen. " +
+                    "Es wurde nichts gespeichert.", e);
             throw;
         }
 
@@ -46,16 +52,10 @@ public class FotoSpeicher(Datenbank db)
     }
 
     /// <summary>In der Reihenfolge, in der sie importiert wurden.</summary>
-    public IReadOnlyList<Foto> Fotos(Guid anlageId) => db.Transaktion(t =>
-    {
-        using var zeilen = t.Befehl($"SELECT {Spalten} FROM fotos WHERE anlage_id = $anlage ORDER BY rowid",
-            ("$anlage", Text(anlageId))).ExecuteReader();
-        var fotos = new List<Foto>();
-        while (zeilen.Read())
-            fotos.Add(new Foto(Guid.Parse(zeilen.GetString(0)), Guid.Parse(zeilen.GetString(1)),
-                zeilen.GetString(2), zeilen.GetString(3), zeilen.GetString(4)));
-        return fotos;
-    });
+    public IReadOnlyList<Foto> Fotos(Guid anlageId) => db.Transaktion(t => t.Lies(
+        z => new Foto(Guid.Parse(z.GetString(0)), Guid.Parse(z.GetString(1)), z.GetString(2), z.GetString(3),
+            z.GetString(4)),
+        $"SELECT {Spalten} FROM fotos WHERE anlage_id = $anlage ORDER BY rowid", ("$anlage", Text(anlageId))));
 
     /// <summary>Voller Pfad der Bilddatei, für Anzeige und PDF.</summary>
     public string Pfad(Foto foto) => Datei(foto.Dateiname);
@@ -67,15 +67,8 @@ public class FotoSpeicher(Datenbank db)
     // Zuerst die Einträge, dann die Dateien: Ein Abbruch hinterlässt höchstens eine Datei ohne Eintrag.
     private void LoescheWo(string spalte, Guid id)
     {
-        var namen = db.Transaktion(t =>
-        {
-            using var zeilen = t.Befehl($"DELETE FROM fotos WHERE {spalte} = $id RETURNING dateiname",
-                ("$id", Text(id))).ExecuteReader();
-            var liste = new List<string>();
-            while (zeilen.Read())
-                liste.Add(zeilen.GetString(0));
-            return liste;
-        });
+        var namen = db.Transaktion(t => t.Lies(z => z.GetString(0),
+            $"DELETE FROM fotos WHERE {spalte} = $id RETURNING dateiname", ("$id", Text(id))));
 
         var geblieben = new List<string>();
         Exception? ursache = null;
@@ -137,7 +130,7 @@ public class FotoSpeicher(Datenbank db)
             }
             catch
             {
-                File.Delete(vorlaeufig);
+                Sicherung.LoescheWennMoeglich(() => File.Delete(vorlaeufig));
                 throw;
             }
         }

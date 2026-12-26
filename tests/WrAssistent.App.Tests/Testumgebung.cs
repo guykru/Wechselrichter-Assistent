@@ -17,9 +17,15 @@ public sealed class Testumgebung : IDisposable
 
     private readonly string _ordner = Directory.CreateTempSubdirectory("wr-app-").FullName;
 
+    private readonly TimeProvider? _uhr;
+    private readonly IPasswortTresor _tresor;
+
     /// <param name="mitEinrichtung">Falsch: nur Startseite und Eckdaten, wie in einer App ohne diese Reiter.</param>
-    public Testumgebung(bool mitEinrichtung = true)
+    public Testumgebung(bool mitEinrichtung = true, TimeProvider? uhr = null, IPasswortTresor? tresor = null)
     {
+        _uhr = uhr;
+        // Nie der echte Tresor von Windows, sonst hinge ein Test am anderen.
+        _tresor = tresor ?? new Testtresor();
         Register = mitEinrichtung
             ? Registrierung.Standard()
             : new Ansichtsregister()
@@ -60,6 +66,9 @@ public sealed class Testumgebung : IDisposable
         return Haupt.Gewaehlt!;
     }
 
+    // Nach dem Wiederherstellen hat das Fenster ein neues Modell.
+    public void Uebernimm() => Haupt = (HauptModell)Fenster!.DataContext!;
+
     // Wie ein Neustart der App auf derselben Datenbank.
     public void StarteNeu()
     {
@@ -70,7 +79,7 @@ public sealed class Testumgebung : IDisposable
     }
 
     // Startet die App nicht, soll der Test sagen, warum.
-    private HauptModell Starte() => Anwendungsstart.Starte(Pfad, Register) switch
+    private HauptModell Starte() => Anwendungsstart.Starte(Pfad, Register, uhr: _uhr, tresor: _ => _tresor) switch
     {
         HauptModell haupt => haupt,
         StartfehlerModell fehler => throw new InvalidOperationException($"{fehler.Titel}: {fehler.Text} {fehler.Einzelheiten}"),
@@ -79,7 +88,14 @@ public sealed class Testumgebung : IDisposable
 
     public Window Zeige(double breite = 1360, double hoehe = 900)
     {
-        Fenster = new Hauptfenster(() => Haupt) { Width = breite, Height = hoehe };
+        var gezeigt = false;
+        Fenster = new Hauptfenster(() =>
+        {
+            // Beim ersten Mal das schon offene Modell, danach ein echter Neustart auf derselben Datenbank.
+            var haupt = gezeigt ? Starte() : Haupt;
+            gezeigt = true;
+            return haupt;
+        }) { Width = breite, Height = hoehe };
         Fenster.Show();
         Ruhe();
         return Fenster;
@@ -102,7 +118,7 @@ public static class Suche
         where T : Visual => wurzel.GetVisualDescendants().OfType<T>().Where(v => v.IsEffectivelyVisible);
 
     public static IReadOnlyList<string> Texte(this Visual wurzel) =>
-        [.. wurzel.Sichtbar<TextBlock>().Select(t => (t.Text ?? "").Replace('\u00a0', ' ')).Where(t => t.Length > 0)];
+        [.. wurzel.Sichtbar<TextBlock>().Select(t => (t.Inlines is { Count: > 0 } teile ? teile.Text : t.Text) ?? "").Select(t => t.Replace('\u00a0', ' ')).Where(t => t.Length > 0)];
 
     public static T Finde<T>(this Visual wurzel, string name)
         where T : Control => wurzel.Sichtbar<T>().Single(c => c.Name == name);

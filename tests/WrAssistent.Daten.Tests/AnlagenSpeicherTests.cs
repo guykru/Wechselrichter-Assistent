@@ -255,6 +255,156 @@ public sealed class AnlagenSpeicherTests : IDisposable
         Assert.Equal("", _speicher.Bemerkung(fremd));
     }
 
+    private static Verbindungsdaten Zugang(Guid id) => new(id, "192.0.2.10", 4_100_000_001, 1,
+        Verbindungsart.Solarman, "FW-Test 1.0", "modell-a");
+
+    [Theory]
+    [InlineData(Verbindungsart.Automatisch)]
+    [InlineData(Verbindungsart.Solarman)]
+    [InlineData(Verbindungsart.ModbusTcp)]
+    public void Verbindung_speichern_und_laden(Verbindungsart art)
+    {
+        var anlage = Gespeichert();
+        var andere = Gespeichert("andere");
+        var daten = Zugang(anlage.Id) with { Verbindungsart = art };
+        Assert.Null(_speicher.Verbindung(anlage.Id));
+
+        _speicher.SpeichereVerbindung(daten);
+
+        Assert.Equal(daten, _speicher.Verbindung(anlage.Id));
+        Assert.Null(_speicher.Verbindung(andere.Id));
+    }
+
+    [Fact]
+    public void Verbindung_ersetzen_auch_durch_lauter_leere_Werte()
+    {
+        var anlage = Gespeichert();
+        var leer = new Verbindungsdaten(anlage.Id, null, null, null, null, null, null);
+        _speicher.SpeichereVerbindung(leer);
+        Assert.Equal(leer, _speicher.Verbindung(anlage.Id));
+
+        _speicher.SpeichereVerbindung(Zugang(anlage.Id));
+        Assert.Equal(Zugang(anlage.Id), _speicher.Verbindung(anlage.Id));
+
+        _speicher.SpeichereVerbindung(leer);
+        Assert.Equal(leer, _speicher.Verbindung(anlage.Id));
+        Assert.Equal(1L, Testordner.Sql(_ordner.Datei(), "SELECT count(*) FROM verbindungen"));
+    }
+
+    [Fact]
+    public void Speichern_der_Anlage_behaelt_die_Verbindung()
+    {
+        var anlage = Gespeichert();
+        _speicher.SpeichereVerbindung(Zugang(anlage.Id));
+
+        _speicher.Speichere(anlage with { Name = "Neuer Name" });
+
+        Assert.Equal(Zugang(anlage.Id), _speicher.Verbindung(anlage.Id));
+    }
+
+    [Fact]
+    public void Loeschen_der_Anlage_entfernt_ihre_Verbindung()
+    {
+        var weg = Gespeichert("weg");
+        var bleibt = Gespeichert("bleibt");
+        _speicher.SpeichereVerbindung(Zugang(weg.Id));
+        _speicher.SpeichereVerbindung(Zugang(bleibt.Id));
+
+        _speicher.Loesche(weg.Id);
+
+        Assert.Null(_speicher.Verbindung(weg.Id));
+        Assert.Equal(Zugang(bleibt.Id), _speicher.Verbindung(bleibt.Id));
+        Assert.Equal(1L, Testordner.Sql(_ordner.Datei(), "SELECT count(*) FROM verbindungen"));
+    }
+
+    [Fact]
+    public void Verbindung_zu_unbekannter_Anlage_wird_abgewiesen()
+    {
+        var fremd = Guid.NewGuid();
+
+        var fehler = Assert.Throws<AnlageUnbekannt>(() => _speicher.SpeichereVerbindung(Zugang(fremd)));
+
+        Assert.Contains("gibt es nicht", fehler.Message);
+        Assert.Null(_speicher.Verbindung(fremd));
+    }
+
+    [Fact]
+    public void Batterietyp_wird_gespeichert_und_ist_sonst_leer()
+    {
+        var anlage = Gespeichert();
+        Assert.Equal("", Assert.Single(_speicher.Alle()).Batterietyp);
+
+        var mitTyp = anlage with { Batterietyp = "Mustertyp «16» kWh" };
+        _speicher.Speichere(mitTyp);
+
+        Assert.Equal(mitTyp, Assert.Single(_speicher.Alle()));
+    }
+
+    [Fact]
+    public void Schritt_bestaetigen_speichert_alles_zusammen()
+    {
+        var anlage = Gespeichert();
+        _speicher.SpeichereIstwert(Ist(anlage.Id, "alt"));
+        Istwert[] werte = [Ist(anlage.Id, "43.6"), Ist(anlage.Id, "100", "strom")];
+        Entscheidung[] entscheide =
+        [
+            new(anlage.Id, "spannung", Entscheid.Angenommen, ""), new(anlage.Id, "strom", Entscheid.Abgelehnt, "Grund"),
+        ];
+
+        _speicher.BestaetigeSchritt(anlage.Id, "batterie", werte, entscheide);
+        _speicher.BestaetigeSchritt(anlage.Id, "netz", [], []);
+
+        Assert.Equal(werte, _speicher.Istwerte(anlage.Id));
+        Assert.Equal(entscheide, _speicher.Entscheidungen(anlage.Id));
+        Assert.Equal(2, _speicher.Schritte(anlage.Id).Count(s => s.Value == Schrittstand.Erledigt));
+    }
+
+    [Theory]
+    [InlineData("Ablehnung ohne Begründung")]
+    [InlineData("Istwert einer anderen Anlage")]
+    [InlineData("Entscheidung einer anderen Anlage")]
+    [InlineData("Datenbank lehnt den letzten Wert ab")]
+    public void Gescheiterte_Bestaetigung_hinterlaesst_nichts(string fall)
+    {
+        var anlage = Gespeichert();
+        var andere = Gespeichert("andere");
+        _speicher.SpeichereIstwert(Ist(anlage.Id, "alt"));
+        _speicher.SetzeSchritt(anlage.Id, "batterie", Schrittstand.Spaeter);
+        List<Istwert> werte = [Ist(anlage.Id, "neu"), Ist(anlage.Id, "neu", "strom")];
+        List<Entscheidung> entscheide = [new(anlage.Id, "spannung", Entscheid.Angenommen, "")];
+        switch (fall)
+        {
+            case "Ablehnung ohne Begründung":
+                entscheide.Add(new(anlage.Id, "strom", Entscheid.Abgelehnt, " "));
+                break;
+            case "Istwert einer anderen Anlage":
+                werte.Add(Ist(andere.Id, "neu"));
+                break;
+            case "Entscheidung einer anderen Anlage":
+                entscheide.Add(new(andere.Id, "strom", Entscheid.Angenommen, ""));
+                break;
+            default:
+                werte.Add(Ist(anlage.Id, "neu", "x") with { Herkunft = (Herkunft)7 });
+                break;
+        }
+
+        void Versuch() => _speicher.BestaetigeSchritt(anlage.Id, "batterie", werte, entscheide);
+        if (fall.StartsWith("Datenbank", StringComparison.Ordinal))
+            Assert.Throws<SqliteException>(Versuch);
+        else
+            Assert.Throws<ArgumentException>(Versuch);
+
+        Assert.Equal(Ist(anlage.Id, "alt"), Assert.Single(_speicher.Istwerte(anlage.Id)));
+        Assert.Empty(_speicher.Entscheidungen(anlage.Id));
+        Assert.Empty(_speicher.Istwerte(andere.Id));
+        Assert.Empty(_speicher.Entscheidungen(andere.Id));
+        Assert.Equal(Schrittstand.Spaeter, _speicher.Schritte(anlage.Id)["batterie"]);
+    }
+
+    [Fact]
+    public void Bestaetigung_zu_unbekannter_Anlage_wird_abgewiesen() =>
+        Assert.Throws<AnlageUnbekannt>(() => _speicher.BestaetigeSchritt(Guid.NewGuid(), "batterie", [], []));
+
     [Fact]
     public void Einstellungen_speichern_und_lesen()
     {
@@ -265,5 +415,21 @@ public sealed class AnlagenSpeicherTests : IDisposable
         einstellungen.Setze("zielordner", "D:\\Sicherung für Büro");
 
         Assert.Equal("D:\\Sicherung für Büro", einstellungen.Lies("zielordner"));
+    }
+
+    [Fact]
+    public void Istwert_loeschen_trifft_nur_diesen()
+    {
+        var anlage = Gespeichert();
+        var andere = Gespeichert("Andere");
+        _speicher.SpeichereIstwert(Ist(anlage.Id, "1"));
+        _speicher.SpeichereIstwert(Ist(anlage.Id, "2", "strom"));
+        _speicher.SpeichereIstwert(Ist(andere.Id, "3"));
+
+        _speicher.LoescheIstwert(anlage.Id, "spannung");
+        _speicher.LoescheIstwert(anlage.Id, "spannung");
+
+        Assert.Equal("strom", Assert.Single(_speicher.Istwerte(anlage.Id)).SollwertId);
+        Assert.Equal("3", Assert.Single(_speicher.Istwerte(andere.Id)).Wert);
     }
 }

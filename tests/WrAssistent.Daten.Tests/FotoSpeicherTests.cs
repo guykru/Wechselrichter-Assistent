@@ -203,6 +203,27 @@ public sealed class FotoSpeicherTests : IDisposable
     }
 
     [Fact]
+    public void Ausrichtung_hinter_dem_Bildende_zaehlt_nicht()
+    {
+        var foto = Importiere("bild.png", [.. Png(), .. Block("eXIf", Tiff(6))]);
+
+        Assert.Equal(Png(), Inhalt(foto));
+    }
+
+    // Zwischen Bilddaten und Bildende stören solche Segmente beim Anzeigen nicht und fielen niemandem auf.
+    [Theory]
+    [InlineData(0x02)]
+    [InlineData(0xC8)]
+    [InlineData(0xF0)]
+    [InlineData(0xFD)]
+    public void Unbekannte_Segmente_fallen_weg(byte marke)
+    {
+        var foto = Importiere("bild.jpg", [.. Jpeg()[..^2], .. Segment(marke, Geheim), .. Jpeg()[^2..]]);
+
+        Assert.Equal(Jpeg(), Inhalt(foto));
+    }
+
+    [Fact]
     public void Png_ohne_Metadaten_wird_unveraendert_kopiert()
     {
         var foto = Importiere("bild.png", Png());
@@ -297,6 +318,32 @@ public sealed class FotoSpeicherTests : IDisposable
         Assert.Throws<AnlageUnbekannt>(() => _fotos.Importiere(Guid.NewGuid(), "s", quelle));
 
         NichtsUebrig();
+    }
+
+    [Fact]
+    public void Fehler_der_Datenbank_ergibt_eine_Meldung_und_hinterlaesst_keine_Datei()
+    {
+        Testordner.Sql(_ordner.Datei(), "DROP TABLE fotos");
+
+        var fehler = Assert.Throws<FotoFehler>(() => Importiere("bild.jpg", Jpeg()));
+
+        Assert.Contains("Datenbank", fehler.Message);
+        Assert.IsType<Microsoft.Data.Sqlite.SqliteException>(fehler.InnerException);
+        Assert.Empty(Directory.GetFileSystemEntries(_ordner.Datei("fotos")));
+    }
+
+    [Fact]
+    public void Gescheitertes_Aufraeumen_verdeckt_den_eigentlichen_Fehler_nicht()
+    {
+        var quelle = Quelle("bild.jpg", Jpeg());
+        // Ein Ordner an Stelle der Datei lässt sich auf jedem System nicht als Datei löschen.
+        _fotos.VorDemEintrag = pfad =>
+        {
+            File.Delete(pfad);
+            Directory.CreateDirectory(pfad);
+        };
+
+        Assert.Throws<AnlageUnbekannt>(() => _fotos.Importiere(Guid.NewGuid(), "s", quelle));
     }
 
     [Fact]

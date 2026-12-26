@@ -9,7 +9,8 @@ public enum Vergleich { Zahl, Adresse, Schalter, AlleEin, Text, Netzcode, Folge 
 
 public sealed record Befund(string Grund, string Wirkung);
 
-public sealed record Abweichung(Stufe Stufe, string Grund, string Wirkung);
+public sealed record Abweichung(Stufe Stufe, string Grund, string Wirkung,
+    string? GrundHochvolt = null);
 
 // Darunter und Darueber gelten für Zahlen, die vom Sollwert nach unten oder oben abweichen.
 public sealed record Pruefregel(string Id, Vergleich Vergleich, Abweichung Sonst,
@@ -28,8 +29,14 @@ public static partial class Pruefer
     private const string Untergrenze = "nutzungszeiten.soc";
     private const string SolarMax = "solar.max";
 
+    // Nur hier ist «1.000» eindeutig, so schreibt das Gerät den Leistungsfaktor.
+    private const string Leistungsfaktor = "pf";
+
     // Für dieses Feld am Gerät gibt es keinen Sollwert.
     private const string MikroInverter = "mikro-inverter";
+
+    // Die Regeln decken den Betrieb mit Generator nicht ab.
+    private const string Generator = "generator";
 
     private const decimal Mindestabstand = 2;
 
@@ -43,6 +50,7 @@ public static partial class Pruefer
         var schritte = Schritte.Fuer(werk, vorlagen, e);
         var nachId = pruefungen.ToDictionary(p => p.Id, StringComparer.Ordinal);
         var zuNah = ZuNah(ist);
+        var hochvolt = werk.Modelle.Any(m => m.Id == e.ModellId && m.Art == Batterieart.Hochvolt);
 
         var vorschlaege = new List<Vorschlag>();
         var nichtGeprueft = new List<string>();
@@ -79,7 +87,11 @@ public static partial class Pruefer
                 Urteil.Darueber => regel.Darueber,
                 _ => null,
             }) ?? regel.Sonst;
-            var (stufe, grund, wirkung) = abweichung;
+            var (stufe, grund, wirkung, grundHochvolt) = abweichung;
+            if (hochvolt && grundHochvolt is not null)
+            {
+                grund = $"{grund} {grundHochvolt}";
+            }
 
             if (regel.Vorzeichen is { } vorzeichen && IstVerdreht(wert, eingabe))
             {
@@ -104,6 +116,11 @@ public static partial class Pruefer
             nichtGeprueft.Add(MikroInverter);
         }
 
+        if (e.Generator && schritte.Count > 0)
+        {
+            nichtGeprueft.Add(Generator);
+        }
+
         nichtGeprueft.AddRange(ist.Keys
             .Where(id => id != NurInbetriebnahme && !nachId.ContainsKey(id)
                 && !nichtGeprueft.Contains(id))
@@ -120,9 +137,13 @@ public static partial class Pruefer
 
     private static decimal? Prozent(IReadOnlyDictionary<string, string> ist, string id) =>
         ist.TryGetValue(id, out var text) && text is not null
-        && Zahleneingabe.Lies(text, out var wert) && wert is >= 0 and <= 100
+        && Lies(id, text, out var wert) && wert is >= 0 and <= 100
             ? wert
             : null;
+
+    private static bool Lies(string id, string text, out decimal wert) =>
+        Zahleneingabe.Lies(text, out wert)
+        && (id == Leistungsfaktor || !EinTausend().IsMatch(text));
 
     private static Urteil Beurteile(Pruefregel regel, Sollwert ziel, string ist)
     {
@@ -130,7 +151,7 @@ public static partial class Pruefer
         return regel.Vergleich switch
         {
             Vergleich.Zahl => Zahlen(ziel, ist),
-            Vergleich.Adresse => Adresse(ist),
+            Vergleich.Adresse => Adresse(ziel.Id, ist),
             Vergleich.Schalter => Gleich(Schalter(ist), Schalter(soll)),
             Vergleich.AlleEin => AlleEin(ist),
             Vergleich.Netzcode => Gleich(Netzcode(ist), Netzcode(soll)),
@@ -149,7 +170,7 @@ public static partial class Pruefer
     {
         var ziel = Dezimal(soll.Wert!);
         var mitVorzeichen = soll.Id.StartsWith("qu.q", StringComparison.Ordinal);
-        if (!Zahleneingabe.Lies(ist, out var wert)
+        if (!Lies(soll.Id, ist, out var wert)
             || (wert < 0 && !mitVorzeichen)
             || (soll.Einheit == "%" && Math.Abs(wert) > 100))
         {
@@ -160,8 +181,8 @@ public static partial class Pruefer
     }
 
     // Jede Adresse ausser 0 ist recht. Modbus kennt 1 bis 247.
-    private static Urteil Adresse(string ist) =>
-        !Zahleneingabe.Lies(ist, out var wert) || wert != Math.Floor(wert) || wert is < 0 or > 247
+    private static Urteil Adresse(string id, string ist) =>
+        !Lies(id, ist, out var wert) || wert != Math.Floor(wert) || wert is < 0 or > 247
             ? Urteil.Unlesbar
             : wert == 0 ? Urteil.Anders : Urteil.Gleich;
 
@@ -181,11 +202,16 @@ public static partial class Pruefer
             _ => Urteil.Unlesbar,
         };
 
-    private static string Netzcode(string text) => LeerraumOderStrich().Replace(text, "_");
+    // Ohne Buchstaben oder Ziffern steht da kein Netzcode.
+    private static string? Netzcode(string text) =>
+        text.Any(char.IsLetterOrDigit) ? LeerraumOderStrich().Replace(text, "_") : null;
 
-    // «230 / 400 V» meint dasselbe wie «230/400».
-    private static string Folge(string text) =>
-        Leerraum().Replace(text, "").TrimEnd('V', 'v');
+    // «230 / 400 Vac» und «230V/400V» meinen dasselbe wie «230/400».
+    private static string? Folge(string text)
+    {
+        var ohne = Spannungseinheit().Replace(Leerraum().Replace(text, ""), "");
+        return Zahlenfolge().IsMatch(ohne) ? ohne : null;
+    }
 
     private static bool IstVerdreht(string soll, string ist) =>
         Zahleneingabe.Lies(ist, out var wert) && wert != 0 && wert == -Dezimal(soll);
@@ -212,6 +238,16 @@ public static partial class Pruefer
 
     [GeneratedRegex(@"[\s_]+")]
     private static partial Regex LeerraumOderStrich();
+
+    [GeneratedRegex("(?<=[0-9])(?:volt|vac|v)(?=/|$)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Spannungseinheit();
+
+    [GeneratedRegex("^[0-9]+(?:/[0-9]+)+$")]
+    private static partial Regex Zahlenfolge();
+
+    [GeneratedRegex(@"^\s*[-\u2212\u2013]?1[.,]000(?![0-9])")]
+    private static partial Regex EinTausend();
 }
 
 // Liest deye-pruefung.json so streng wie der Regelleser die Regeln.
@@ -302,8 +338,11 @@ public static class Pruefleser
         }
 
         var kind = o.Kind(name);
-        kind.NurErlaubt("stufe", "grund", "wirkung");
-        return LiesAbweichung(kind);
+        kind.NurErlaubt("stufe", "grund", "wirkung", "grundHochvolt");
+        var abweichung = LiesAbweichung(kind);
+        return kind.Hat("grundHochvolt")
+            ? abweichung with { GrundHochvolt = kind.Text("grundHochvolt") }
+            : abweichung;
     }
 
     private static Befund? LiesBefund(Regelleser.Objekt o, string name)

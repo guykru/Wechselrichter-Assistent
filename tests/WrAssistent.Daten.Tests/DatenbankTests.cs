@@ -46,7 +46,7 @@ public sealed class DatenbankTests : IDisposable
 
         Assert.Throws<InvalidOperationException>(() => db.Transaktion<int>(t =>
         {
-            t.Befehl("INSERT INTO einstellungen VALUES ('k', 'v')").ExecuteNonQuery();
+            t.Fuehre("INSERT INTO einstellungen VALUES ('k', 'v')");
             throw new InvalidOperationException();
         }));
 
@@ -118,7 +118,7 @@ public sealed class DatenbankTests : IDisposable
     {
         var pfad = _ordner.Datei();
         using var db = Datenbank.Oeffne(pfad);
-        db.Transaktion(t => t.Befehl("PRAGMA user_version = 99").ExecuteNonQuery());
+        db.Transaktion(t => t.Fuehre("PRAGMA user_version = 99"));
         var kopie = _ordner.Stromausfall(pfad);
         var datenbank = File.ReadAllBytes(kopie);
         var wal = File.ReadAllBytes(kopie + "-wal");
@@ -220,6 +220,44 @@ public sealed class DatenbankTests : IDisposable
         Assert.Equal(Datenbank.Migrationen.Count, db.SchemaVersion);
     }
 
+    // Ein nicht geschlossener Befehl hält die Datei offen, wenn die Speicherbereinigung ihn vor der Verbindung
+    // erwischt. Das trifft nur manchmal, daher viele Runden und eine Bereinigung nach der anderen.
+    [Fact]
+    public void Dateien_sind_nach_dem_Schliessen_frei_auch_waehrend_der_Speicherbereinigung()
+    {
+        using var ende = new CancellationTokenSource();
+        var bereinigung = new Thread(() =>
+        {
+            while (!ende.IsCancellationRequested)
+            {
+                GC.Collect(0);
+                Thread.Sleep(1); // sonst kommt der Test selbst nicht mehr zum Zug
+            }
+        });
+        bereinigung.Start();
+        try
+        {
+            var dauer = System.Diagnostics.Stopwatch.StartNew();
+            for (var i = 0; i < 300 && dauer.Elapsed < TimeSpan.FromSeconds(8); i++)
+            {
+                var pfad = _ordner.Datei($"{i}.db");
+                using (var db = Datenbank.Oeffne(pfad))
+                {
+                    var einstellungen = new Einstellungen(db);
+                    einstellungen.Setze("k", "v");
+                    Assert.Equal("v", einstellungen.Lies("k"));
+                    Assert.Empty(new AnlagenSpeicher(db).Alle());
+                }
+                Assert.False(File.Exists(pfad + "-wal"), $"Runde {i}");
+            }
+        }
+        finally
+        {
+            ende.Cancel();
+            bereinigung.Join();
+        }
+    }
+
     // So sieht es aus, wenn beim allerersten Start der Strom ausfällt.
     [Theory]
     [InlineData(false)]
@@ -241,6 +279,46 @@ public sealed class DatenbankTests : IDisposable
         Assert.False(File.Exists(pfad + ".neu-journal"));
     }
 
+    [Fact]
+    public void Reste_einer_Erstanlage_neben_einer_Datenbank_schaden_ihr_nicht()
+    {
+        var pfad = _ordner.Datei();
+        using (var db = Datenbank.Oeffne(pfad))
+            new Einstellungen(db).Setze("k", "v");
+        foreach (var endung in new[] { ".neu", ".neu-wal" })
+            File.WriteAllBytes(pfad + endung, [1, 2, 3, 4]);
+
+        using var wieder = Datenbank.Oeffne(pfad);
+
+        Assert.Equal("v", new Einstellungen(wieder).Lies("k"));
+    }
+
+    [Fact]
+    public void Datenbank_vom_ersten_Stand_wird_angehoben_und_behaelt_ihre_Anlage()
+    {
+        var pfad = _ordner.Datei();
+        var id = Guid.NewGuid();
+        Datenbank.Oeffne(pfad, [Datenbank.Migrationen[0]]).Dispose();
+        Testordner.Sql(pfad, $"""
+            INSERT INTO anlagen VALUES ('{id}', 'Haus Süd', 'Musterdorf', 'Bestand', 'm', 'b', 3, 9000, '0.92', 1, 0,
+                'Typ', 'SN-0', '1.0', '2026-01-02T03:04:05.0000000+01:00', 'Bemerkung');
+            INSERT INTO schritte VALUES ('{id}', 'batterie', 'Erledigt');
+            INSERT INTO istwerte VALUES ('{id}', 'spannung', '43.6', '2026-01-02T03:04:05.0000000+01:00', 'Abgetippt');
+            """);
+
+        using var db = Datenbank.Oeffne(pfad);
+
+        Assert.Equal(Datenbank.Migrationen.Count, db.SchemaVersion);
+        var speicher = new AnlagenSpeicher(db);
+        Assert.Equal(new Anlage(id, "Haus Süd", "Musterdorf", Anlagenart.Bestand,
+                new WrAssistent.Kern.Eckdaten("m", "b", 3, 9000, 0.92m, true, false), "Typ", "SN-0", "1.0",
+                new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.FromHours(1))),
+            Assert.Single(speicher.Alle()));
+        Assert.Equal("Bemerkung", speicher.Bemerkung(id));
+        Assert.Equal(Schrittstand.Erledigt, speicher.Schritte(id)["batterie"]);
+        Assert.Equal("43.6", Assert.Single(speicher.Istwerte(id)).Wert);
+    }
+
     private static object? Pragma(Datenbank db, string name) =>
-        db.Transaktion(t => t.Befehl($"PRAGMA {name}").ExecuteScalar());
+        db.Transaktion(t => t.Wert($"PRAGMA {name}"));
 }

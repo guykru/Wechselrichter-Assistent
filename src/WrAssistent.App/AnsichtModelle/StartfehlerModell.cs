@@ -18,6 +18,7 @@ public sealed record StartfehlerModell(string Titel, string Text, string Einzelh
                 "Lösche die Datei nicht, vielleicht lassen sich Daten daraus retten."),
             DatenbankOhneWal => ("Die Daten liegen am falschen Ort",
                 "Der Ordner mit den Daten muss auf einem lokalen Laufwerk liegen, nicht auf einem Netzlaufwerk."),
+            WiederherstellungFehler => ("Das Wiederherstellen ist noch nicht abgeschlossen", e.Message),
             RegelFehler => ("Die Regeln lassen sich nicht laden",
                 "Ohne geprüfte Regeln zeigt die App keine Sollwerte. Installiere die App neu. " +
                 "Deine Anlagen bleiben dabei erhalten."),

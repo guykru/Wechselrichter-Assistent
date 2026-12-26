@@ -28,6 +28,7 @@ public class PrueferTests
     [InlineData("modbus.adresse", "00", Stufe.Optimierung, "01")]
     [InlineData("modbus.adresse", "0", Stufe.Optimierung, "01")]
     [InlineData("wochentage", "nicht alle ein", Stufe.Fehler, "alle ein")]
+    [InlineData("nutzungszeiten.aktiv", "aus", Stufe.Fehler, "ein")]
     [InlineData("nutzungszeiten.netz", "Nicht alle ein", Stufe.Fehler, "alle ein")]
     [InlineData("arbeitsmodus", "Selling First", Stufe.Fehler, "Zero Export To CT")]
     [InlineData("arbeitsmodus", "Zero Export To Load", Stufe.Fehler, "Zero Export To CT")]
@@ -61,6 +62,10 @@ public class PrueferTests
     [InlineData("netzcode", " en50549 1 switzerland ")]
     [InlineData("netz.phase", "0 / 240 / 120")]
     [InlineData("netz.spannung", "230/400 V")]
+    [InlineData("netz.spannung", "230V/400V")]
+    [InlineData("netz.spannung", "230/400 Volt")]
+    [InlineData("netz.spannung", "230 / 400 Vac")]
+    [InlineData("nutzungszeiten.aktiv", "Ein")]
     [InlineData("pf", "1")]
     [InlineData("pf", "1,000")]
     [InlineData("qu.q1", "43,6")]
@@ -179,6 +184,21 @@ public class PrueferTests
     [InlineData("modbus.adresse", "1.5")]
     [InlineData("modbus.adresse", "248")]
     [InlineData("qu.q1", "?")]
+    [InlineData("nutzungszeiten.aktiv", "vielleicht")]
+    [InlineData("netz.spannung", "?")]
+    [InlineData("netz.spannung", "400")]
+    [InlineData("netz.spannung", "Drehstrom")]
+    [InlineData("netz.phase", "-")]
+    [InlineData("netz.phase", "a/b/c")]
+    [InlineData("netzcode", "?")]
+    [InlineData("netzcode", " - _ ")]
+    [InlineData("batterie.kapazitaet", "1.000")]
+    [InlineData("batterie.ladestrom", "1,000 A")]
+    [InlineData("nutzungszeiten.soc", "1.000")]
+    [InlineData("batterie.schwach", "1,000 %")]
+    [InlineData("solar.max", "1.000 Wp")]
+    [InlineData("modbus.adresse", "1.000")]
+    [InlineData("qu.q1", "1.000")]
     public void Unlesbare_Eingabe_ist_nicht_gut(string id, string? ist)
     {
         var werte = Richtig(Niedervolt);
@@ -273,6 +293,40 @@ public class PrueferTests
     }
 
     [Fact]
+    public void Generator_bleibt_offen()
+    {
+        var e = Niedervolt with { Generator = true };
+
+        var ergebnis = Modul.Pruefe(e, Richtig(e));
+
+        Assert.Empty(ergebnis.Vorschlaege);
+        Assert.Equal(["generator"], ergebnis.NichtGeprueft);
+    }
+
+    [Theory]
+    [InlineData("lv-12", "lv-5", 4, false)]
+    [InlineData("hv-30", "hv-5", 8, true)]
+    public void Hochvolt_Satz_nur_bei_Hochvolt(string modell, string batterie, int module,
+        bool hochvolt)
+    {
+        var vorschlag = Assert.Single(Pruefe(Anlage(modell, batterie, module),
+            ("netzladung.strom.betrieb", "1")).Vorschlaege);
+
+        Assert.Equal(hochvolt, vorschlag.Grund.Contains("Hochvolt"));
+    }
+
+    [Theory]
+    [InlineData("batterie.ladestrom", false)]
+    [InlineData("batterie.entladestrom", false)]
+    [InlineData("netzladung.strom.betrieb", true)]
+    public void Leistungsspitzen_nur_bei_Netzladung(string id, bool genannt)
+    {
+        var vorschlag = Assert.Single(Pruefe(Niedervolt, (id, "100")).Vorschlaege);
+
+        Assert.Equal(genannt, vorschlag.Wirkung.Contains("Leistungsspitzen"));
+    }
+
+    [Fact]
     public void Sortiert_nach_Stufe()
     {
         var ergebnis = Pruefe(Niedervolt, ("batterie.ladestrom", "100"),
@@ -301,7 +355,7 @@ public class PrueferTests
             }
 
             foreach (var id in new[] { "batterie.aktivieren", "netzladung.aktiv", "netzsignal",
-                "solarverkauf", "lastzuerst", "qu.aktiv", "signalinsel" })
+                "solarverkauf", "lastzuerst", "qu.aktiv", "signalinsel", "nutzungszeiten.aktiv" })
             {
                 ist[id] = falsch == "1" ? "aus" : "ein";
             }

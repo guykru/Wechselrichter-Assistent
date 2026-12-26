@@ -24,6 +24,8 @@ public sealed class BilderTests
                      "einrichtung", "einrichtung-offen", "einrichtung-abweichung", "einrichtung-sicherheit",
                      "einrichtung-erledigt", "einrichtung-nachpruefen", "einrichtung-hochvolt", "protokoll",
                      "protokoll-fertig",
+                     "pruefung", "pruefung-leer", "pruefung-ordnung",
+                     "backup-leer", "backup-gesichert", "backup-fehler", "backup-passwort", "backup-rueckfrage",
                  })
         {
             faelle.Add(name, 1360, 900);
@@ -35,9 +37,10 @@ public sealed class BilderTests
 
     [AvaloniaTheory]
     [MemberData(nameof(Faelle))]
-    public void Zustand_laesst_sich_zeichnen(string name, int breite, int hoehe)
+    public async Task Zustand_laesst_sich_zeichnen(string name, int breite, int hoehe)
     {
-        using var t = new Testumgebung();
+        using var t = new Testumgebung(uhr: new Testuhr());
+        await SicherungAnsichtTests.Bereite(t, name);
         var fenster = Bereite(t, name, breite, hoehe);
         Halte(fenster, $"{name}-{breite}x{hoehe}");
 
@@ -155,6 +158,9 @@ public sealed class BilderTests
                 break;
             case "protokoll" or "protokoll-fertig":
                 Protokoll(t, fertig: name == "protokoll-fertig");
+                break;
+            case "pruefung" or "pruefung-leer" or "pruefung-ordnung":
+                PruefungTests.Bereite(t, name);
                 break;
             case "startfehler":
                 var fehler = new Hauptfenster(() => StartfehlerModell.Aus(

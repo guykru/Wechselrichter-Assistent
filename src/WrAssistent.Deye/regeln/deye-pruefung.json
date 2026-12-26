@@ -17,7 +17,7 @@
       "darunter": {
         "stufe": "optimierung",
         "grund": "Der Ladestrom liegt unter dem Wert für diese Anlage.",
-        "wirkung": "Die Batterie lädt langsamer. Bewusst tiefer kann richtig sein, etwa wegen teurer Leistungsspitzen."
+        "wirkung": "Die Batterie lädt langsamer. Bewusst tiefer kann richtig sein."
       }
     },
     {
@@ -29,7 +29,7 @@
       "darunter": {
         "stufe": "optimierung",
         "grund": "Der Entladestrom liegt unter dem Wert für diese Anlage.",
-        "wirkung": "Die Batterie gibt weniger Leistung ab. Bewusst tiefer kann richtig sein, etwa wegen teurer Leistungsspitzen."
+        "wirkung": "Die Batterie gibt weniger Leistung ab. Bewusst tiefer kann richtig sein."
       }
     },
     {
@@ -61,7 +61,8 @@
       "wirkung": "Beim Laden aus dem Netz fliesst mehr Strom als vorgesehen, das kann teure Leistungsspitzen geben.",
       "darunter": {
         "stufe": "optimierung",
-        "grund": "Der Strom für die Netzladung im Betrieb liegt unter dem Wert für diese Anlage. Bei Hochvolt gilt der höhere Strom, sobald die Batterie einmal voll geladen ist.",
+        "grund": "Der Strom für die Netzladung im Betrieb liegt unter dem Wert für diese Anlage.",
+        "grundHochvolt": "Bei Hochvolt gilt der höhere Strom, sobald die Batterie einmal voll geladen ist.",
         "wirkung": "Das Laden aus dem Netz dauert länger. Bewusst tiefer kann richtig sein, etwa wegen teurer Leistungsspitzen."
       }
     },
@@ -110,6 +111,13 @@
       "stufe": "fehler",
       "grund": "Einzutragen ist die Modulleistung der direkt angeschlossenen Strings.",
       "wirkung": "Das Schattenmanagement rechnet mit einer falschen Leistung."
+    },
+    {
+      "id": "nutzungszeiten.aktiv",
+      "vergleich": "schalter",
+      "stufe": "fehler",
+      "grund": "Die Tabelle der Nutzungszeiten wirkt nur, wenn Time Of Use angehakt ist.",
+      "wirkung": "Die eingestellten Nutzungszeiten haben keine Wirkung."
     },
     {
       "id": "nutzungszeiten.soc",
@@ -210,7 +218,7 @@
       "vergleich": "adresse",
       "stufe": "optimierung",
       "grund": "Die Adresse darf nicht 0 sein.",
-      "wirkung": "Werte lassen sich nicht aus der Ferne verstellen."
+      "wirkung": "Werte dieser Seite lassen sich aus der Ferne nicht mehr ändern."
     }
   ]
 }
