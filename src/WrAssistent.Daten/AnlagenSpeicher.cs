@@ -13,7 +13,12 @@ public enum Entscheid { Offen, Angenommen, Abgelehnt }
 public record Anlage(Guid Id, string Name, string Ort, Anlagenart Art, Eckdaten Eckdaten,
     string Geraetetyp, string Seriennummer, string Firmware, DateTimeOffset Geaendert);
 
-public record Istwert(Guid AnlageId, string SollwertId, string Wert, DateTimeOffset Zeit);
+public enum Herkunft { Abgetippt, Ausgelesen }
+
+public record Istwert(Guid AnlageId, string SollwertId, string Wert, DateTimeOffset Zeit, Herkunft Herkunft);
+
+/// <summary>Zu dieser Id ist keine Anlage gespeichert, etwa weil sie inzwischen gelöscht wurde.</summary>
+public class AnlageUnbekannt(string meldung, Exception ursache) : Exception(meldung, ursache);
 
 public record Entscheidung(Guid AnlageId, string SollwertId, Entscheid Entscheid, string Begruendung);
 
@@ -51,7 +56,7 @@ public class AnlagenSpeicher(Datenbank db)
     // Schritte, Istwerte und Entscheidungen löscht die Datenbank über die Fremdschlüssel mit.
     public void Loesche(Guid id) => Schreibe("DELETE FROM anlagen WHERE id = $id", ("$id", Text(id)));
 
-    public void SetzeSchritt(Guid anlageId, string schrittId, Schrittstand stand) => Schreibe(
+    public void SetzeSchritt(Guid anlageId, string schrittId, Schrittstand stand) => SchreibeZurAnlage(anlageId,
         "INSERT INTO schritte (anlage_id, schritt_id, stand) VALUES ($anlage, $schritt, $stand) " +
         "ON CONFLICT (anlage_id, schritt_id) DO UPDATE SET stand = excluded.stand",
         ("$anlage", Text(anlageId)), ("$schritt", schrittId), ("$stand", stand.ToString()));
@@ -62,14 +67,18 @@ public class AnlagenSpeicher(Datenbank db)
             ("$anlage", Text(anlageId)))
         .ToDictionary(s => s.Id, s => s.Stand);
 
-    public void SpeichereIstwert(Istwert w) => Schreibe(
-        "INSERT INTO istwerte (anlage_id, sollwert_id, wert, zeit) VALUES ($anlage, $sollwert, $wert, $zeit) " +
-        "ON CONFLICT (anlage_id, sollwert_id) DO UPDATE SET wert = excluded.wert, zeit = excluded.zeit",
-        ("$anlage", Text(w.AnlageId)), ("$sollwert", w.SollwertId), ("$wert", w.Wert), ("$zeit", Text(w.Zeit)));
+    public void SpeichereIstwert(Istwert w) => SchreibeZurAnlage(w.AnlageId,
+        "INSERT INTO istwerte (anlage_id, sollwert_id, wert, zeit, herkunft) " +
+        "VALUES ($anlage, $sollwert, $wert, $zeit, $herkunft) " +
+        "ON CONFLICT (anlage_id, sollwert_id) DO UPDATE SET " +
+        "wert = excluded.wert, zeit = excluded.zeit, herkunft = excluded.herkunft",
+        ("$anlage", Text(w.AnlageId)), ("$sollwert", w.SollwertId), ("$wert", w.Wert), ("$zeit", Text(w.Zeit)),
+        ("$herkunft", w.Herkunft.ToString()));
 
     public IReadOnlyList<Istwert> Istwerte(Guid anlageId) => Lies(
-        z => new Istwert(anlageId, z.GetString(0), z.GetString(1), Zeit(z.GetString(2))),
-        "SELECT sollwert_id, wert, zeit FROM istwerte WHERE anlage_id = $anlage ORDER BY sollwert_id",
+        z => new Istwert(anlageId, z.GetString(0), z.GetString(1), Zeit(z.GetString(2)),
+            Enum.Parse<Herkunft>(z.GetString(3))),
+        "SELECT sollwert_id, wert, zeit, herkunft FROM istwerte WHERE anlage_id = $anlage ORDER BY sollwert_id",
         ("$anlage", Text(anlageId)));
 
     public void SpeichereEntscheidung(Entscheidung e)
@@ -77,7 +86,7 @@ public class AnlagenSpeicher(Datenbank db)
         if (e.Entscheid == Entscheid.Abgelehnt && string.IsNullOrWhiteSpace(e.Begruendung))
             throw new ArgumentException("Eine Ablehnung braucht eine Begründung.", nameof(e));
 
-        Schreibe(
+        SchreibeZurAnlage(e.AnlageId,
             "INSERT INTO entscheidungen (anlage_id, sollwert_id, entscheid, begruendung) " +
             "VALUES ($anlage, $sollwert, $entscheid, $begruendung) " +
             "ON CONFLICT (anlage_id, sollwert_id) DO UPDATE SET " +
@@ -107,6 +116,19 @@ public class AnlagenSpeicher(Datenbank db)
 
     private void Schreibe(string sql, params (string, object?)[] werte) =>
         db.Transaktion(t => t.Befehl(sql, werte).ExecuteNonQuery());
+
+    private void SchreibeZurAnlage(Guid anlageId, string sql, params (string, object?)[] werte)
+    {
+        const int Fremdschluessel = 787; // SQLITE_CONSTRAINT_FOREIGNKEY
+        try
+        {
+            Schreibe(sql, werte);
+        }
+        catch (SqliteException e) when (e.SqliteExtendedErrorCode == Fremdschluessel)
+        {
+            throw new AnlageUnbekannt($"Die Anlage {anlageId} gibt es nicht. Es wurde nichts gespeichert.", e);
+        }
+    }
 
     private List<T> Lies<T>(Func<SqliteDataReader, T> zeile, string sql, params (string, object?)[] werte) =>
         db.Transaktion(t =>

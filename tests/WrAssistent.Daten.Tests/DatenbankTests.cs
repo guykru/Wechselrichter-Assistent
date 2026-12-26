@@ -67,6 +67,53 @@ public sealed class DatenbankTests : IDisposable
     }
 
     [Fact]
+    public void Neuere_sauber_geschlossene_WAL_Datei_bleibt_unveraendert()
+    {
+        var pfad = _ordner.Datei();
+        Testordner.Sql(pfad, "PRAGMA journal_mode = WAL; CREATE TABLE zukunft(x); PRAGMA user_version = 99");
+        Assert.False(File.Exists(pfad + "-wal"));
+        var vorher = File.ReadAllBytes(pfad);
+
+        Assert.Throws<DatenbankZuNeu>(() => Datenbank.Oeffne(pfad));
+
+        Assert.Equal(vorher, File.ReadAllBytes(pfad));
+    }
+
+    [Theory]
+    [InlineData(false, "-wal")]
+    [InlineData(false, "-journal")]
+    [InlineData(true, "-wal")]
+    [InlineData(true, "-journal")]
+    public void Reste_ohne_Datenbank_werden_nicht_angeruehrt(bool leereDatei, string endung)
+    {
+        var pfad = _ordner.Datei();
+        if (leereDatei)
+            File.WriteAllBytes(pfad, []);
+        byte[] rest = [1, 2, 3, 4];
+        File.WriteAllBytes(pfad + endung, rest);
+
+        var fehler = Assert.Throws<DatenbankUnlesbar>(() => Datenbank.Oeffne(pfad));
+
+        Assert.Contains(Path.GetFileName(pfad) + endung, fehler.Message);
+        Assert.Equal(rest, File.ReadAllBytes(pfad + endung));
+        Assert.Equal(leereDatei, File.Exists(pfad));
+        if (leereDatei)
+            Assert.Empty(File.ReadAllBytes(pfad));
+    }
+
+    [Fact]
+    public void Abgelehntes_WAL_wird_gemeldet()
+    {
+        // Eine Datenbank im Arbeitsspeicher kann kein WAL, SQLite bleibt bei «memory».
+        using var verbindung = new SqliteConnection("Data Source=:memory:");
+        verbindung.Open();
+
+        var fehler = Assert.Throws<DatenbankOhneWal>(() => Datenbank.SchalteWalEin(verbindung));
+
+        Assert.Contains("WAL", fehler.Message);
+    }
+
+    [Fact]
     public void Neuere_Version_nur_im_WAL_wird_erkannt_und_nichts_veraendert()
     {
         var pfad = _ordner.Datei();

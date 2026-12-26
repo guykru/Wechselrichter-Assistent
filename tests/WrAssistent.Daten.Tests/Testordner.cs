@@ -24,13 +24,14 @@ public sealed class Testordner : IDisposable
         return kopie.ToArray();
     }
 
-    // Abbild wie nach einem Stromausfall: Datenbank und WAL, solange die Verbindung offen ist.
-    // Die -shm-Datei ist nur ein Index im Arbeitsspeicher und wird beim Öffnen neu aufgebaut.
+    // Abbild wie nach einem Absturz ohne sauberes Schliessen: Datenbank, WAL und dessen Index (-shm),
+    // kopiert, solange die Verbindung noch offen ist.
     public string Stromausfall(string pfad)
     {
         var ziel = Datei("nach-ausfall.db");
         File.WriteAllBytes(ziel, Lies(pfad));
         File.WriteAllBytes(ziel + "-wal", Lies(pfad + "-wal"));
+        File.WriteAllBytes(ziel + "-shm", Lies(pfad + "-shm"));
         return ziel;
     }
 
