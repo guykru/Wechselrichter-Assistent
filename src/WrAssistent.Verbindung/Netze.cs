@@ -8,15 +8,29 @@ namespace WrAssistent.Verbindung;
 // Ein Netz, in dem der Laptop hängt: eigene Adresse und Länge des Präfixes.
 public sealed record Netz(IPAddress Ip, int Praefix);
 
+// Ein Netzwerkadapter des Laptops mit seinen Netzen.
+public sealed record Netzadapter(NetworkInterfaceType Typ, bool MitGateway, IReadOnlyList<Netz> Netze);
+
 public static class Netze
 {
     public static IReadOnlyList<Netz> Eigene() =>
-        [.. NetworkInterface.GetAllNetworkInterfaces()
-            .Where(n => n.OperationalStatus == OperationalStatus.Up
-                && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-            .SelectMany(n => n.GetIPProperties().UnicastAddresses)
-            .Where(a => IstPrivat(a.Address) && a.PrefixLength is > 0 and < 31)
-            .Select(a => new Netz(a.Address, a.PrefixLength))
+        Waehle(NetworkInterface.GetAllNetworkInterfaces()
+            .Where(n => n.OperationalStatus == OperationalStatus.Up)
+            .Select(n => (n.NetworkInterfaceType, Angaben: n.GetIPProperties()))
+            .Select(n => new Netzadapter(n.NetworkInterfaceType,
+                n.Angaben.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork
+                    && !g.Address.Equals(IPAddress.Any)),
+                [.. n.Angaben.UnicastAddresses.Select(a => new Netz(a.Address, a.PrefixLength))])));
+
+    // Ohne VPN und Einwahl. Adapter mit Gateway kommen zuerst, die anderen bleiben dabei, weil der Laptop
+    // auch direkt am Logger hängen kann.
+    public static IReadOnlyList<Netz> Waehle(IEnumerable<Netzadapter> adapter) =>
+        [.. adapter
+            .Where(a => a.Typ is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Ppp
+                or NetworkInterfaceType.Tunnel))
+            .OrderByDescending(a => a.MitGateway)
+            .SelectMany(a => a.Netze)
+            .Where(n => IstPrivat(n.Ip) && n.Praefix is > 0 and < 31)
             .Distinct()];
 
     // Alle anderen Geräte im Netz. Bei grossen Netzen nur das /24 rund um den Laptop.

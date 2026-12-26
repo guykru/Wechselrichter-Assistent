@@ -48,6 +48,37 @@ public class GeraeteerkennungTests
         Assert.Equal(new Geraet(null, null, null, "", ""),
             Geraeteerkennung.Erkenne(new Dictionary<ushort, ushort>(), Modelle));
 
+    // Diese Codes führt ha-solarman deye_p3 als andere Gerätearten. Kein Modell von Hand macht daraus ein unterstütztes.
+    [Theory]
+    [InlineData(0x0002, "String-Wechselrichter")]
+    [InlineData(0x0200, "String-Wechselrichter")]
+    [InlineData(0x0003, "einphasiger Hybrid-Wechselrichter")]
+    [InlineData(0x0300, "einphasiger Hybrid-Wechselrichter")]
+    [InlineData(0x0004, "Mikrowechselrichter")]
+    [InlineData(0x0400, "Mikrowechselrichter")]
+    [InlineData(0x0103, "Inselwechselrichter")]
+    [InlineData(0x0104, "Energiespeicher")]
+    public void Andere_Geraeteart_bleibt_unbekannt_auch_mit_Modell_von_Hand(int typ, string name)
+    {
+        foreach (var leistung in new[] { 0, 150_000 })
+        {
+            var r = Beispiel.Lv15();
+            r[0] = (ushort)typ;
+            r[20] = (ushort)leistung;
+            r[21] = (ushort)(leistung >> 16);
+
+            var geraet = Geraeteerkennung.Erkenne(r, Modelle, "lv-15");
+
+            Assert.Null(geraet.ModellId);
+            Assert.False(geraet.ModellVonHand);
+            Assert.Equal(name, geraet.AndereArt);
+            var hilfe = Verbindungshilfe.Rate(new Verbindung.Fund(System.Net.IPAddress.Loopback, 7, false, true),
+                new(ModellId: "lv-15"), geraet: geraet);
+            Assert.Contains(name, hilfe.Meldung);
+            Assert.DoesNotContain(hilfe.Tipps, t => t.Feld == Angabe.Modell);
+        }
+    }
+
     [Fact]
     public void Leistung_null_ist_unbekannt()
     {

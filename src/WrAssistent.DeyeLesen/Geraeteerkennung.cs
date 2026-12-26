@@ -4,9 +4,10 @@ using WrAssistent.Kern;
 namespace WrAssistent.DeyeLesen;
 
 // ModellId ist null, wenn Typ oder Leistung zu keinem unterstützten Modell passen.
+// AndereArt: Das Gerät meldet eine Geräteart, die diese App nicht kennt, etwa einen Mikrowechselrichter.
 // ModellVonHand: Das Gerät hat sein Modell nicht vollständig gemeldet, der Installateur hat es gewählt.
 public sealed record Geraet(Batterieart? Art, decimal? LeistungKw, string? ModellId, string Seriennummer,
-    string Firmware, bool ModellVonHand = false);
+    string Firmware, bool ModellVonHand = false, string? AndereArt = null);
 
 // Register 0 bis 22, Quelle: ha-solarman deye_p3, gegengeprüft mit deye-controller. Status offen.
 public static class Geraeteerkennung
@@ -23,19 +24,31 @@ public static class Geraeteerkennung
             }
             : null;
 
+        // Diese Codes führt deye_p3 als andere Gerätearten. Sie widerlegen auch ein Modell von Hand.
+        var andere = typ switch
+        {
+            0x0002 or 0x0200 => "String-Wechselrichter",
+            0x0003 or 0x0300 => "einphasiger Hybrid-Wechselrichter",
+            0x0004 or 0x0400 => "Mikrowechselrichter",
+            0x0103 => "Inselwechselrichter",
+            0x0104 => "Energiespeicher",
+            _ => null,
+        };
+
         // Nennleistung in Zehntelwatt.
         decimal? leistung = register.Doppelwort(20, 21) is { } roh and > 0 ? roh / 10_000m : null;
         var modell = modelle.SingleOrDefault(m => m.Art == art && m.LeistungKw == leistung);
 
         // Von Hand ergänzt nur, was fehlt. Meldet das Gerät etwas anderes, bleibt es unbekannt.
-        if (modell is null && modelle.SingleOrDefault(m => m.Id == modellVonHand) is { } gewaehlt
+        if (modell is null && andere is null && modelle.SingleOrDefault(m => m.Id == modellVonHand) is { } gewaehlt
             && (art is null || art == gewaehlt.Art) && (leistung is null || leistung == gewaehlt.LeistungKw))
         {
             return new Geraet(gewaehlt.Art, gewaehlt.LeistungKw, gewaehlt.Id, Seriennummer(register),
                 Firmware(register), ModellVonHand: true);
         }
 
-        return new Geraet(art, leistung, modell?.Id, Seriennummer(register), Firmware(register));
+        return new Geraet(art, leistung, modell?.Id, Seriennummer(register), Firmware(register),
+            AndereArt: andere);
     }
 
     private static string Seriennummer(IReadOnlyDictionary<ushort, ushort> register)

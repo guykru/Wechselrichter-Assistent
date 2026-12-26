@@ -57,6 +57,36 @@ public class LiveTests
         Assert.Equal(90, live.AuslastungProzent);
     }
 
+    // -500 W mit hohem Wort 0 sind 65 036 W, +500 W mit hohem Wort 0xFFFF sind -65 036 W. Beides kann nicht sein.
+    [Theory]
+    [InlineData(15)]
+    [InlineData(30)]
+    [InlineData(50)]
+    public void Unpassendes_hohes_Wort_ist_nicht_gelesen(int kw)
+    {
+        var geraet = Hv30 with { LeistungKw = kw };
+        var r = Mittag();
+        (r[625], r[690]) = (65536 - 500, 0);
+        (r[653], r[659]) = (65536 - 500, 0);
+        var live = Live.Deute(geraet, r);
+        Assert.Null(live.NetzW);
+        Assert.Null(live.HausW);
+
+        (r[625], r[690]) = (500, 0xFFFF);
+        Assert.Null(Live.Deute(geraet, r).NetzW);
+    }
+
+    // Was in ein Wort passt, gilt auch über der Nennleistung: Das Haus kann mehr brauchen, als das Gerät leistet.
+    [Fact]
+    public void Netz_und_Haus_duerfen_ueber_der_Nennleistung_liegen()
+    {
+        var r = Mittag();
+        (r[625], r[690]) = (22000, 0);
+        r[653] = 21000;
+        var live = Live.Deute(Lv15, r);
+        Assert.Equal((22000, 21000), (live.NetzW, live.HausW));
+    }
+
     [Fact]
     public void Auslastung_zaehlt_auch_beim_Laden_aus_dem_Netz()
     {

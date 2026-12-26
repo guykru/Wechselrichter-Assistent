@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 
@@ -77,6 +78,25 @@ public class SucheTests
 
     [Fact]
     public void Eigene_Netze_sind_privat() => Assert.All(Netze.Eigene(), n => Assert.True(Netze.IstPrivat(n.Ip)));
+
+    // Ein VPN führt weg vom Wechselrichter. Wo ein Router steht, hängt meist auch der Logger.
+    [Fact]
+    public void Ohne_VPN_und_zuerst_mit_Gateway()
+    {
+        static Netz N(string ip) => new(IPAddress.Parse(ip), 24);
+
+        var netze = Netze.Waehle(
+        [
+            new(NetworkInterfaceType.Ppp, true, [N("10.8.0.2")]),
+            new(NetworkInterfaceType.Tunnel, true, [N("10.9.0.2")]),
+            new(NetworkInterfaceType.Loopback, false, [N("127.0.0.1")]),
+            new(NetworkInterfaceType.Ethernet, false, [N("172.20.0.1"), N("8.8.8.8")]),
+            new(NetworkInterfaceType.Wireless80211, true, [N("192.168.1.5")]),
+            new(NetworkInterfaceType.Ethernet, true, [N("192.168.1.5"), N("192.168.2.5")]),
+        ]);
+
+        Assert.Equal(["192.168.1.5", "192.168.2.5", "172.20.0.1"], netze.Select(n => n.Ip.ToString()));
+    }
 
     // Findet den Logger samt Seriennummer, obwohl die Antwort im Text eine andere IP nennt.
     [Fact]

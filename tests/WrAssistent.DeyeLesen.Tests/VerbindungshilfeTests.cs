@@ -83,6 +83,7 @@ public class VerbindungshilfeTests
 
         Assert.Equal("Das Modell wurde nicht erkannt.", hilfe.Meldung);
         Assert.Contains(Angabe.Modell, Felder(hilfe));
+        Assert.Contains("nur, wenn", hilfe.Tipps.Single(t => t.Feld == Angabe.Modell).Text);
     }
 
     // Für ein erkanntes, aber nicht unterstütztes Gerät gibt es keine Regeln, da hilft auch keine Eingabe.
@@ -92,7 +93,22 @@ public class VerbindungshilfeTests
         var hilfe = Verbindungshilfe.Rate(Fund(false, true), Keine,
             geraet: new(Batterieart.Niedervolt, 10, null, "", ""));
 
-        Assert.Equal("Dieses Modell wird nicht unterstützt: Niedervolt, 10 kW.", hilfe.Meldung);
+        Assert.Equal("Das Gerät meldet Niedervolt, 10 kW. Diese Leistung steht für Niedervolt nicht in der Liste "
+            + "der unterstützten Modelle.", hilfe.Meldung);
+        Assert.DoesNotContain(Angabe.Modell, Felder(hilfe));
+    }
+
+    // Auch knapp daneben bleibt daneben. Die Meldung nennt die Leistung, wie das Gerät sie meldet, nicht gerundet.
+    [Theory]
+    [InlineData("29.9")]
+    [InlineData("29.95")]
+    public void Knapp_andere_Leistung_wird_genau_genannt(string kw)
+    {
+        var hilfe = Verbindungshilfe.Rate(Fund(false, true), new(ModellId: "hv-30"),
+            geraet: new(Batterieart.Hochvolt, decimal.Parse(kw, System.Globalization.CultureInfo.InvariantCulture),
+                null, "", ""));
+
+        Assert.StartsWith($"Das Gerät meldet Hochvolt, {kw} kW. Diese Leistung steht", hilfe.Meldung);
         Assert.DoesNotContain(Angabe.Modell, Felder(hilfe));
     }
 
