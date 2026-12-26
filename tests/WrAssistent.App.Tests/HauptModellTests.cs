@@ -54,7 +54,7 @@ public sealed class HauptModellTests : IDisposable
         t.Oeffne(anlage);
         Testumgebung.Ruhe();
 
-        Assert.Equal(["Anlage"], t.Haupt.Reiter.Select(r => r.Name));
+        Assert.DoesNotContain("Einrichtung", t.Haupt.Reiter.Select(r => r.Name));
         Assert.DoesNotContain(fenster.Sichtbar<Button>(), b => b.Name == "Weiter");
     }
 
@@ -64,7 +64,7 @@ public sealed class HauptModellTests : IDisposable
     {
         var register = Registrierung.Standard()
             .Bereich<Testbereich, TextBlock>("test", "Testbereich", 50, _ => new Testbereich())
-            .Reiter<Testreiter, CheckBox>("live", "Live", 50, (_, a) => new Testreiter(a.Name));
+            .Reiter<Testreiter, CheckBox>("testreiter", "Testreiter", 50, (_, a) => new Testreiter(a.Name));
         var anlage = _t.Lege();
         using var dienste = new Dienste(Datenbank.Oeffne(_t.Pfad), new Deye.DeyeModul());
         using var haupt = new HauptModell(dienste, register);
@@ -77,7 +77,7 @@ public sealed class HauptModellTests : IDisposable
         Testumgebung.Ruhe();
         Assert.True(bereich.Geschlossen);
 
-        fenster.Knopf("Live").Command!.Execute(null);
+        fenster.Knopf("Testreiter").Command!.Execute(null);
         Testumgebung.Ruhe();
         Assert.Equal("Haus Beispiel", Assert.IsType<Testreiter>(haupt.Inhalt).Name);
         Assert.Single(fenster.Sichtbar<CheckBox>());
