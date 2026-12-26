@@ -62,6 +62,9 @@ internal static class Bildbereinigung
                 throw Beschaedigt();
             var marke = daten[i++];
 
+            if (marke is 0x00 or 0xD8) // keine Marke, oder ein zweiter Bildanfang mitten im Bild
+                throw Beschaedigt();
+
             if (marke == 0xD9) // Bildende
             {
                 ziel.Write(daten, anfang, i - anfang);
@@ -77,7 +80,7 @@ internal static class Bildbereinigung
                     throw Beschaedigt();
                 var inhalt = daten.AsSpan(i + 2, laenge - 2);
                 i += laenge;
-                if (IstMetadaten(marke, inhalt))
+                if (!IstDarstellung(marke, inhalt))
                     continue;
                 if (marke == 0xDA) // Bilddaten: bis zur nächsten echten Marke
                     i = EndeDerBilddaten(daten, i);
@@ -87,14 +90,15 @@ internal static class Bildbereinigung
         }
     }
 
-    // Behalten werden JFIF (APP0), das Farbprofil (APP2) und die Farbangabe von Adobe (APP14).
-    private static bool IstMetadaten(byte marke, ReadOnlySpan<byte> inhalt) => marke switch
+    // Behalten wird nur, was zum Bild gehört. Kommentare, übrige APP-Segmente und reservierte Marken fallen weg.
+    private static bool IstDarstellung(byte marke, ReadOnlySpan<byte> inhalt) => marke switch
     {
-        0xE0 => !inhalt.StartsWith("JFIF\0"u8),
-        0xE2 => !inhalt.StartsWith("ICC_PROFILE\0"u8),
-        0xEE => !inhalt.StartsWith("Adobe"u8),
-        0xFE => true, // Kommentar
-        _ => marke is >= 0xE0 and <= 0xEF,
+        0xE0 => inhalt.StartsWith("JFIF\0"u8),
+        0xE2 => inhalt.StartsWith("ICC_PROFILE\0"u8), // Farbprofil
+        0xEE => inhalt.StartsWith("Adobe"u8),         // Farbangabe
+        0xC8 => false,                                // reserviert
+        // Rahmen, Huffman- und Arithmetiktabellen (C0 bis CF), dann SOS, DQT, DNL, DRI, DHP und EXP.
+        _ => marke is (>= 0xC0 and <= 0xCF) or (>= 0xDA and <= 0xDF),
     };
 
     private static int EndeDerBilddaten(byte[] daten, int ab)
@@ -146,6 +150,8 @@ internal static class Bildbereinigung
                 break;
             if (daten.AsSpan(i + 4, 4).SequenceEqual("eXIf"u8))
                 return AusrichtungTiff(daten.AsSpan(i + 8, (int)laenge));
+            if (daten.AsSpan(i + 4, 4).SequenceEqual("IEND"u8))
+                break;
             i += (int)laenge + 12;
         }
         return SKEncodedOrigin.TopLeft;

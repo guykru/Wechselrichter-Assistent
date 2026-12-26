@@ -15,6 +15,9 @@ public class FotoSpeicher(Datenbank db)
 
     private readonly string _ordner = Path.Combine(Path.GetDirectoryName(db.Pfad)!, "fotos");
 
+    /// <summary>Nur für Tests: läuft, wenn die Datei liegt und der Eintrag noch fehlt.</summary>
+    internal Action<string>? VorDemEintrag { get; set; }
+
     /// <summary>Kopiert das Foto ohne Standort und andere Metadaten. Das Original bleibt, wie es ist.</summary>
     public Foto Importiere(Guid anlageId, string schrittId, string quellpfad)
     {
@@ -27,6 +30,7 @@ public class FotoSpeicher(Datenbank db)
         Schreibe(Pfad(foto), daten);
         try
         {
+            VorDemEintrag?.Invoke(Pfad(foto));
             db.Transaktion(t => t.Fuehre(
                     $"INSERT INTO fotos ({Spalten}) VALUES ($id, $anlage, $schritt, $name, $sha256)",
                     ("$id", Text(foto.Id)), ("$anlage", Text(anlageId)), ("$schritt", schrittId),
@@ -34,10 +38,13 @@ public class FotoSpeicher(Datenbank db)
         }
         catch (Exception e)
         {
-            File.Delete(Pfad(foto));
+            Sicherung.LoescheWennMoeglich(() => File.Delete(Pfad(foto)));
             const int Fremdschluessel = 787; // SQLITE_CONSTRAINT_FOREIGNKEY
             if (e is SqliteException { SqliteExtendedErrorCode: Fremdschluessel })
                 throw new AnlageUnbekannt($"Die Anlage {anlageId} gibt es nicht. Es wurde nichts gespeichert.", e);
+            if (e is SqliteException)
+                throw new FotoFehler("Das Foto liess sich nicht in die Datenbank eintragen. " +
+                    "Es wurde nichts gespeichert.", e);
             throw;
         }
 
@@ -123,7 +130,7 @@ public class FotoSpeicher(Datenbank db)
             }
             catch
             {
-                File.Delete(vorlaeufig);
+                Sicherung.LoescheWennMoeglich(() => File.Delete(vorlaeufig));
                 throw;
             }
         }

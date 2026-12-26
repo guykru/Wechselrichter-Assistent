@@ -279,6 +279,46 @@ public sealed class DatenbankTests : IDisposable
         Assert.False(File.Exists(pfad + ".neu-journal"));
     }
 
+    [Fact]
+    public void Reste_einer_Erstanlage_neben_einer_Datenbank_schaden_ihr_nicht()
+    {
+        var pfad = _ordner.Datei();
+        using (var db = Datenbank.Oeffne(pfad))
+            new Einstellungen(db).Setze("k", "v");
+        foreach (var endung in new[] { ".neu", ".neu-wal" })
+            File.WriteAllBytes(pfad + endung, [1, 2, 3, 4]);
+
+        using var wieder = Datenbank.Oeffne(pfad);
+
+        Assert.Equal("v", new Einstellungen(wieder).Lies("k"));
+    }
+
+    [Fact]
+    public void Datenbank_vom_ersten_Stand_wird_angehoben_und_behaelt_ihre_Anlage()
+    {
+        var pfad = _ordner.Datei();
+        var id = Guid.NewGuid();
+        Datenbank.Oeffne(pfad, [Datenbank.Migrationen[0]]).Dispose();
+        Testordner.Sql(pfad, $"""
+            INSERT INTO anlagen VALUES ('{id}', 'Haus Süd', 'Musterdorf', 'Bestand', 'm', 'b', 3, 9000, '0.92', 1, 0,
+                'Typ', 'SN-0', '1.0', '2026-01-02T03:04:05.0000000+01:00', 'Bemerkung');
+            INSERT INTO schritte VALUES ('{id}', 'batterie', 'Erledigt');
+            INSERT INTO istwerte VALUES ('{id}', 'spannung', '43.6', '2026-01-02T03:04:05.0000000+01:00', 'Abgetippt');
+            """);
+
+        using var db = Datenbank.Oeffne(pfad);
+
+        Assert.Equal(Datenbank.Migrationen.Count, db.SchemaVersion);
+        var speicher = new AnlagenSpeicher(db);
+        Assert.Equal(new Anlage(id, "Haus Süd", "Musterdorf", Anlagenart.Bestand,
+                new WrAssistent.Kern.Eckdaten("m", "b", 3, 9000, 0.92m, true, false), "Typ", "SN-0", "1.0",
+                new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.FromHours(1))),
+            Assert.Single(speicher.Alle()));
+        Assert.Equal("Bemerkung", speicher.Bemerkung(id));
+        Assert.Equal(Schrittstand.Erledigt, speicher.Schritte(id)["batterie"]);
+        Assert.Equal("43.6", Assert.Single(speicher.Istwerte(id)).Wert);
+    }
+
     private static object? Pragma(Datenbank db, string name) =>
         db.Transaktion(t => t.Wert($"PRAGMA {name}"));
 }
