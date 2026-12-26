@@ -23,6 +23,9 @@ public sealed class HauptModellTests : IDisposable
         Assert.DoesNotContain("Fortschritt", fenster.Texte());
 
         fenster.Knopf("Bestehende prüfen").Command!.Execute(null);
+        var neu = Assert.IsType<NeueAnlageModell>(_t.Haupt.Inhalt);
+        neu.NeuerName = "Familie Beispiel";
+        neu.AnlegenCommand.Execute(null);
         Assert.Equal(Anlagenart.Bestand, _t.Haupt.Gewaehlt!.Art);
     }
 

@@ -85,7 +85,7 @@ public sealed class AnlageAnsichtTests : IDisposable
     [AvaloniaFact]
     public void Neue_Anlage_bittet_um_die_Auswahl()
     {
-        _t.Haupt.NeueAnlage();
+        _t.LegeNeue();
         var fenster = _t.Zeige();
 
         Assert.Contains("Noch keine Sollwerte", fenster.Texte());

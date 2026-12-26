@@ -21,6 +21,14 @@
       </Grid>
     </Border>
 
+    <Border Name="Schutzmahnung" Classes="warnung" IsVisible="{Binding Schutz.Mahnt}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+        <TextBlock Classes="text" VerticalAlignment="Center"
+                   Text="Die Kundendaten auf diesem Laptop sind nicht geschützt. Geht er verloren, könnte sie jemand lesen." />
+        <Button Grid.Column="1" Classes="link" Content="Was tun?" Command="{Binding ZumDatenschutzCommand}" />
+      </Grid>
+    </Border>
+
     <!-- Noch keine Anlage -->
     <Border Classes="nacht" IsVisible="{Binding IstLeer}">
       <StackPanel Spacing="14">
@@ -52,54 +60,109 @@
       </StackPanel>
     </Border>
 
-    <StackPanel Spacing="14" IsVisible="{Binding HatAnlagen}">
+    <StackPanel Spacing="16" IsVisible="{Binding HatEintraege}">
       <FlexPanel Wrap="Wrap" ColumnSpacing="12" RowSpacing="12" AlignItems="Center">
-        <TextBlock Classes="titel-abschnitt" Text="Anlagen" Flex.Grow="1" AutomationProperties.HeadingLevel="2" />
+        <TextBlock Classes="titel-abschnitt" Text="Kunden" Flex.Grow="1" AutomationProperties.HeadingLevel="2" />
+        <Button Classes="sekundaer" Content="Neuer Kunde" Command="{Binding NeuerKundeCommand}" />
         <Button Classes="sekundaer" Content="Bestehende prüfen" Command="{Binding BestehendePruefenCommand}" />
         <Button Classes="primaer" Content="Neue Anlage" Command="{Binding NeueAnlageCommand}" />
       </FlexPanel>
 
-      <Border Classes="karte" Padding="24,4,24,8">
-        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-          <StackPanel MinWidth="720">
-            <Border Classes="tabellenkopf">
-              <Grid ColumnDefinitions="27*,27*,28*,18*">
-                <TextBlock Text="Anlage" />
-                <TextBlock Grid.Column="1" Text="Gerät" />
-                <TextBlock Grid.Column="2" Text="Fortschritt" />
-                <TextBlock Grid.Column="3" Text="Stand" />
-              </Grid>
+      <FlexPanel Wrap="Wrap" ColumnSpacing="20" RowSpacing="12" AlignItems="Center">
+        <TextBox Name="Suche" Flex.Basis="320" Flex.Grow="1" Text="{Binding Suche}" MaxLength="120"
+                 PlaceholderText="Name, Ort oder Seriennummer" AutomationProperties.Name="Kunden und Anlagen suchen">
+          <TextBox.InnerLeftContent>
+            <Path Data="M13,7.5 A5.5,5.5 0 1 1 2,7.5 A5.5,5.5 0 1 1 13,7.5 Z M11.6,11.6 L17,17"
+                  Stroke="{StaticResource Blau}" StrokeThickness="2.6" StrokeLineCap="Round" Margin="16,0,4,0"
+                  VerticalAlignment="Center" />
+          </TextBox.InnerLeftContent>
+        </TextBox>
+        <ItemsControl Name="Filter" ItemsSource="{Binding Filter}" AutomationProperties.Name="Nach Stand filtern">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel ItemSpacing="8" LineSpacing="8" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <RadioButton Classes="wahl" GroupName="Stand" Padding="16,0" IsChecked="{Binding Gewaehlt}"
+                           AutomationProperties.Name="{Binding Text}">
+                <TextBlock><Run Text="{Binding Name, Mode=OneWay}" /><Run FontWeight="Normal" Text="{Binding Anzahl, StringFormat=' {0}', Mode=OneWay}" /></TextBlock>
+              </RadioButton>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </FlexPanel>
+
+      <ItemsControl Name="Gruppen" ItemsSource="{Binding Gruppen}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="14" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Classes="karte" Classes.ohne-kunde="{Binding OhneKunde}" Padding="24,12,24,10">
+              <StackPanel>
+                <FlexPanel Wrap="Wrap" ColumnSpacing="16" AlignItems="Center">
+                  <Button Classes="link" Command="{Binding Oeffne}" IsVisible="{Binding HatKunde}"
+                          AutomationProperties.Name="{Binding OeffnenName}">
+                    <TextBlock Classes="titel-karte" Text="{Binding Name}" />
+                  </Button>
+                  <TextBlock Classes="titel-karte" MinHeight="44" Padding="0,10,0,0" Text="{Binding Name}"
+                             IsVisible="{Binding OhneKunde}" />
+                  <TextBlock Classes="neben" Text="{Binding Zeile}" />
+                </FlexPanel>
+                <ItemsControl ItemsSource="{Binding Anlagen}" IsVisible="{Binding HatAnlagen}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border Classes="anlagenzeile">
+                        <StackPanel Spacing="10">
+                          <Grid ColumnDefinitions="27*,27*,23*,23*">
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                              <Button Classes="link dunkel" MinHeight="32" Command="{Binding Zeile.Oeffne}"
+                                      AutomationProperties.Name="{Binding Zeile.OeffnenName}">
+                                <TextBlock Text="{Binding Zeile.Name}" TextWrapping="Wrap" TextDecorations="Underline" />
+                              </Button>
+                              <TextBlock Classes="neben" Text="{Binding Zeile.Ort}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                              <TextBlock Classes="text" Text="{Binding Zeile.Geraet}" />
+                              <TextBlock Classes="neben" Text="{Binding Zeile.Module}" />
+                            </StackPanel>
+                            <Grid Grid.Column="2" Margin="0,0,20,0" IsVisible="{Binding Zeile.ZeigtFortschritt}">
+                              <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" MaxWidth="250" />
+                              </Grid.ColumnDefinitions>
+                              <a:Fortschrittszellen DataContext="{Binding Zeile.Fortschritt}" Height="26" />
+                            </Grid>
+                            <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="6">
+                              <TextBlock Classes="text" Text="{Binding Zeile.Stand}" />
+                              <Button Classes="sekundaer" MinHeight="44" Padding="16,0" HorizontalAlignment="Left"
+                                      Content="Kunde zuordnen" Command="{Binding Zuordnung.UmschaltenCommand}"
+                                      IsVisible="{Binding OhneKunde}"
+                                      AutomationProperties.Name="{Binding Zuordnung.KnopfName}" />
+                            </StackPanel>
+                          </Grid>
+                          <a:Zuordnungsfeld DataContext="{Binding Zuordnung}" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
             </Border>
-            <ItemsControl Classes="tabelle" ItemsSource="{Binding Anlagen}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <Border Classes="zeile">
-                    <Grid ColumnDefinitions="27*,27*,28*,18*">
-                      <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                        <Button Classes="link" FontSize="18" Command="{Binding Oeffne}"
-                                AutomationProperties.Name="{Binding OeffnenName}">
-                          <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
-                        </Button>
-                        <TextBlock Classes="neben" Text="{Binding Ort}" />
-                      </StackPanel>
-                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                        <TextBlock Classes="text" Text="{Binding Geraet}" />
-                        <TextBlock Classes="neben" Text="{Binding Module}" />
-                      </StackPanel>
-                      <Grid Grid.Column="2" Margin="0,0,12,0" IsVisible="{Binding ZeigtFortschritt}">
-                        <Grid.ColumnDefinitions>
-                          <ColumnDefinition Width="*" MaxWidth="250" />
-                        </Grid.ColumnDefinitions>
-                        <a:Fortschrittszellen DataContext="{Binding Fortschritt}" Height="26" />
-                      </Grid>
-                      <TextBlock Grid.Column="3" Classes="text" VerticalAlignment="Center" Text="{Binding Stand}" />
-                    </Grid>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </ScrollViewer>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Border Name="NichtsGefunden" Classes="karte" Padding="32,28" IsVisible="{Binding NichtsGefunden}"
+              AutomationProperties.LiveSetting="Polite">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="titel-karte" Text="Nichts gefunden" />
+          <TextBlock Classes="text" Text="Prüfe die Schreibweise oder zeig wieder alle." />
+          <Button Classes="link" HorizontalAlignment="Left" Content="Alle zeigen" Command="{Binding AlleZeigenCommand}" />
+        </StackPanel>
       </Border>
     </StackPanel>
   </StackPanel>

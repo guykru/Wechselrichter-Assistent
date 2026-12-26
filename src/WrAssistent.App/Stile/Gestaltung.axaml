@@ -456,6 +456,56 @@
     <Setter Property="BorderThickness" Value="0" />
   </Style>
 
+  <!-- Kunden: Anlagen in der Karte ihres Kunden, gelb ohne Kunde -->
+  <Style Selector="Border.anlagenzeile">
+    <Setter Property="BorderBrush" Value="{StaticResource Linie}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="0,10" />
+  </Style>
+  <Style Selector="Border.ohne-kunde">
+    <Setter Property="Background" Value="{StaticResource HinweisGrund}" />
+  </Style>
+  <Style Selector="Border.ohne-kunde Border.anlagenzeile">
+    <Setter Property="BorderBrush" Value="#E6CF93" />
+  </Style>
+  <Style Selector="Button.link.dunkel">
+    <Setter Property="Foreground" Value="{StaticResource Tinte}" />
+  </Style>
+  <Style Selector="RadioButton.wahl.links">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter Name="PART_ContentPresenter"
+                          Content="{TemplateBinding Content}"
+                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                          Background="{TemplateBinding Background}"
+                          Foreground="{TemplateBinding Foreground}"
+                          BorderBrush="{TemplateBinding BorderBrush}"
+                          BorderThickness="{TemplateBinding BorderThickness}"
+                          CornerRadius="{TemplateBinding CornerRadius}"
+                          Padding="{TemplateBinding Padding}"
+                          HorizontalContentAlignment="Stretch"
+                          VerticalContentAlignment="Center" />
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- Datenschutz: Zustand der Festplatte -->
+  <Style Selector="Border.schutz">
+    <Setter Property="Background" Value="{StaticResource HinweisGrund}" />
+    <Setter Property="CornerRadius" Value="20" />
+    <Setter Property="Padding" Value="40,36" />
+  </Style>
+  <Style Selector="Border.schutz.schlecht">
+    <Setter Property="Background" Value="{StaticResource WarnungGrund}" />
+  </Style>
+  <Style Selector="Border.schutz.gut">
+    <Setter Property="Background" Value="{StaticResource Nacht}" />
+    <Setter Property="TextElement.Foreground" Value="{StaticResource Flaeche}" />
+  </Style>
+  <Style Selector="TextBlock.feld.gefahr">
+    <Setter Property="Foreground" Value="{StaticResource FehlerText}" />
+  </Style>
+
   <!-- Fortschrittszellen: Border.zelle, dazu erledigt oder aktuell. Mit auf-nacht für dunklen Grund. -->
   <Style Selector="Border.zelle">
     <Setter Property="BorderBrush" Value="#A9B3CE" />

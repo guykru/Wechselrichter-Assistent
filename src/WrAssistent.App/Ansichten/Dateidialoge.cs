@@ -23,6 +23,8 @@ public sealed class Dateidialoge(TopLevel fenster) : IDateidialoge
 
     public Task<bool> Oeffne(string pfad) => fenster.Launcher.LaunchFileInfoAsync(new FileInfo(pfad));
 
+    public Task<bool> OeffneAdresse(Uri adresse) => fenster.Launcher.LaunchUriAsync(adresse);
+
     public static IReadOnlyList<string> Pfade(IEnumerable<IStorageItem> dateien) =>
         [.. dateien.Select(d => d.TryGetLocalPath()).OfType<string>()];
 

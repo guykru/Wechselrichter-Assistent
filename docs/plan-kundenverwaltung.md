@@ -55,8 +55,8 @@ record Altkopie(string Pfad, DateTime Zeit, Altkopieart Art);   // VorUmstellung
 class Altkopien(string ordner) { IReadOnlyList<Altkopie> Alle(); void LoescheAlle(); }
 ```
 
-- [ ] Tests für Umstellung, Kopie, Speichern, Löschen
-- [ ] Umsetzen, Datenbanktests grün, Commit
+- [x] Tests für Umstellung, Kopie, Speichern, Löschen
+- [x] Umsetzen, Datenbanktests grün, Commit
 
 ## Aufgabe 2: Verlauf und Backup
 
@@ -73,29 +73,29 @@ class VerlaufSpeicher(Datenbank db) {
 
 Ein Eintrag gehört zu einer Anlage oder, wenn keine gewählt ist, zum Kunden. So zieht der Verlauf mit, wenn eine Anlage den Kunden wechselt.
 
-- [ ] Tests, auch Sicherung und Wiederherstellung mit Kunden und Protokoll
-- [ ] Umsetzen, Commit
+- [x] Tests, auch Sicherung und Wiederherstellung mit Kunden und Protokoll
+- [x] Umsetzen, Commit
 
 ## Aufgabe 3: Startseite nach Kunden
 
 **Dateien:** `StartModell.cs`, `StartAnsicht.axaml`, `Kundengruppe.cs`, `Zuordnung.cs`, `HauptModell.cs`, `Registrierung.cs`
 
-- [ ] Tests für Gruppen, Suche, Filter, Zuordnen
-- [ ] Umsetzen, Commit
+- [x] Tests für Gruppen, Suche, Filter, Zuordnen
+- [x] Umsetzen, Commit
 
 ## Aufgabe 4: Kundenseite
 
 **Dateien:** `KundeModell.cs`, `KundeAnsicht.axaml`
 
-- [ ] Tests für Kontakt, Löschen, Besuch, Verlauf, PDF öffnen
-- [ ] Umsetzen, Commit
+- [x] Tests für Kontakt, Löschen, Besuch, Verlauf, PDF öffnen
+- [x] Umsetzen, Commit
 
 ## Aufgabe 5: Neue Anlage
 
 **Dateien:** `NeueAnlageModell.cs`, `NeueAnlageAnsicht.axaml`
 
-- [ ] Tests, was übernommen wird und was leer beginnt
-- [ ] Umsetzen, Commit
+- [x] Tests, was übernommen wird und was leer beginnt
+- [x] Umsetzen, Commit
 
 ## Aufgabe 6: Datenschutz
 
@@ -103,12 +103,12 @@ Ein Eintrag gehört zu einer Anlage oder, wenn keine gewählt ist, zum Kunden. S
 
 Windows liefert den Zustand ohne Adminrechte über die Shell-Eigenschaft `System.Volume.BitLockerProtection`. Sie ist nicht dokumentiert. Die Werte stammen aus einer [Messung auf Windows 10](https://stackoverflow.com/a/47192128): 1 ein, 2 aus, 3 wird verschlüsselt, 4 wird entschlüsselt, 5 angehalten, 8 wartet auf Aktivierung. Nur 1 gilt als geschützt: Bei 5 und 8 ist der Schutz laut derselben Tabelle ausgeschaltet. Alles andere heisst «unbekannt».
 
-- [ ] Tests für jeden Zustand
-- [ ] Umsetzen, Commit
+- [x] Tests für jeden Zustand
+- [x] Umsetzen, Commit
 - [ ] Offen: auf dem Laptop mit der Anzeige von Windows vergleichen
 
 ## Aufgabe 7: Abschluss
 
-- [ ] `docs/oberflaeche.md`, `docs/installation.md` und `docs/sicherung-format.md` nachführen
-- [ ] Bilder aller Seiten in zwei Fenstergrössen ansehen
+- [x] `docs/oberflaeche.md`, `docs/installation.md` und `docs/sicherung-format.md` nachführen
+- [x] Bilder aller Seiten in zwei Fenstergrössen ansehen
 - [ ] etappe-1 holen, alle Tests, Übergabe an den Bau des Setups

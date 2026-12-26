@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             xmlns:a="using:WrAssistent.App.Ansichten"
+             xmlns:d="using:WrAssistent.Daten"
+             x:Class="WrAssistent.App.Ansichten.Zuordnungsfeld"
+             x:DataType="m:Zuordnung">
+  <Border Classes="karte" Padding="18,16" IsVisible="{Binding IstOffen}">
+    <StackPanel Spacing="12">
+      <TextBlock Classes="feld" Text="{Binding Frage}" />
+      <WrapPanel ItemSpacing="10" LineSpacing="10">
+        <ComboBox Name="Kundenliste" Width="360" ItemsSource="{Binding Kunden}" SelectedItem="{Binding Kunde}"
+                  PlaceholderText="Kunde wählen" IsVisible="{Binding HatKunden}" AutomationProperties.Name="{Binding Frage}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="d:Kunde">
+              <TextBlock Text="{Binding Name}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <Button Classes="primaer" Content="Zuordnen" Command="{Binding ZuordnenCommand}" IsVisible="{Binding HatKunden}" />
+        <Button Classes="sekundaer" Content="Neuer Kunde" Command="{Binding NeuerKundeCommand}" />
+      </WrapPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

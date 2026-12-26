@@ -110,6 +110,7 @@ public partial class Hauptfenster : Window
             haupt.Meldung ??= Wiederherstellung.Aufraeumrest(haupt.Dienste.Datenordner);
             haupt.Backup.Vergleiche();
             haupt.Backup.Pruefe();
+            _ = haupt.Schutz.Pruefe();
         }
 
         if (DataContext is StartfehlerModell { Rettung: { } rettung })

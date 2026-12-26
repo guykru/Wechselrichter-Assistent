@@ -7,6 +7,7 @@ public static class BereichId
 {
     public const string Anlagen = "anlagen";
     public const string Backup = "backup";
+    public const string Datenschutz = "datenschutz";
 }
 
 /// <summary>Ids, die der Rahmen kennt: Dorthin führen Knöpfe, sobald der Reiter angemeldet ist.</summary>
@@ -90,8 +91,17 @@ public sealed class Ansichtsregister
         return this;
     }
 
+    /// <summary>Eine Seite ohne eigenen Knopf in der Navigation. Der Rahmen öffnet sie selbst.</summary>
+    public Ansichtsregister Seite<TModell, TAnsicht>()
+        where TModell : class
+        where TAnsicht : Control, new()
+    {
+        Vorlage<TModell, TAnsicht>();
+        return this;
+    }
+
     private void Vorlage<TModell, TAnsicht>()
         where TModell : class
         where TAnsicht : Control, new() =>
-        _vorlagen[typeof(TModell)] = new FuncDataTemplate<TModell>((_, _) => new TAnsicht());
+        _vorlagen[typeof(TModell)] = new FuncDataTemplate(d => d is TModell, (_, _) => new TAnsicht());
 }

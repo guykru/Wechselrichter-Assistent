@@ -13,6 +13,9 @@ public sealed record Pruefstand(IReadOnlyDictionary<string, string> Ist, IReadOn
     // Die Sperre schaltet das Gerät nach einigen Minuten selbst wieder ein. Sie ist keine Einstellung.
     private const string Sperre = "sperre";
 
+    /// <summary>So beginnt <see cref="Text"/>, sobald nichts mehr zu prüfen ist.</summary>
+    public const string Geprueft = "Geprüft";
+
     /// <summary>Null, solange die Eckdaten unvollständig sind. Leer hiesse, es sei alles in Ordnung.</summary>
     public static Pruefstand? Lies(Dienste dienste, Anlage anlage)
     {
@@ -63,8 +66,8 @@ public sealed record Pruefstand(IReadOnlyDictionary<string, string> Ist, IReadOn
         }
 
         var umstellen = stand.Vorschlaege.Count(v => entscheide[v.SollwertId].Entscheid == Entscheid.Angenommen);
-        return umstellen > 0 ? $"Geprüft, {umstellen} umstellen"
-            : stand.NichtGeprueft.Count > 0 ? $"Geprüft, {stand.NichtGeprueft.Count} ohne Regel"
-            : "Geprüft";
+        return umstellen > 0 ? $"{Geprueft}, {umstellen} umstellen"
+            : stand.NichtGeprueft.Count > 0 ? $"{Geprueft}, {stand.NichtGeprueft.Count} ohne Regel"
+            : Geprueft;
     }
 }

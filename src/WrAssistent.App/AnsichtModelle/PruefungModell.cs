@@ -144,7 +144,7 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
             }
 
             BerichtLaeuft = true;
-            await Task.Run(() => Protokollablage.Schreibe(daten, pfad));
+            Berichtsfehler = await Task.Run(() => Protokollablage.Speichere(_dienste, daten, pfad));
             Berichtsmeldung = $"Der Prüfbericht ist gespeichert: {pfad}";
         }
         // Jeder Fehler gehört auf die Seite: Sonst glaubt der Installateur, der Bericht sei da.

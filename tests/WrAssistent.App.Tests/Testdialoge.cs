@@ -41,6 +41,12 @@ public sealed class Testdialoge : IDateidialoge
         return Task.FromResult(true);
     }
 
+    public Task<bool> OeffneAdresse(Uri adresse)
+    {
+        Geoeffnet = adresse.ToString();
+        return Task.FromResult(true);
+    }
+
     public Task<string?> WaehleOrdner(string titel) =>
         Wirft is null ? Task.FromResult(Ordner) : Task.FromException<string?>(Wirft);
 

@@ -40,6 +40,8 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
         _bereiche = register.BereicheSortiert;
         _reiter = register.ReiterSortiert;
         Bereiche = [.. _bereiche.Select(b => new NavigationsEintrag(b.Id, b.Name, OeffneBereich))];
+        Schutz = new Schutzstand(dienste.Schutz, dienste.Datenordner);
+        new Pdfansicht(dienste).Raeume();
         Backup = new Backupdienst(dienste);
         Sicherung = Backup.Kopf;
         Backup.PropertyChanged += (_, e) =>
@@ -54,6 +56,9 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
 
     /// <summary>Erstellt die Sicherungen und kennt ihren Stand.</summary>
     public Backupdienst Backup { get; }
+
+    /// <summary>Ob Windows die Kundendaten schützt.</summary>
+    public Schutzstand Schutz { get; }
 
     /// <summary>
     /// Ersetzt alle Daten durch eine Sicherung, Datei, Passwort und Anzahl fehlender Fotos. Das macht das Fenster, weil dafür auch
@@ -81,12 +86,20 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     [ObservableProperty]
     public partial IReadOnlyList<Anlagenzeile> Anlagen { get; private set; } = [];
 
+    [ObservableProperty]
+    public partial IReadOnlyList<Kunde> Kunden { get; private set; } = [];
+
     /// <summary>Die offene Anlage, null in den Bereichen.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ZeigtAnlage))]
+    [NotifyPropertyChangedFor(nameof(ZeigtAnlage), nameof(GewaehlterKunde), nameof(HatGewaehltenKunden))]
     public partial AnlageModell? Gewaehlt { get; private set; }
 
     public bool ZeigtAnlage => Gewaehlt is not null;
+
+    /// <summary>Wem die offene Anlage gehört. Über ihrem Namen führt ein Link zu ihm.</summary>
+    public Kunde? GewaehlterKunde => Gewaehlt is { } a ? Anlagen.FirstOrDefault(z => z.Anlage.Id == a.Id)?.Kunde : null;
+
+    public bool HatGewaehltenKunden => GewaehlterKunde is not null;
 
     /// <summary>Folgt dem <see cref="Backup"/>.</summary>
     [ObservableProperty]
@@ -129,7 +142,8 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     }
 
     public static bool IstSpeicherfehler(Exception e) =>
-        e is DbException or IOException or UnauthorizedAccessException or AnlageUnbekannt or JsonException;
+        e is DbException or IOException or UnauthorizedAccessException or AnlageUnbekannt or KundeUnbekannt
+            or JsonException;
 
     /// <summary>Gibt es diesen Reiter in dieser Version der App?</summary>
     public bool IstAngemeldet(string reiterId) => _reiter.Any(r => r.Id == reiterId);
@@ -155,11 +169,83 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
         Verlasse(anlageBleibt: true, () => Versuche(() => ZeigeReiter(id)));
     }
 
-    [RelayCommand]
-    public void NeueAnlage() => LegeAn("Neue Anlage", Anlagenart.Neu);
+    public void OeffneKunde(Guid id) => Verlasse(anlageBleibt: false, () => ZeigeKunde(id));
 
     [RelayCommand]
-    public void BestehendePruefen() => LegeAn("Bestehende Anlage", Anlagenart.Bestand);
+    private void OeffneGewaehltenKunden()
+    {
+        if (GewaehlterKunde is { } kunde)
+        {
+            OeffneKunde(kunde.Id);
+        }
+    }
+
+    public void NeuerKunde() => Verlasse(anlageBleibt: false, () => ZeigeSeite(() => new KundeModell(this, null)));
+
+    public void NeueAnlage() => NeueAnlageFuer(null);
+
+    public void NeueAnlageFuer(Kunde? kunde) => Verlasse(anlageBleibt: false,
+        () => ZeigeSeite(() => new NeueAnlageModell(this, Anlagenart.Neu, kunde?.Id)));
+
+    public void BestehendePruefen() => Verlasse(anlageBleibt: false,
+        () => ZeigeSeite(() => new NeueAnlageModell(this, Anlagenart.Bestand, null)));
+
+    /// <summary>Speichert die Anlage bei ihrem Kunden und öffnet sie. Fehler gehen an die Seite zurück.</summary>
+    /// <param name="neuer">Ein neuer Kunde, der zuerst gespeichert wird.</param>
+    internal void LegeAn(Anlage anlage, Kunde? neuer, Guid kundeId, string? hinweis)
+    {
+        if (neuer is not null)
+        {
+            Dienste.Kunden.Speichere(neuer);
+        }
+
+        Dienste.Anlagen.Speichere(anlage);
+        Dienste.Kunden.OrdneZu(anlage.Id, kundeId);
+        ZeigeAnlage(anlage.Id, ReiterId.Anlage);
+        if (hinweis is not null)
+        {
+            MeldeErfolg(hinweis);
+        }
+    }
+
+    /// <summary>Gibt der Anlage einen Kunden. Ein neuer entsteht dabei, und seine Seite geht zum Ergänzen auf.</summary>
+    internal void OrdneZu(Anlage anlage, Kunde kunde, bool istNeu = false) => Versuche(() =>
+    {
+        if (istNeu)
+        {
+            Dienste.Kunden.Speichere(kunde);
+        }
+
+        Dienste.Kunden.OrdneZu(anlage.Id, kunde.Id);
+        if (istNeu)
+        {
+            ZeigeKunde(kunde.Id, bearbeiten: true);
+        }
+        else
+        {
+            ZeigeBereich(BereichId.Anlagen);
+        }
+
+        MeldeErfolg($"«{anlage.Name}» gehört jetzt zu {kunde.Name}.");
+    });
+
+    /// <summary>Löscht den Kunden samt Anlagen, Fotos und Verlauf. Die Rückfrage kommt vorher.</summary>
+    internal void LoescheKunde(Kunde kunde) => Versuche(() =>
+    {
+        var anlagen = Dienste.Kunden.Zuordnung().Where(z => z.Value == kunde.Id).Select(z => z.Key).ToList();
+        var reste = anlagen.Select(LoescheFotos).OfType<string>().ToList();
+        Dienste.Kunden.Loesche(kunde.Id);
+        anlagen.ForEach(Vergiss);
+        ZeigeBereich(BereichId.Anlagen);
+        if (reste.Count > 0)
+        {
+            Meldung = string.Join(" ", reste);
+        }
+        else
+        {
+            MeldeErfolg($"«{kunde.Name}» ist gelöscht.");
+        }
+    });
 
     /// <summary>Legt eine Rückfrage über die Seite. <paramref name="ja"/> läuft erst nach der Zustimmung.</summary>
     public void Frage(string titel, string text, string jaText, Action ja, string neinText = "Abbrechen") =>
@@ -173,7 +259,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
 
     public void FrageLoeschen(AnlageModell anlage) => Frage(
         $"«{anlage.Name}» löschen?",
-        "Eckdaten, Fortschritt, abgetippte Werte und Fotos dieser Anlage werden gelöscht. " +
+        "Eckdaten, Fortschritt, abgetippte Werte, Fotos und Verlauf dieser Anlage werden gelöscht. " +
         "Das lässt sich nicht rückgängig machen.",
         "Anlage löschen", () => Loesche(anlage.Id));
 
@@ -193,38 +279,40 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     {
         RaeumeInhaltAuf();
         Gewaehlt = null;
+        new Pdfansicht(Dienste).Raeume();
         Backup.Dispose();
         Dienste.Dispose();
     }
 
-    private void LegeAn(string name, Anlagenart art) => Verlasse(anlageBleibt: false, () => Versuche(() =>
-    {
-        // Ohne Vorauswahl: Bliebe sie unbemerkt stehen, wären die Sollwerte falsch.
-        var anlage = new Anlage(Guid.NewGuid(), name, "", art, Auswahl.Leer, "", "", "", Dienste.Jetzt);
-        Dienste.Anlagen.Speichere(anlage);
-        ZeigeAnlage(anlage.Id, ReiterId.Anlage);
-    }));
-
     private void Loesche(Guid id) => Versuche(() =>
     {
-        string? rest = null;
+        var rest = LoescheFotos(id);
+        Dienste.Anlagen.Loesche(id);
+        Vergiss(id);
+        ZeigeBereich(BereichId.Anlagen);
+        Meldung = rest;
+    });
+
+    private string? LoescheFotos(Guid anlageId)
+    {
         try
         {
-            Dienste.Fotos.LoescheAlle(id);
+            Dienste.Fotos.LoescheAlle(anlageId);
+            return null;
         }
         catch (FotoFehler e)
         {
             // Die Einträge sind weg, nur Dateien blieben liegen. Der Text nennt sie.
-            rest = e.Message;
+            return e.Message;
         }
+    }
 
-        Dienste.Anlagen.Loesche(id);
-        new Nachpruefung(Dienste.Einstellungen).Vergiss(id);
-        Dienste.Eckdatenwechsel.Vergiss(id);
-        Dienste.Entscheide.Vergiss(id);
-        ZeigeBereich(BereichId.Anlagen);
-        Meldung = rest;
-    });
+    private void Vergiss(Guid anlageId)
+    {
+        new Nachpruefung(Dienste.Einstellungen).Vergiss(anlageId);
+        Dienste.Eckdatenwechsel.Vergiss(anlageId);
+        Dienste.Entscheide.Vergiss(anlageId);
+    }
 
     // Fragt nach, wenn auf der Seite noch etwas Ungespeichertes steht.
     private void Verlasse(bool anlageBleibt, Action weiter)
@@ -253,6 +341,21 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
         ZeigeInhalt(() => _bereiche.First(b => b.Id == id).Modell(this));
         Markiere(Bereiche, id);
     }
+
+    private void ZeigeKunde(Guid id, bool bearbeiten = false) => ZeigeSeite(() =>
+        Kunden.FirstOrDefault(k => k.Id == id) is { } kunde
+            ? new KundeModell(this, kunde, bearbeiten)
+            : throw new KundeUnbekannt("Diesen Kunden gibt es nicht mehr."));
+
+    // Seiten unter «Kunden», die keinen eigenen Knopf in der Kopfzeile haben.
+    private void ZeigeSeite(Func<object> baue) => Versuche(() =>
+    {
+        LadeAnlagen();
+        Gewaehlt = null;
+        Reiter = [];
+        Markiere(Bereiche, BereichId.Anlagen);
+        ZeigeInhalt(baue);
+    });
 
     private void ZeigeAnlage(Guid id, string reiterId) => Versuche(() =>
     {
@@ -334,16 +437,22 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
         Inhalt = null;
     }
 
-    private void LadeAnlagen() => Anlagen =
-    [
-        .. Dienste.Anlagen.Alle().Select(a =>
-        {
-            var schritte = Auswahl.Schritte(Dienste.Modul, a.Eckdaten);
-            var staende = Dienste.Anlagen.Schritte(a.Id);
-            return new Anlagenzeile(this, a, schritte, staende, new Nachpruefung(Dienste.Einstellungen)
-                .Betroffen(a.Id, schritte, Auswahl.Berechne(Dienste.Modul, a.Eckdaten), staende));
-        }),
-    ];
+    private void LadeAnlagen()
+    {
+        Kunden = Dienste.Kunden.Alle();
+        var zuordnung = Dienste.Kunden.Zuordnung();
+        Anlagen =
+        [
+            .. Dienste.Anlagen.Alle().Select(a =>
+            {
+                var schritte = Auswahl.Schritte(Dienste.Modul, a.Eckdaten);
+                var staende = Dienste.Anlagen.Schritte(a.Id);
+                var kunde = zuordnung.TryGetValue(a.Id, out var id) ? Kunden.FirstOrDefault(k => k.Id == id) : null;
+                return new Anlagenzeile(this, a, kunde, schritte, staende, new Nachpruefung(Dienste.Einstellungen)
+                    .Betroffen(a.Id, schritte, Auswahl.Berechne(Dienste.Modul, a.Eckdaten), staende));
+            }),
+        ];
+    }
 
     private void Versuche(Action aktion)
     {

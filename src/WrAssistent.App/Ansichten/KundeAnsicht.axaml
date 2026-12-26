@@ -1,0 +1,226 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             xmlns:a="using:WrAssistent.App.Ansichten"
+             xmlns:d="using:WrAssistent.Daten"
+             x:Class="WrAssistent.App.Ansichten.KundeAnsicht"
+             x:DataType="m:KundeModell">
+  <StackPanel Spacing="22">
+    <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="14" AlignItems="FlexEnd" JustifyContent="SpaceBetween">
+      <StackPanel Flex.Basis="360" Flex.Grow="1">
+        <Button Classes="link" HorizontalAlignment="Left" Content="Alle Kunden" Command="{Binding AlleKundenCommand}" />
+        <TextBlock Name="Kundentitel" Classes="titel-schritt" Text="{Binding Titel}" AutomationProperties.HeadingLevel="1" />
+      </StackPanel>
+      <Button Classes="primaer gross" Content="Neue Anlage für diesen Kunden" Command="{Binding NeueAnlageCommand}"
+              IsVisible="{Binding IstGespeichert}" />
+    </FlexPanel>
+
+    <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="24" AlignItems="FlexStart">
+
+      <!-- Kontakt -->
+      <Border Classes="karte" Flex.Basis="320" Flex.Grow="1">
+        <StackPanel Spacing="14">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="titel-karte" VerticalAlignment="Center" Text="Kontakt" AutomationProperties.HeadingLevel="2" />
+            <Button Name="Bearbeiten" Grid.Column="1" Classes="link" Content="{Binding BearbeitenText}"
+                    Command="{Binding BearbeitenCommand}" />
+          </Grid>
+
+          <ItemsControl ItemsSource="{Binding Kontakt}" IsVisible="{Binding !Bearbeitet}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="14" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <StackPanel>
+                  <TextBlock Classes="neben" Text="{Binding Name}" />
+                  <SelectableTextBlock FontWeight="SemiBold" TextWrapping="Wrap" LineHeight="24.65" Text="{Binding Wert}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="neben" Text="Noch keine Angaben." IsVisible="{Binding HatKeinenKontakt}" />
+
+          <StackPanel Spacing="14" IsVisible="{Binding Bearbeitet}">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="feld" Text="Name" />
+                <TextBox Name="Kundenname" Text="{Binding Name}" MaxLength="120" AutomationProperties.Name="Name"
+                         Classes.ungueltig="{Binding NameFehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Classes="fehler" Text="{Binding NameFehler}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding NameFehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              </StackPanel>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="feld" Text="Adresse" />
+                <TextBox Name="Adresse" Text="{Binding Adresse}" MaxLength="240" AutomationProperties.Name="Adresse" />
+              </StackPanel>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="feld" Text="Telefon" />
+                <TextBox Name="Telefon" Text="{Binding Telefon}" MaxLength="60" AutomationProperties.Name="Telefon" />
+              </StackPanel>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="feld" Text="E-Mail" />
+                <TextBox Name="Email" Text="{Binding Email}" MaxLength="120" AutomationProperties.Name="E-Mail" />
+              </StackPanel>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="feld" Text="Notiz" />
+                <TextBox Name="Notiz" Text="{Binding Notiz}" Classes="mehrzeilig" MaxLength="4000" AutomationProperties.Name="Notiz" />
+              </StackPanel>
+            <TextBlock Classes="neben klein" Text="Pflicht ist nur der Name." />
+            <Button Classes="link gefahr" HorizontalAlignment="Left" Content="Kunde löschen" Command="{Binding LoescheCommand}"
+                    IsVisible="{Binding IstGespeichert}" />
+          </StackPanel>
+          <TextBlock Classes="fehler" Text="{Binding Fehler}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding Fehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+      </Border>
+
+      <StackPanel Flex.Basis="560" Flex.Grow="2" Spacing="24" IsVisible="{Binding IstGespeichert}">
+
+        <!-- Anlagen -->
+        <StackPanel Spacing="12">
+          <TextBlock Classes="titel-karte" Text="{Binding AnlagenTitel}" AutomationProperties.HeadingLevel="2" />
+          <ItemsControl Name="Anlagen" ItemsSource="{Binding Anlagen}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="12" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Classes="nacht" CornerRadius="16" Padding="24,20,24,18">
+                  <StackPanel Spacing="16">
+                    <FlexPanel Wrap="Wrap" ColumnSpacing="18" RowSpacing="10" AlignItems="Center">
+                      <StackPanel Flex.Basis="260" Flex.Grow="1">
+                        <TextBlock Classes="titel-karte" Text="{Binding Zeile.Name}" />
+                        <TextBlock Classes="text auf-nacht" Text="{Binding Zeile.Beschreibung}" />
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Spacing="18">
+                        <TextBlock Classes="text" VerticalAlignment="Center" Text="{Binding Zeile.Stand}" />
+                        <Button Classes="sekundaer" Content="{Binding WeiterText}" Command="{Binding WeiterCommand}"
+                                AutomationProperties.Name="{Binding Zeile.WeiterName}" />
+                      </StackPanel>
+                    </FlexPanel>
+                    <a:Fortschrittszellen DataContext="{Binding Zeile.Fortschritt}" Height="34" Abstand="6" AufNacht="True" />
+                    <Button Classes="link auf-nacht" Content="Anderer Kunde" Command="{Binding Zuordnung.UmschaltenCommand}"
+                            AutomationProperties.Name="{Binding Zuordnung.KnopfName}" />
+                    <a:Zuordnungsfeld DataContext="{Binding Zuordnung}" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <!-- Verlauf -->
+        <Border Classes="karte">
+          <StackPanel Spacing="14">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="titel-karte" VerticalAlignment="Center" Text="Verlauf" AutomationProperties.HeadingLevel="2" />
+              <Button Grid.Column="1" Classes="sekundaer" Content="Besuch notieren" Command="{Binding BesuchNotierenCommand}" />
+            </Grid>
+
+            <Border Name="Besuch" Background="{StaticResource Grund}" CornerRadius="12" Padding="20,18"
+                    IsVisible="{Binding NotiertBesuch}">
+              <StackPanel Spacing="12">
+                <FlexPanel Wrap="Wrap" ColumnSpacing="12" RowSpacing="12">
+                  <StackPanel Spacing="6" Flex.Basis="150">
+                    <TextBlock Classes="feld" Text="Datum" />
+                    <TextBox Name="BesuchDatum" Text="{Binding BesuchDatum}" MaxLength="10" AutomationProperties.Name="Datum" />
+                  </StackPanel>
+                  <StackPanel Spacing="6" Flex.Basis="240" Flex.Grow="1">
+                    <TextBlock Classes="feld" Text="Anlage" />
+                    <ComboBox Name="BesuchAnlage" ItemsSource="{Binding BesuchAnlagen}" SelectedItem="{Binding BesuchAnlage}"
+                              AutomationProperties.Name="Anlage">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="m:Kundenwahl">
+                          <TextBlock Text="{Binding Name}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </StackPanel>
+                </FlexPanel>
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="feld" Text="Was hast du gemacht?" />
+                  <TextBox Name="BesuchText" Classes="mehrzeilig" Text="{Binding BesuchText}" MaxLength="4000"
+                           AutomationProperties.Name="Was hast du gemacht?" />
+                </StackPanel>
+                <TextBlock Classes="fehler" Text="{Binding BesuchFehler}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding BesuchFehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <Button Classes="primaer" HorizontalAlignment="Left" Content="Besuch speichern"
+                        Command="{Binding BesuchSpeichernCommand}" />
+              </StackPanel>
+            </Border>
+
+            <ItemsControl ItemsSource="{Binding Arten}" AutomationProperties.Name="Verlauf filtern">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="24" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Classes="reiter" Classes.aktiv="{Binding IstAktiv}" Content="{Binding Name}"
+                          Command="{Binding OeffneCommand}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="fehler" Text="{Binding Verlaufsfehler}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding Verlaufsfehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+            <ItemsControl Name="Verlauf" Classes="tabelle" ItemsSource="{Binding Verlauf}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Classes="zeile" Padding="0,14">
+                    <Grid ColumnDefinitions="124,*,Auto" ColumnSpacing="12">
+                      <TextBlock Classes="feld" Text="{Binding Datum}" />
+                      <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock Classes="text">
+                          <Run FontWeight="Bold" Text="{Binding Titel, Mode=OneWay}" />
+                          <Run Foreground="{StaticResource TinteNeben}" Text="{Binding Anlage, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Classes="text" Text="{Binding Text}" IsVisible="{Binding HatText}" />
+                        <ItemsControl ItemsSource="{Binding Fotos}" IsVisible="{Binding HatFotos}" Margin="0,8,0,0">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <WrapPanel ItemSpacing="12" LineSpacing="10" />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <StackPanel Width="112" Spacing="4">
+                                <Border Classes="fotokachel">
+                                  <Panel>
+                                    <TextBlock Classes="neben klein" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Text="{Binding Kachel.Mangel}"
+                                               IsVisible="{Binding Kachel.Mangel, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                    <Image Source="{Binding Kachel.Bild}" Stretch="UniformToFill"
+                                           AutomationProperties.Name="{Binding Name}" />
+                                  </Panel>
+                                </Border>
+                                <TextBlock Classes="neben klein" Text="{Binding Name}" />
+                              </StackPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                      <Panel Grid.Column="2">
+                        <Button Classes="link" Content="PDF öffnen" Command="{Binding OeffnePdf}" IsVisible="{Binding HatPdf}"
+                                AutomationProperties.Name="{Binding PdfName}" />
+                        <Button Classes="link gefahr" Content="Löschen" Command="{Binding Loesche}"
+                                IsVisible="{Binding LaesstSichLoeschen}" AutomationProperties.Name="Besuch löschen" />
+                      </Panel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="neben" IsVisible="{Binding VerlaufIstLeer}"
+                       Text="Hier ist noch nichts. Protokolle und Fotos erscheinen von selbst, sobald du an einer Anlage arbeitest." />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </FlexPanel>
+  </StackPanel>
+</UserControl>
