@@ -10,7 +10,7 @@ public sealed record Sollwertinhalt(string Feld, string Wert, string Rechnung, s
 /// <summary>Eine Zeile der Sollwerttabelle, bei offenen Werten mit Eingabe.</summary>
 public sealed partial class SollwertZeile : ObservableObject
 {
-    private readonly Func<string, string, string?> _speichere;
+    private readonly Func<string, string?, string?> _speichere;
     private readonly bool _bereit;
 
     // Der zuletzt gespeicherte Wert, oder null.
@@ -20,17 +20,20 @@ public sealed partial class SollwertZeile : ObservableObject
     private string _uebernommen;
 
     /// <param name="alt">Der Istwert ist für andere Eckdaten getippt. Dann steht er nur daneben.</param>
-    /// <param name="speichere">Bekommt Sollwert-Id und Zahl, liefert eine Fehlermeldung oder null.</param>
-    public SollwertZeile(Sollwertinhalt inhalt, Istwert? ist, int hoechstensA, bool alt, Func<string, string, string?> speichere)
+    /// <param name="speichere">Bekommt Sollwert-Id und Zahl, null zum Löschen, und liefert eine Fehlermeldung oder null.</param>
+    public SollwertZeile(Sollwertinhalt inhalt, Istwert? ist, int hoechstensA, bool alt, Func<string, string?, string?> speichere)
     {
         Inhalt = inhalt;
         HoechstensA = hoechstensA;
         _speichere = speichere;
-        AlterWert = alt && ist is not null
-            ? $"Mit anderen Eckdaten gespeichert: {Anzeige.Wert(ist.Wert, Einheit.Length > 0 ? Einheit : null)}. Prüfe ihn und tippe ihn neu ein."
+        // Was das Gerät ab Werk hat, ist kein eingestellter Wert. Auch das steht nur daneben.
+        IstGelesen = ist?.Herkunft == Herkunft.Ausgelesen;
+        IstAlt = alt && ist is not null && !IstGelesen;
+        AlterWert = IstGelesen
+            ? $"Am Gerät steht {Anzeige.Wert(ist!.Wert, Einheit.Length > 0 ? Einheit : null)}. Tippe ein, was du einstellst."
+            : IstAlt ? $"Mit anderen Eckdaten gespeichert: {Anzeige.Wert(ist!.Wert, Einheit.Length > 0 ? Einheit : null)}. Prüfe ihn und tippe ihn neu ein."
             : "";
-        IstAlt = AlterWert.Length > 0;
-        ist = alt ? null : ist;
+        ist = IstAlt || IstGelesen ? null : ist;
         _gespeichert = ist?.Wert;
         Eingabe = _uebernommen = ist?.Wert ?? "";
         Zustand = ist is null ? "" : $"Gespeichert am {ist.Zeit.ToLocalTime():dd.MM.yyyy, HH:mm}";
@@ -57,11 +60,18 @@ public sealed partial class SollwertZeile : ObservableObject
 
     public string EingabeName => $"{Feld}, eingestellter Wert" + (Einheit.Length > 0 ? $" in {Einheit}" : "");
 
-    /// <summary>Was für andere Eckdaten gespeichert ist, leer wenn nichts.</summary>
+    /// <summary>Was für andere Eckdaten gespeichert oder vom Gerät gelesen ist, leer wenn nichts.</summary>
     public string AlterWert { get; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ZeigtAlterWert))]
     public partial bool IstAlt { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ZeigtAlterWert))]
+    public partial bool IstGelesen { get; private set; }
+
+    public bool ZeigtAlterWert => IstAlt || IstGelesen;
 
     [ObservableProperty]
     public partial string Eingabe { get; set; }
@@ -88,7 +98,7 @@ public sealed partial class SollwertZeile : ObservableObject
         }
     }
 
-    /// <summary>Speichert den getippten Wert. Ist er ungültig, bleibt der bisherige.</summary>
+    /// <summary>Speichert den getippten Wert, ein leeres Feld löscht ihn. Ist er ungültig, bleibt der bisherige.</summary>
     public void Uebernimm()
     {
         if (!IstGetippt || Inhalt.Offen is not { } offen)
@@ -102,13 +112,15 @@ public sealed partial class SollwertZeile : ObservableObject
             _uebernommen = Eingabe ?? "";
         }
 
-        if (zahl is not null && zahl != _gespeichert)
+        var geloescht = false;
+        if (fehler is null && zahl != _gespeichert)
         {
             fehler = _speichere(offen.Id, zahl);
             if (fehler is null)
             {
                 _gespeichert = zahl;
-                IstAlt = false;
+                geloescht = zahl is null;
+                IstAlt = IstGelesen = false;
             }
             else
             {
@@ -118,7 +130,7 @@ public sealed partial class SollwertZeile : ObservableObject
         }
 
         Fehler = fehler;
-        Zustand = fehler is null && zahl is not null ? "Gespeichert" : "";
+        Zustand = fehler is null && zahl is not null ? "Gespeichert" : geloescht ? "Wert gelöscht" : "";
     }
 
     private (string? Zahl, string? Fehler) Pruefe(string text, Sollwert offen)
@@ -126,7 +138,7 @@ public sealed partial class SollwertZeile : ObservableObject
         var bleibt = _gespeichert is null ? "" : $" Gespeichert bleibt {Anzeige.Wert(_gespeichert, offen.Einheit)}.";
         if (string.IsNullOrWhiteSpace(text))
         {
-            return (null, _gespeichert is null ? null : "Das Feld ist leer." + bleibt);
+            return (null, null);
         }
 
         var (zahl, fehler) = Werteingabe.Pruefe(text, offen, HoechstensA);

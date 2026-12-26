@@ -15,7 +15,7 @@ public sealed partial class StartModell(HauptModell haupt) : ObservableObject
     /// <summary>Die Einrichtung, die zuletzt lief. Angefangene kommen vor neuen.</summary>
     public Anlagenzeile? Laufende { get; } = haupt.Anlagen
         .Where(z => z.ZeigtFortschritt && z.Fortschritt.Aktuell is not null)
-        .OrderByDescending(z => z.Fortschritt.Erledigt > 0)
+        .OrderByDescending(z => z.Fortschritt.Begonnen)
         .ThenByDescending(z => z.Anlage.Geaendert)
         .FirstOrDefault();
 
@@ -31,8 +31,8 @@ public sealed partial class StartModell(HauptModell haupt) : ObservableObject
     private bool KannFortsetzen => haupt.IstAngemeldet(ReiterId.Einrichtung) && Laufende?.Anlage.Eckdaten.Wp > 0;
 
     public string FortsetzenText => !KannFortsetzen ? "Anlage öffnen"
-        : Laufende!.Fortschritt.Erledigt == 0 ? "Einrichtung starten"
-        : "Einrichtung fortsetzen";
+        : Laufende!.Fortschritt.Begonnen ? "Einrichtung fortsetzen"
+        : "Einrichtung starten";
 
     [RelayCommand]
     private void Fortsetzen()

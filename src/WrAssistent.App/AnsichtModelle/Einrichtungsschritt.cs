@@ -17,10 +17,10 @@ public sealed partial class Einrichtungsschritt : ObservableObject
 
     private readonly Schritt _schritt;
 
-    /// <param name="geaendert">Wann die Anlage zuletzt geändert wurde.</param>
+    /// <param name="nochmals">Sollwerte, zu denen etwas für andere Eckdaten eingetippt ist.</param>
     public Einrichtungsschritt(Schritt schritt, int anzahl, Sollwertsatz satz, IReadOnlyList<Istwert> istwerte,
         IReadOnlyList<Entscheidung> entscheidungen, int hoechstensA, bool erledigt, bool nachpruefen,
-        DateTimeOffset geaendert, IReadOnlyDictionary<string, Vorgabe> vorgaben, Fotoliste fotos)
+        IReadOnlySet<string> nochmals, IReadOnlyDictionary<string, Vorgabe> vorgaben, Fotoliste fotos)
     {
         _schritt = schritt;
         Nachpruefen = nachpruefen;
@@ -28,7 +28,7 @@ public sealed partial class Einrichtungsschritt : ObservableObject
         var ist = istwerte.ToDictionary(i => i.SollwertId);
         Felder = [.. schritt.Felder.Select(f => new Feldeingabe(f, satz.Werte.FirstOrDefault(w => w.Id == f.SollwertId),
             ist.GetValueOrDefault(f.SollwertId), entscheidungen.FirstOrDefault(e => e.SollwertId == f.SollwertId),
-            hoechstensA, IstVeraltet(ist.GetValueOrDefault(f.SollwertId)), vorgaben.GetValueOrDefault(f.SollwertId)))];
+            hoechstensA, IstVeraltet(f.SollwertId), vorgaben.GetValueOrDefault(f.SollwertId)))];
         OffeneFelder = [.. Felder.Where(f => f.IstOffen)];
 
         Kopf = $"Schritt {schritt.Nr} von {anzahl}";
@@ -39,10 +39,8 @@ public sealed partial class Einrichtungsschritt : ObservableObject
                 : ", erledigt am " + zeiten.Max().ToLocalTime().ToString("dd.MM.yyyy, HH:mm", CultureInfo.InvariantCulture);
         }
 
-        // Einen offenen Wert kann man schon bei den Eckdaten eintippen. Solange der Schritt nicht bestätigt ist,
-        // merkt sich niemand, für welche Eckdaten er galt. Vom Gerät gelesen stimmt er auch danach noch.
-        bool IstVeraltet(Istwert? wert) => nachpruefen
-            || (!erledigt && wert is { Herkunft: Herkunft.Abgetippt } && wert.Zeit < geaendert);
+        // Einen offenen Wert kann man schon bei den Eckdaten eintippen, noch bevor der Schritt bestätigt ist.
+        bool IstVeraltet(string id) => nachpruefen || (!erledigt && nochmals.Contains(id));
 
         // Ohne Wert gibt es auch keine Quelle dazu.
         var quelle = Sollwerttabelle.Quellen(Felder.Select(f => f.Soll).OfType<Sollwert>().Where(s => s.Wert is not null));

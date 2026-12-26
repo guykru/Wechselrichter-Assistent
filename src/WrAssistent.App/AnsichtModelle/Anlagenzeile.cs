@@ -6,7 +6,7 @@ namespace WrAssistent.App.AnsichtModelle;
 
 /// <summary>Eine Zeile in der Liste der Anlagen.</summary>
 public sealed class Anlagenzeile(HauptModell haupt, Anlage anlage, IReadOnlyList<Schritt> schritte,
-    IReadOnlyDictionary<string, Schrittstand> staende)
+    IReadOnlyDictionary<string, Schrittstand> staende, IReadOnlyList<Schritt> betroffen)
 {
     public Anlage Anlage { get; } = anlage;
 
@@ -18,7 +18,7 @@ public sealed class Anlagenzeile(HauptModell haupt, Anlage anlage, IReadOnlyList
 
     public string Module => Anzeige.Module(haupt.Dienste.Modul, Anlage.Eckdaten);
 
-    public Fortschritt Fortschritt { get; } = new(schritte, staende);
+    public Fortschritt Fortschritt { get; } = new(schritte, staende, betroffen);
 
     // Einmal beim Laden der Liste, die Anzeige fragt mehrmals.
     private string Pruefung { get; } = anlage.Art == Anlagenart.Bestand ? Pruefstand.Text(haupt.Dienste, anlage) : "";

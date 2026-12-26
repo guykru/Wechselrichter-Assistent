@@ -45,7 +45,28 @@ public sealed class StartTests : IDisposable
         var fehler = Assert.IsType<StartfehlerModell>(Anwendungsstart.Starte(Pfad, Registrierung.Standard()));
 
         Assert.Equal("Diese App ist zu alt für deine Daten", fehler.Titel);
+        // Die Daten sind heil, ein altes Backup würde sie nur ersetzen.
+        Assert.Null(fehler.Rettung);
         Assert.Equal(daten, File.ReadAllBytes(Pfad));
+    }
+
+    // Der Kopf der Datei ist heil, der Schaden zeigt sich erst beim Lesen der Anlagen.
+    [Fact]
+    public void Schaden_mitten_in_der_Datei_bietet_das_Backup_an()
+    {
+        using (((HauptModell)Anwendungsstart.Starte(Pfad, Registrierung.Standard())).Dienste)
+        {
+        }
+
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        var daten = File.ReadAllBytes(Pfad);
+        Array.Fill(daten, (byte)0xA5, 4096, daten.Length - 4096);
+        File.WriteAllBytes(Pfad, daten);
+
+        var fehler = Assert.IsType<StartfehlerModell>(Anwendungsstart.Starte(Pfad, Registrierung.Standard()));
+
+        Assert.Equal("Die Daten lassen sich nicht lesen", fehler.Titel);
+        Assert.NotNull(fehler.Rettung);
     }
 
     [Fact]

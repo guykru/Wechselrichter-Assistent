@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             xmlns:a="using:WrAssistent.App.Ansichten"
              x:Class="WrAssistent.App.Ansichten.StartfehlerAnsicht"
              x:DataType="m:StartfehlerModell">
   <ScrollViewer>
@@ -12,8 +13,22 @@
         <SelectableTextBlock TextWrapping="Wrap" FontSize="15" Text="{Binding Einzelheiten}" />
         <WrapPanel ItemSpacing="10" LineSpacing="10">
           <Button Name="Nochmals" Classes="primaer" Content="Erneut versuchen" Click="Nochmals_Click" />
+          <Button Name="Rettung" Classes="sekundaer" Content="Aus einem Backup wiederherstellen"
+                  IsVisible="{Binding Rettung, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  Command="{Binding Rettung.AndereDateiCommand}" />
           <Button Classes="sekundaer" Content="App beenden" Click="Beenden_Click" />
         </WrapPanel>
+        <Border Classes="karte" DataContext="{Binding Rettung}">
+          <Border.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.Or}">
+              <Binding Path="PrueftDatei" />
+              <Binding Path="FragtPasswort" />
+              <Binding Path="Bestaetigung" Converter="{x:Static ObjectConverters.IsNotNull}" />
+              <Binding Path="Wiederherstellungsfehler" Converter="{x:Static ObjectConverters.IsNotNull}" />
+            </MultiBinding>
+          </Border.IsVisible>
+          <a:Wiederherstellungsfeld />
+        </Border>
       </StackPanel>
     </Border>
   </ScrollViewer>

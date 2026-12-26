@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using WrAssistent.App.AnsichtModelle;
 using WrAssistent.Daten;
+using WrAssistent.Deye;
 
 namespace WrAssistent.App.Tests;
 
@@ -246,7 +247,8 @@ public sealed class AnlageModellTests : IDisposable
         var m = _t.Oeffne(anlage);
         m.WenigerModuleCommand.Execute(null);
 
-        new Nachpruefung(_t.Haupt.Dienste.Einstellungen).Bestaetigt(anlage.Id, "batterie");
+        new Nachpruefung(_t.Haupt.Dienste.Einstellungen).Bestaetigt(anlage.Id, m.Schritte.Single(s => s.Id == "batterie"),
+            Auswahl.Berechne(new DeyeModul(), m.Eckdaten), _t.Speicher.Schritte(anlage.Id));
         m.Aktualisiere();
 
         Assert.DoesNotContain("Batterie einstellen", m.Aenderungswarnung);

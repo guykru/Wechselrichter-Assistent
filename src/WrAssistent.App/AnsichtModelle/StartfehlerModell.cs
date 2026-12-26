@@ -6,16 +6,19 @@ namespace WrAssistent.App.AnsichtModelle;
 /// <summary>Die Seite, wenn die App nicht starten kann.</summary>
 public sealed record StartfehlerModell(string Titel, string Text, string Einzelheiten)
 {
-    public static StartfehlerModell Aus(Exception e, string pfad)
+    /// <summary>Nur bei beschädigten Daten: Sonst sind sie noch heil, und ein Backup würde sie ersetzen.</summary>
+    public RettungModell? Rettung { get; init; }
+
+    public static StartfehlerModell Aus(Exception e, string pfad, TimeProvider? uhr = null)
     {
         var (titel, text) = e switch
         {
             DatenbankZuNeu => ("Diese App ist zu alt für deine Daten",
                 "Die Daten stammen aus einer neueren Version. Installiere die neuste Version der App. " +
                 "Deine Daten wurden nicht verändert."),
-            DatenbankUnlesbar => ("Die Daten lassen sich nicht lesen",
+            _ when DatenbankUnlesbar.Trifft(e) => ("Die Daten lassen sich nicht lesen",
                 "Die Datei ist beschädigt oder gehört nicht zu dieser App. Die App hat nichts verändert. " +
-                "Lösche die Datei nicht, vielleicht lassen sich Daten daraus retten."),
+                "Hast du ein Backup, stelle es wieder her. Lösche die Datei nicht, vielleicht lassen sich Daten daraus retten."),
             DatenbankOhneWal => ("Die Daten liegen am falschen Ort",
                 "Der Ordner mit den Daten muss auf einem lokalen Laufwerk liegen, nicht auf einem Netzlaufwerk."),
             WiederherstellungFehler => ("Das Wiederherstellen ist noch nicht abgeschlossen", e.Message),
@@ -29,6 +32,11 @@ public sealed record StartfehlerModell(string Titel, string Text, string Einzelh
                 "Beim Öffnen der Daten ist ein Fehler aufgetreten. Schliesse andere Programme, die auf den " +
                 "Ordner zugreifen, und versuche es noch einmal."),
         };
-        return new StartfehlerModell(titel, text, $"Datei: {pfad}\n{e.Message}");
+        return new StartfehlerModell(titel, text, $"Datei: {pfad}\n{e.Message}")
+        {
+            Rettung = DatenbankUnlesbar.Trifft(e)
+                ? new RettungModell(Path.GetDirectoryName(Path.GetFullPath(pfad))!, uhr ?? TimeProvider.System)
+                : null,
+        };
     }
 }

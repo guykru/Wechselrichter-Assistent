@@ -140,8 +140,20 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     public void OeffneAnlage(Guid id, string reiterId = ReiterId.Anlage) =>
         Verlasse(anlageBleibt: false, () => ZeigeAnlage(id, reiterId));
 
-    public void OeffneReiter(string id) =>
+    public void OeffneReiter(string id)
+    {
+        UebernimmEingaben();
+        if (Gewaehlt is { Speicherfehler: not null } anlage && Inhalt == anlage)
+        {
+            // Die anderen Seiten dürfen nicht mit Eckdaten rechnen, die nirgends stehen.
+            Frage("Ohne die letzte Änderung weiter?",
+                "Die letzte Änderung liess sich nicht speichern. Gehst du weiter, gilt wieder, was gespeichert ist.",
+                "Ohne Änderung weiter", () => ZeigeAnlage(anlage.Id, id), "Zurück zur Eingabe");
+            return;
+        }
+
         Verlasse(anlageBleibt: true, () => Versuche(() => ZeigeReiter(id)));
+    }
 
     [RelayCommand]
     public void NeueAnlage() => LegeAn("Neue Anlage", Anlagenart.Neu);
@@ -207,15 +219,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
         }
 
         Dienste.Anlagen.Loesche(id);
-        try
-        {
-            new Nachpruefung(Dienste.Einstellungen).Vergiss(id);
-        }
-        catch (JsonException)
-        {
-            // Zu einer gelöschten Anlage liest das niemand mehr.
-        }
-
+        new Nachpruefung(Dienste.Einstellungen).Vergiss(id);
         Dienste.Eckdatenwechsel.Vergiss(id);
         Dienste.Entscheide.Vergiss(id);
         ZeigeBereich(BereichId.Anlagen);
@@ -333,7 +337,12 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     private void LadeAnlagen() => Anlagen =
     [
         .. Dienste.Anlagen.Alle().Select(a =>
-            new Anlagenzeile(this, a, Auswahl.Schritte(Dienste.Modul, a.Eckdaten), Dienste.Anlagen.Schritte(a.Id))),
+        {
+            var schritte = Auswahl.Schritte(Dienste.Modul, a.Eckdaten);
+            var staende = Dienste.Anlagen.Schritte(a.Id);
+            return new Anlagenzeile(this, a, schritte, staende, new Nachpruefung(Dienste.Einstellungen)
+                .Betroffen(a.Id, schritte, Auswahl.Berechne(Dienste.Modul, a.Eckdaten), staende));
+        }),
     ];
 
     private void Versuche(Action aktion)

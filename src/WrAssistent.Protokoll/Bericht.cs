@@ -197,7 +197,7 @@ internal sealed class Bericht
 
         if (_daten.Art == Berichtsart.Einrichtung)
             punkte.AddRange(_daten.Schritte.Where(s => s.Nachpruefen).Select(s =>
-                $"Nochmals prüfen: {Schrittname(s.Schritt)}. Seit der Bestätigung haben sich die Eckdaten geändert."));
+                $"Nochmals prüfen: {Schrittname(s.Schritt)}. Seit der Bestätigung haben sich die Sollwerte geändert."));
 
         // Im Prüfbericht in der Reihenfolge der Stufen, sonst in der Reihenfolge der Tabelle.
         var abweichend = Zeilen().SelectMany(g => g.Werte).Where(Weicht)
@@ -583,8 +583,10 @@ internal sealed class Bericht
     private SchrittMitStand? SchrittZu(string schrittId) =>
         _daten.Schritte.FirstOrDefault(s => s.Schritt.Id == schrittId);
 
+    // Nur die Einrichtung nimmt Fotos zu einem Schritt auf. Bei einer bestehenden Anlage fehlt keines.
     private bool OhneFoto(SchrittMitStand s) =>
-        s.Schritt.Sicherheitsrelevant
+        _daten.Art == Berichtsart.Einrichtung
+        && s.Schritt.Sicherheitsrelevant
         && !_fotos.Any(f => f.Foto.SchrittId == s.Schritt.Id && f.Bild.Daten is not null);
 
     private static string Schrittname(Schritt s) => $"Schritt {s.Nr}: {s.Titel}";

@@ -7,6 +7,11 @@ public class Einstellungen(Datenbank db)
         t.Wert("SELECT wert FROM einstellungen WHERE schluessel = $schluessel", ("$schluessel", schluessel))
             as string);
 
+    /// <summary>Alle Einstellungen, nach Schlüssel sortiert.</summary>
+    public IReadOnlyList<KeyValuePair<string, string>> Alle() => db.Transaktion(t =>
+        t.Lies(z => KeyValuePair.Create(z.GetString(0), z.GetString(1)),
+            "SELECT schluessel, wert FROM einstellungen ORDER BY schluessel"));
+
     public void Setze(string schluessel, string wert) => db.Transaktion(t =>
         t.Fuehre(
             "INSERT INTO einstellungen (schluessel, wert) VALUES ($schluessel, $wert) " +

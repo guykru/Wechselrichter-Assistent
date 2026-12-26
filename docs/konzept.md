@@ -102,7 +102,7 @@ Gewählt ist C#/.NET mit Avalonia, weil die App jahrelang mit wenig Pflege laufe
 
 - Die Datenbank ist eine lokale SQLite-Datei. Sie liegt nie direkt in einem OneDrive-Ordner, nur die Backups dürfen dorthin.
 - Backups laufen täglich beim Betrieb der App und per Knopf. Sie sind mit einem eigenen Passwort verschlüsselt.
-- Die letzten 30 Backups bleiben erhalten, jedes wird nach dem Schreiben geprüft.
+- Die letzten 30 Backups und das letzte von jedem Monat bleiben erhalten. Backups mit mehr Anlagen als das neue löscht die App nicht. Jedes wird nach dem Schreiben geprüft.
 - Vor dem Wiederherstellen sichert die App den aktuellen Stand.
 - Ab Etappe 2 sichert sie die ausgelesenen Gerätewerte, ab Etappe 3 zwingend vor jeder Änderung.
 

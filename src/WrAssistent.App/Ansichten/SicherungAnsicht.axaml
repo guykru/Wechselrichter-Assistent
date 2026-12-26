@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="using:WrAssistent.App.Ansichten"
              xmlns:m="using:WrAssistent.App.AnsichtModelle"
              x:Class="WrAssistent.App.Ansichten.SicherungAnsicht"
              x:DataType="m:SicherungModell">
@@ -47,7 +48,7 @@
                     Command="{Binding WaehleOrdnerCommand}" />
           </StackPanel>
           <TextBlock Classes="neben"
-                     Text="Ein USB-Stick, ein NAS oder OneDrive. Die letzten 30 Backups bleiben erhalten." />
+                     Text="Ein USB-Stick, ein NAS oder OneDrive. Die letzten 30 Backups bleiben erhalten, dazu das letzte von jedem Monat." />
           <Border Classes="hinweis" IsVisible="{Binding Laufwerkwarnung, Converter={x:Static ObjectConverters.IsNotNull}}">
             <TextBlock Classes="text" Text="{Binding Laufwerkwarnung}" />
           </Border>
@@ -96,34 +97,7 @@
           <TextBlock Classes="titel-karte" Text="Frühere Stände" AutomationProperties.HeadingLevel="2" />
 
           <!-- Steht über der Liste, damit die Rückfrage auch bei 30 Einträgen sichtbar ist. -->
-          <TextBlock Classes="text" Text="Die Sicherung wird geöffnet und geprüft …" IsVisible="{Binding PrueftDatei}"
-                     AutomationProperties.LiveSetting="Polite" />
-          <Border Classes="warnung" IsVisible="{Binding Wiederherstellungsfehler, Converter={x:Static ObjectConverters.IsNotNull}}"
-                  AutomationProperties.LiveSetting="Assertive">
-            <TextBlock Classes="text" Text="{Binding Wiederherstellungsfehler}" />
-          </Border>
-          <StackPanel Spacing="6" IsVisible="{Binding FragtPasswort}">
-            <TextBlock Classes="feld" Text="Passwort dieser Sicherung" />
-            <TextBox Name="Dateipasswort" Text="{Binding Dateipasswort}" PasswordChar="●"
-                     AutomationProperties.Name="Passwort dieser Sicherung" />
-            <WrapPanel ItemSpacing="10" LineSpacing="10" Margin="0,8,0,0">
-              <Button Classes="primaer" Content="Sicherung öffnen" Command="{Binding DateipasswortPruefenCommand}" />
-              <Button Classes="sekundaer" Content="Abbrechen" Command="{Binding AbbrechenCommand}" />
-            </WrapPanel>
-          </StackPanel>
-          <Border Name="Rueckfrage" Classes="warnung" DataContext="{Binding Bestaetigung}"
-                  IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}"
-                  AutomationProperties.LiveSetting="Assertive">
-            <StackPanel Spacing="12">
-              <TextBlock Classes="feld" FontWeight="Bold" Text="{Binding Titel}" />
-              <TextBlock Classes="text" Text="{Binding Text}" />
-              <WrapPanel ItemSpacing="10" LineSpacing="10"
-                         DataContext="{Binding $parent[UserControl].((m:SicherungModell)DataContext)}">
-                <Button Classes="primaer" Content="Stand wiederherstellen" Command="{Binding BestaetigenCommand}" />
-                <Button Classes="sekundaer" Content="Abbrechen" Command="{Binding AbbrechenCommand}" />
-              </WrapPanel>
-            </StackPanel>
-          </Border>
+          <a:Wiederherstellungsfeld DataContext="{Binding}" />
 
           <TextBlock Classes="neben" Text="{Binding Dateihinweis}" IsVisible="{Binding HatKeineDateien}" />
           <StackPanel IsVisible="{Binding !HatKeineDateien}">
