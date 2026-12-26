@@ -68,7 +68,6 @@ public class IstwertleserTests
     [InlineData(142, 7, "arbeitsmodus")]
     [InlineData(98, 0, "batterie.typ")]
     [InlineData(130, 2, "netzladung.aktiv")]
-    [InlineData(141, 3, "lastzuerst")]
     public void Unbekannter_Rohwert(int register, int roh, string id)
     {
         var r = Beispiel.Lv15();
@@ -149,12 +148,61 @@ public class IstwertleserTests
         Assert.Contains("signalinsel", karte.VonHand);
     }
 
+    // ha-solarman nennt 0 und 1, das Protokoll V100 von Deye 2 und 3. In beiden steht Bit 0 für Load First.
+    [Theory]
+    [InlineData(0, "aus")]
+    [InlineData(1, "ein")]
+    [InlineData(2, "aus")]
+    [InlineData(3, "ein")]
+    [InlineData(0x0107, "ein")]
+    public void Last_zuerst_nach_beiden_Quellen(int roh, string erwartet)
+    {
+        var r = Beispiel.Lv15();
+        r[141] = (ushort)roh;
+
+        Assert.Equal(erwartet, Einer(r, "lastzuerst").Wert);
+    }
+
+    // Neuere Hochvolt-Firmware packt laut ha-solarman #1202 zwei Ladestände in ein Register. Statt eines
+    // falschen Werts zeigt die App dann keinen.
+    [Theory]
+    [InlineData("nutzungszeiten.soc", 166)]
+    [InlineData("batterie.schwach", 117)]
+    public void Ueber_hundert_Prozent_ist_nicht_deutbar(string id, int register)
+    {
+        var r = Beispiel.Lv15();
+        r[(ushort)register] = 50 << 8 | 20;
+
+        var wert = Einer(r, id);
+
+        Assert.Equal((Lesestand.NichtDeutbar, null), (wert.Stand, wert.Wert));
+    }
+
+    // Am Display verglichen wird immer an einem bestimmten Modell. Für die anderen beweist das nichts.
+    [Theory]
+    [InlineData("lv-15", RegelStatus.Bestaetigt)]
+    [InlineData("lv-12", RegelStatus.Offen)]
+    public void Bestaetigt_nur_fuer_das_verglichene_Modell(string modell, RegelStatus erwartet)
+    {
+        var eintrag = Registerkarte.Eingebettet.Register.Single(e => e.Id == "batterie.kapazitaet") with
+        {
+            BestaetigtFuer = new Dictionary<string, Quelle> { ["lv-15"] = new("Vergleich am Display", "Test") },
+        };
+        var leser = new Istwertleser(new Registerkarte("Test", [eintrag], []));
+
+        var wert = Assert.Single(leser.Deute(new Geraet(Batterieart.Niedervolt, 15, modell, "", ""), Beispiel.Lv15()));
+
+        Assert.Equal(erwartet, wert.Status);
+    }
+
     [Fact]
-    public void Jedes_Register_hat_eine_Quelle_und_ist_noch_offen() =>
+    public void Jedes_Register_hat_eine_Quelle_und_ist_nur_am_15_kW_Geraet_bestaetigt() =>
         Assert.All(Registerkarte.Eingebettet.Register, e =>
         {
             Assert.NotEmpty(e.Quelle.Dokument);
             Assert.NotEmpty(e.Quelle.Stelle);
-            Assert.Equal(RegelStatus.Offen, e.Bestaetigung);
+            // Ob das Gerät bei «lastzuerst» etwas Deutbares gemeldet hat, zeigt erst der Testbericht.
+            Assert.All(Regeln.Modelle, m => Assert.Equal(m.Id == "lv-15" && e.Id != "lastzuerst" ? RegelStatus.Bestaetigt : RegelStatus.Offen,
+                e.Bestaetigung(m.Id)));
         });
 }
