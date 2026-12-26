@@ -1,0 +1,86 @@
+# Installation
+
+Der Wechselrichter-Assistent läuft auf Windows 11 (64 Bit). Administratorrechte und Internet braucht es nicht, die Laufzeit von .NET ist dabei.
+
+## Installieren
+
+1. `Wechselrichter-Assistent-Setup-1.0.0.exe` doppelklicken.
+2. Windows zeigt «Der Computer wurde durch Windows geschützt», denn die Datei ist nicht signiert. Auf «Weitere Informationen» klicken, dann auf «Trotzdem ausführen». Mach das nur, wenn du die Datei selbst aus der vereinbarten Quelle hast.
+3. Auf Wunsch «Symbol auf dem Desktop anlegen» ankreuzen, «Weiter», dann «Installieren».
+4. Danach steht die App im Startmenü unter «Wechselrichter-Assistent».
+
+Fehlt «Trotzdem ausführen», verbietet eine Richtlinie des Rechners unsignierte Programme. Dann hilft nur, wer den Rechner verwaltet.
+
+| Was | Wo |
+| --- | --- |
+| Programm | `%LOCALAPPDATA%\Programs\Wechselrichter-Assistent` |
+| Anlagen und Fotos | `%LOCALAPPDATA%\Wechselrichter-Assistent` |
+| Backups | der Ordner, den du in der App wählst |
+| Lizenzen Dritter | im Programmordner unter `Lizenzen` |
+
+Einen Pfad mit `%LOCALAPPDATA%` öffnest du, indem du ihn in die Adresszeile des Explorers einfügst. Jedes Windows-Konto hat eigene Anlagen.
+
+## Erster Start
+
+Richte zuerst das Backup ein, sonst liegen deine Anlagen nur auf diesem Laptop.
+
+1. In der Kopfzeile «Backup» öffnen.
+2. Zielordner wählen: ein USB-Stick, ein NAS oder ein OneDrive-Ordner. Ein gewöhnlicher Ordner auf demselben Laufwerk hilft nicht, wenn der Laptop kaputtgeht.
+3. Passwort mit mindestens 10 Zeichen festlegen, am besten ein ganzer Satz.
+4. «Speichern und jetzt sichern».
+
+**Bewahre das Passwort ausserhalb des Laptops auf.** Ohne Passwort lässt sich kein Backup öffnen, und niemand kann es zurückholen. Danach sichert die App täglich, sobald sie läuft, und behält die letzten 30 Backups.
+
+## Update
+
+Den neuen Installer starten, gleich wie beim ersten Mal. Vorher nichts deinstallieren. Anlagen, Fotos und Einstellungen bleiben.
+
+Schliesse die App vorher selbst. Ist sie noch offen, schliesst der Installer sie, und eine angefangene, noch nicht bestätigte Eingabe geht verloren.
+
+Installiere keine ältere Version über eine neuere. Kennt sie die Daten nicht, öffnet sie sie nicht, verändert aber auch nichts. Dann die neue Version wieder installieren.
+
+## Deinstallieren
+
+Die App schliessen, dann in Windows unter «Einstellungen», «Apps», «Installierte Apps» den «Wechselrichter-Assistenten» deinstallieren.
+
+Anlagen, Fotos und Backups bleiben. Installierst du die App wieder, sind die Anlagen wieder da. Willst du auch die Daten löschen, etwa bevor du den Laptop weitergibst, lösche danach `%LOCALAPPDATA%\Wechselrichter-Assistent` von Hand. Das lässt sich nicht rückgängig machen, prüfe also zuerst, ob ein aktuelles Backup da ist.
+
+## Auf einen zweiten Rechner umziehen
+
+1. Auf dem alten Rechner unter «Backup» jetzt sichern.
+2. Die neuste Datei `wra-….wrsicherung` auf den neuen Rechner bringen, etwa mit dem USB-Stick.
+3. Auf dem neuen Rechner die App installieren und «Backup» öffnen.
+4. Unter «Frühere Stände» «Andere Datei wählen», die Datei auswählen, das Backup-Passwort eingeben und «Sicherung öffnen».
+5. Anzahl Anlagen prüfen, dann «Stand wiederherstellen».
+6. Zielordner und Passwort auch auf dem neuen Rechner einrichten.
+
+Wiederherstellen ersetzt alles, was auf dem neuen Rechner schon erfasst ist. Vom vorherigen Stand bleibt eine Kopie im Datenordner. Zwei Rechner gleichen sich nicht ab: Arbeite danach nur noch auf einem weiter.
+
+## Prüfen, ob alles vollständig ist
+
+Der Selbsttest prüft Regeln, Schriften, Bilder, Datenbank, PDF und Sicherung. Er arbeitet in einem eigenen Ordner und rührt deine Daten nicht an. In PowerShell:
+
+```powershell
+$app = "$env:LOCALAPPDATA\Programs\Wechselrichter-Assistent\WrAssistent.App.exe"
+Start-Process $app -ArgumentList '--selbsttest', "`"$env:TEMP\selbsttest.log`"" -Wait
+Get-Content "$env:TEMP\selbsttest.log" -Encoding utf8
+```
+
+Am Schluss steht «Selbsttest bestanden».
+
+## Checkliste für die Abnahme
+
+- [ ] Installiert ohne Administratorrechte, die App startet aus dem Startmenü.
+- [ ] Der Selbsttest ist bestanden.
+- [ ] Backup eingerichtet, das Passwort ist ausserhalb des Laptops notiert.
+- [ ] Eine Anlage erfasst, mindestens einen Schritt bestätigt und ein Foto angefügt.
+- [ ] App geschlossen und neu gestartet: Es geht beim gleichen Schritt weiter.
+- [ ] Protokoll als PDF erstellt und geöffnet, Werte und Foto stimmen.
+- [ ] Backup von Hand ausgelöst und auf einem zweiten Rechner wiederhergestellt, Anlage und Foto sind da.
+- [ ] Installer nochmals ausgeführt: Die Anlagen sind noch da.
+
+## Installer bauen
+
+Jeder Push auf `etappe-1`, der den Code betrifft, baut und prüft den Installer im Lauf «Installer» auf GitHub. Von Hand geht es unter Windows mit PowerShell 7, dem .NET-SDK und Inno Setup 6: `installer/baue.ps1`.
+
+Kommt ein Paket dazu oder ändert sich eine Version, bricht der Bau ab, bis Version und Lizenz in `installer/lizenzen/verzeichnis.json` geprüft und eingetragen sind.

@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="WrAssistent.App.Hauptfenster"
         Classes="seite"
+        Icon="/Symbol/symbol.ico"
         Title="Wechselrichter-Assistent"
         Width="1360" Height="900"
         MinWidth="800" MinHeight="500"
