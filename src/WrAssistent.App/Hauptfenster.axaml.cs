@@ -70,6 +70,11 @@ public partial class Hauptfenster : Window
     private void Starte()
     {
         DataContext = _starte!();
+        if (DataContext is HauptModell haupt)
+        {
+            haupt.Dialoge ??= new Dateidialoge(this);
+        }
+
         Content = DataContext is HauptModell
             ? new HauptAnsicht()
             : new StartfehlerAnsicht { NochmalsVersuchen = Starte, Beenden = Close };

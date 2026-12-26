@@ -32,6 +32,8 @@ public sealed class Testumgebung : IDisposable
 
     public string Pfad => Path.Combine(_ordner, "daten.db");
 
+    public string Ordner => _ordner;
+
     public HauptModell Haupt { get; private set; }
 
     public AnlagenSpeicher Speicher => Haupt.Dienste.Anlagen;

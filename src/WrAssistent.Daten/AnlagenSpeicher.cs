@@ -87,6 +87,11 @@ public class AnlagenSpeicher(Datenbank db)
         ("$anlage", Text(w.AnlageId)), ("$sollwert", w.SollwertId), ("$wert", w.Wert), ("$zeit", Text(w.Zeit)),
         ("$herkunft", w.Herkunft.ToString()));
 
+    /// <summary>Der Wert gilt wieder als nicht abgelesen. Fehlt er schon, geschieht nichts.</summary>
+    public void LoescheIstwert(Guid anlageId, string sollwertId) => Schreibe(
+        "DELETE FROM istwerte WHERE anlage_id = $anlage AND sollwert_id = $sollwert",
+        ("$anlage", Text(anlageId)), ("$sollwert", sollwertId));
+
     public IReadOnlyList<Istwert> Istwerte(Guid anlageId) => Lies(
         z => new Istwert(anlageId, z.GetString(0), z.GetString(1), Zeit(z.GetString(2)),
             Enum.Parse<Herkunft>(z.GetString(3))),

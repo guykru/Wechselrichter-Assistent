@@ -54,7 +54,7 @@ public sealed class HauptModellTests : IDisposable
         t.Oeffne(anlage);
         Testumgebung.Ruhe();
 
-        Assert.Equal(["Anlage"], t.Haupt.Reiter.Select(r => r.Name));
+        Assert.Equal(["Anlage", "Prüfung"], t.Haupt.Reiter.Select(r => r.Name));
         Assert.DoesNotContain(fenster.Sichtbar<Button>(), b => b.Name == "Weiter");
     }
 

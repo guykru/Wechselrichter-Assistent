@@ -46,6 +46,9 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
 
     public Ansichtsregister Register { get; }
 
+    /// <summary>Dateiauswahl, setzt das Fenster. Ohne Fenster gibt es keine.</summary>
+    public IDateidialoge? Dialoge { get; set; }
+
     public IReadOnlyList<NavigationsEintrag> Bereiche { get; }
 
     /// <summary>Die Ansichten zur gewählten Anlage.</summary>
@@ -165,6 +168,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
 
         Dienste.Anlagen.Loesche(id);
         new Nachpruefung(Dienste.Einstellungen).Vergiss(id);
+        new Pruefentscheide(Dienste.Anlagen, Dienste.Einstellungen).Vergiss(id);
         ZeigeBereich(BereichId.Anlagen);
         Meldung = rest;
     });

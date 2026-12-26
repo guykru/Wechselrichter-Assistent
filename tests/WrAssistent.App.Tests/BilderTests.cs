@@ -19,6 +19,7 @@ public sealed class BilderTests
                  {
                      "start", "leer", "anlage", "anlage-offen", "anlage-warnung", "neu", "hochvolt", "unbekannt",
                      "loeschen", "startfehler", "fokus-knopf", "fokus-feld",
+                     "pruefung", "pruefung-leer", "pruefung-ordnung",
                  })
         {
             faelle.Add(name, 1360, 900);
@@ -110,6 +111,9 @@ public sealed class BilderTests
                 }
 
                 return mitFokus;
+            case "pruefung" or "pruefung-leer" or "pruefung-ordnung":
+                PruefungTests.Bereite(t, name);
+                break;
             case "startfehler":
                 var fehler = new Hauptfenster(() => StartfehlerModell.Aus(
                     new DatenbankUnlesbar("Die Datei «daten.db» ist keine lesbare Datenbank."), @"C:\Daten\daten.db"))
