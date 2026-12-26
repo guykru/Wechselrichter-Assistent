@@ -312,6 +312,199 @@ public sealed class ProtokollTests : IDisposable
     }
 
     [Fact]
+    public void Im_Pruefbericht_entscheidet_allein_die_Pruefung()
+    {
+        var d = Daten(art: Berichtsart.Pruefung);
+        d = d with { Ist = [Ist(d, "batterie.ladestrom", "100")] };
+
+        var text = Text(d);
+
+        Assert.DoesNotContain("ABWEICHUNG", text);
+        Assert.DoesNotContain("Abweichung bei", text);
+    }
+
+    [Fact]
+    public void Bei_unbestaetigtem_Sollwert_gibt_es_keine_Abweichung()
+    {
+        var d = MitGrosserBatterie();
+        d = d with { Ist = [Ist(d, "batterie.kapazitaet", "1200")] };
+
+        var text = Text(d);
+
+        Assert.DoesNotContain("ABWEICHUNG", text);
+        Assert.DoesNotContain("Abweichung bei", text);
+        Assert.Contains("Sollwert unbestätigt", text);
+    }
+
+    [Theory]
+    [InlineData(Herkunft.Abgetippt, "offen, von Hand:")]
+    [InlineData(Herkunft.Ausgelesen, "offen, ausgelesen:")]
+    public void Istwert_zu_offenem_Sollwert_nennt_seine_Herkunft(Herkunft herkunft, string erwartet)
+    {
+        var d = MitGrosserBatterie();
+        d = d with { Ist = [Ist(d, "batterie.kapazitaet", "1200", herkunft)] };
+
+        var text = Text(d);
+
+        // Die Zelle bricht um, dazwischen liest PdfPig die Nachbarspalten.
+        Assert.Contains(erwartet, text);
+        Assert.Contains("1200 Ah", text);
+    }
+
+    [Theory]
+    [InlineData("lv-12", "lv-5")]
+    [InlineData("hv-30", "hv-5")]
+    public void Pruefbericht_nennt_den_Inbetriebnahmestrom_nie(string modell, string batterie)
+    {
+        var d = Anlage_(modell, batterie, Berichtsart.Pruefung);
+        const string id = "netzladung.strom.inbetriebnahme";
+        d = d with
+        {
+            Ist = [Ist(d, id, "5")],
+            NichtGeprueft = [id],
+            Entscheidungen = [new(d.Anlage.Id, id, Entscheid.Abgelehnt, "Alter Entscheid")],
+        };
+
+        var text = Text(d);
+
+        Assert.DoesNotContain("Inbetriebnahme", text.Replace("bei der Inbetriebnahme", ""));
+        Assert.DoesNotContain("Alter Entscheid", text);
+    }
+
+    [Theory]
+    [InlineData(Berichtsart.Einrichtung)]
+    [InlineData(Berichtsart.Pruefung)]
+    public void Ohne_Solarleistung_ist_der_Sollwert_offen(Berichtsart art)
+    {
+        var d = Anlage_("lv-12", "lv-5", art, wp: 0);
+        d = d with { Ist = [Ist(d, "solar.max", "9000")] };
+
+        var text = Text(d);
+
+        Assert.DoesNotContain(" 0 Wp", text);
+        Assert.Contains("offen, von Hand:", text);
+        Assert.Contains("Kein Sollwert für Max Solar Power", text);
+        Assert.DoesNotContain("ABWEICHUNG", text);
+    }
+
+    [Theory]
+    [InlineData(Berichtsart.Einrichtung)]
+    [InlineData(Berichtsart.Pruefung)]
+    public void Ueberholte_Ablehnung_wird_nicht_gedruckt(Berichtsart art)
+    {
+        var d = Daten(art: art);
+        d = d with
+        {
+            Ist = [Ist(d, "batterie.ladestrom", "240")],
+            Entscheidungen =
+                [new(d.Anlage.Id, "batterie.ladestrom", Entscheid.Abgelehnt, "Teure Leistungsspitzen")],
+        };
+
+        var text = Text(d);
+
+        Assert.DoesNotContain("Teure Leistungsspitzen", text);
+        Assert.DoesNotContain("Abgelehnt", text);
+    }
+
+    [Fact]
+    public void Kurze_Feldnamen_stehen_hinter_dem_deutschen_Namen()
+    {
+        var text = Text(Daten());
+
+        Assert.Contains("am Gerät: A ", text);
+        Assert.Contains("am Gerät: Batt ", text);
+        Assert.Contains("Netzladestrom bei Inbetriebnahme (A)", Text(Daten("lv-15")));
+    }
+
+    [Fact]
+    public void Felder_ohne_Sollwert_heissen_so()
+    {
+        var text = Text(Daten());
+
+        Assert.Contains("Lock out all changes kein Sollwert – – ohne Sollwert", text);
+    }
+
+    [Fact]
+    public void Ein_Schritt_wird_nicht_ueber_zwei_Seiten_verteilt()
+    {
+        for (var verschoben = 0; verschoben <= 10; verschoben++)
+        {
+            var d = Daten();
+            d = d with
+            {
+                Schritte = [.. d.Schritte.Select((s, i) =>
+                    i < verschoben ? s with { Stand = Schrittstand.Spaeter } : s)],
+            };
+
+            using var pdf = PdfDocument.Open(Pdf(d));
+            foreach (var seite in pdf.GetPages())
+            {
+                var text = string.Join(' ', seite.GetWords().Select(w => w.Text));
+                const string kopf = "Einstellung Soll Ist Quelle Status ";
+                var stelle = text.IndexOf(kopf, StringComparison.Ordinal);
+                if (stelle >= 0)
+                    Assert.StartsWith("Schritt ", text[(stelle + kopf.Length)..]);
+            }
+        }
+    }
+
+    [Fact]
+    public void Pruefbericht_ordnet_nach_Stufe_und_nennt_sie_oben()
+    {
+        var d = Daten(art: Berichtsart.Pruefung);
+        d = d with
+        {
+            Vorschlaege =
+            [
+                new("batterie.ladestrom", Stufe.Optimierung, "100", "240", "G", "W", "M"),
+                new("batterie.schwach", Stufe.Fehler, "30", "10", "G", "W", "M"),
+                new("netzcode", Stufe.Sicherheit, "x", "EN50549_1_Switzerland", "G", "W", "M"),
+            ],
+        };
+
+        var text = Text(d);
+
+        int Stelle(string gesucht) => text.IndexOf(gesucht, StringComparison.Ordinal);
+        var sicherheit = Stelle("Sicherheit: Abweichung bei Grid Mode");
+        var fehler = Stelle("Fehler: Abweichung bei Low Batt");
+        var optimierung = Stelle("Optimierung: Abweichung bei Max A Charge");
+        Assert.True(sicherheit >= 0 && sicherheit < fehler && fehler < optimierung, text);
+        Assert.True(Stelle("Stufe: Sicherheit") < Stelle("Stufe: Fehler"));
+        Assert.True(Stelle("Stufe: Fehler") < Stelle("Stufe: Optimierung"));
+    }
+
+    [Theory]
+    [InlineData(Berichtsart.Einrichtung)]
+    [InlineData(Berichtsart.Pruefung)]
+    public void Jede_Kennung_hat_einen_lesbaren_Namen(Berichtsart art)
+    {
+        var d = Daten(art: art);
+        d = d with
+        {
+            NichtGeprueft = [.. Regelleser.LadeEingebettet().Regeln.Select(r => r.Id),
+                "generator", "mikro-inverter", "sperre"],
+        };
+
+        Assert.DoesNotContain("Weiterer Wert", Text(d));
+    }
+
+    private static ProtokollDaten MitGrosserBatterie() => Anlage_("lv-12", "lv-16", Berichtsart.Einrichtung);
+
+    private static ProtokollDaten Anlage_(string modell, string batterie, Berichtsart art, int wp = 9800)
+    {
+        var eck = new Eckdaten(modell, batterie, 4, wp, 0.92m, false, false);
+        var d = Daten(art: art);
+        return d with
+        {
+            Anlage = d.Anlage with { Eckdaten = eck },
+            Soll = Modul.Berechne(eck),
+            Schritte = [.. Modul.Schritte(eck).Select(s => new SchrittMitStand(s, Schrittstand.Erledigt))],
+            Modell = Modul.Modelle.First(m => m.Id == modell),
+            Batterie = Modul.Batterien.First(b => b.Id == batterie),
+        };
+    }
+
+    [Fact]
     public void Dateiname() =>
         Assert.Equal("Protokoll_Haus-A-B-Süd_2026-12-26.pdf",
             ProtokollErsteller.Dateiname(Daten(name: "Haus A/B: Süd")));

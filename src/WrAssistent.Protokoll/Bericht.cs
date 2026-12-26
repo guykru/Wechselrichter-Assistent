@@ -14,6 +14,7 @@ internal sealed class Bericht
     private const string Betriebsstrom = "netzladung.strom.betrieb";
     private const string Inbetriebnahmestrom = "netzladung.strom.inbetriebnahme";
     private const string Abweichung = "ABWEICHUNG";
+    private const string Solarleistung = "solar.max";
     private const char Geschuetzt = '\u00A0';
 
     private static readonly Color Blau = new(36, 64, 214);
@@ -38,7 +39,7 @@ internal sealed class Bericht
 
     public Bericht(ProtokollDaten daten)
     {
-        _daten = daten;
+        _daten = daten = Bereinigt(daten);
         _soll = daten.Soll.Werte.ToDictionary(w => w.Id, StringComparer.Ordinal);
         _ist = daten.Ist.ToDictionary(w => w.SollwertId, StringComparer.Ordinal);
         _entscheidungen = daten.Entscheidungen.ToDictionary(e => e.SollwertId, StringComparer.Ordinal);
@@ -51,6 +52,35 @@ internal sealed class Bericht
             .Select(f => (f, Fotobild.Lade(f, pfade.GetValueOrDefault(f.Id))))];
 
         _seite = _dokument.AddSection();
+    }
+
+    // Was nicht in den Bericht gehört, fällt hier weg, so zeigt es kein Abschnitt.
+    private static ProtokollDaten Bereinigt(ProtokollDaten d)
+    {
+        // Ohne Solarleistung ist die 0 kein Sollwert, sondern eine fehlende Angabe.
+        if (d.Anlage.Eckdaten.Wp == 0)
+            d = d with
+            {
+                Soll = d.Soll with
+                {
+                    Werte = [.. d.Soll.Werte.Select(w =>
+                        w.Id == Solarleistung ? w with { Wert = null, Status = RegelStatus.Offen } : w)],
+                },
+            };
+
+        // An einer bestehenden Anlage gibt es den Strom der Inbetriebnahme nicht.
+        if (d.Art == Berichtsart.Pruefung)
+            d = d with
+            {
+                Soll = d.Soll with { Werte = [.. d.Soll.Werte.Where(w => w.Id != Inbetriebnahmestrom)] },
+                Ist = [.. d.Ist.Where(w => w.SollwertId != Inbetriebnahmestrom)],
+                Entscheidungen = [.. d.Entscheidungen.Where(e => e.SollwertId != Inbetriebnahmestrom)],
+                Vorschlaege = [.. d.Vorschlaege.Where(v => v.SollwertId != Inbetriebnahmestrom)],
+                NichtGeprueft = [.. d.NichtGeprueft.Where(id => id != Inbetriebnahmestrom)],
+            };
+
+        // OrderBy ist stabil: Innerhalb einer Stufe bleibt die übergebene Reihenfolge.
+        return d with { Vorschlaege = [.. d.Vorschlaege.OrderBy(v => v.Stufe)] };
     }
 
     private string Titel => _daten.Art == Berichtsart.Pruefung ? "Prüfbericht" : "Einstellprotokoll";
@@ -161,14 +191,20 @@ internal sealed class Bericht
         punkte.AddRange(_daten.Schritte.Where(OhneFoto)
             .Select(s => $"Foto fehlt: {Schrittname(s.Schritt)} (sicherheitsrelevant)"));
 
-        foreach (var wert in Zeilen().SelectMany(g => g.Werte).Where(Weicht))
+        // Im Prüfbericht in der Reihenfolge der Stufen, sonst in der Reihenfolge der Tabelle.
+        var abweichend = Zeilen().SelectMany(g => g.Werte).Where(Weicht)
+            .OrderBy(id => _vorschlaege.TryGetValue(id, out var v) ? (int)v.Stufe : int.MaxValue);
+        foreach (var id in abweichend)
         {
-            var soll = _soll[wert];
-            var begruendet = _entscheidungen.GetValueOrDefault(wert) is { Entscheid: Entscheid.Abgelehnt }
+            var vorschlag = _daten.Art == Berichtsart.Pruefung ? _vorschlaege[id] : null;
+            var einheit = _soll.GetValueOrDefault(id)?.Einheit;
+            var stufe = vorschlag is null ? "" : $"{Stufenname(vorschlag.Stufe)}: ";
+            var begruendet = _entscheidungen.GetValueOrDefault(id) is { Entscheid: Entscheid.Abgelehnt }
                 ? " Begründet, siehe unten."
                 : "";
-            punkte.Add($"Abweichung bei {Name(wert)}: Ist {MitEinheit(_ist[wert].Wert, soll.Einheit)}, " +
-                $"Soll {MitEinheit(soll.Wert!, soll.Einheit)}.{begruendet}");
+            punkte.Add($"{stufe}Abweichung bei {Name(id)}: " +
+                $"Ist {MitEinheit(vorschlag?.Ist ?? _ist[id].Wert, einheit)}, " +
+                $"Soll {MitEinheit(vorschlag?.Soll ?? _soll[id].Wert!, einheit)}.{begruendet}");
         }
 
         punkte.AddRange(_daten.Schritte.Where(s => s.Stand == Schrittstand.Spaeter)
@@ -244,8 +280,8 @@ internal sealed class Bericht
             }
         }
 
-        // An einer bestehenden Anlage wird der Strom der Inbetriebnahme nicht geprüft.
-        if (_daten.Art == Berichtsart.Pruefung && !_ist.ContainsKey(Inbetriebnahmestrom))
+        // Das Feld bleibt am Gerät dasselbe, die Zeile der Inbetriebnahme entfällt in der Prüfung.
+        if (_daten.Art == Berichtsart.Pruefung)
             foreach (var (_, werte) in gruppen)
                 werte.Remove(Inbetriebnahmestrom);
 
@@ -287,8 +323,9 @@ internal sealed class Bericht
         foreach (var (schritt, werte) in Zeilen())
         {
             var gruppe = Gruppenzeile(tabelle, schritt);
-            // Die Überschrift eines Schritts bleibt bei seiner ersten Zeile.
-            gruppe.KeepWith = Math.Min(1, werte.Count);
+            // Ein Schritt bleibt ganz auf einer Seite. «Weitere Werte» kann länger als eine Seite sein,
+            // dort bleibt nur die Überschrift bei der ersten Zeile.
+            gruppe.KeepWith = schritt is null ? Math.Min(1, werte.Count) : werte.Count;
             foreach (var id in werte)
                 Wertzeile(tabelle, id);
         }
@@ -341,9 +378,13 @@ internal sealed class Bericht
         feld ??= id == Betriebsstrom
             ? _daten.Schritte.SelectMany(s => s.Schritt.Felder).FirstOrDefault(f => f.SollwertId == Inbetriebnahmestrom)
             : null;
-        Absatz(zeile.Cells[0].AddParagraph(), feld?.Name ?? Bezeichnungen.Erklaerung(id)).Format.Font.Bold = true;
-        if (feld is not null)
-            Klein(zeile.Cells[0], Bezeichnungen.Erklaerung(id));
+        var erklaerung = Bezeichnungen.Erklaerung(id);
+        var (gross, klein) = feld is null ? (erklaerung, null)
+            : Bezeichnungen.IstKurz(feld.Name) ? (erklaerung, $"am Gerät: {feld.Name}")
+            : (feld.Name, erklaerung);
+        Absatz(zeile.Cells[0].AddParagraph(), gross).Format.Font.Bold = true;
+        if (klein is not null)
+            Klein(zeile.Cells[0], klein);
 
         Absatz(zeile.Cells[1].AddParagraph(), soll is null ? "kein Sollwert"
             : soll.Wert is null ? "offen"
@@ -353,7 +394,7 @@ internal sealed class Bericht
 
         if (ist is null)
             Absatz(zeile.Cells[2].AddParagraph(), "–");
-        else if (soll is { Wert: null })
+        else if (soll is { Status: RegelStatus.Offen })
             Absatz(zeile.Cells[2].AddParagraph(), $"offen, {Herkunftstext(ist)}: {MitEinheit(ist.Wert, soll.Einheit)}");
         else
         {
@@ -367,7 +408,9 @@ internal sealed class Bericht
         else
             Absatz(zeile.Cells[3].AddParagraph(), "–");
 
-        var status = ist is null ? "nicht bestätigt"
+        // Felder wie die Änderungssperre haben nie einen Sollwert, da gibt es nichts zu bestätigen.
+        var status = soll is null && feld is not null ? "ohne Sollwert"
+            : ist is null ? "nicht bestätigt"
             : soll is null ? "eingetragen"
             : soll.Wert is null ? "offen"
             : weicht ? Abweichung
@@ -387,19 +430,29 @@ internal sealed class Bericht
         }
     }
 
-    // Die Prüfung hat das letzte Wort. Sonst zählt der eigene Vergleich, ausser der Wert
-    // gilt als nicht geprüft oder es gibt keinen Sollwert.
+    // Im Prüfbericht entscheidet allein die Prüfung. In der Einrichtung zählt der eigene Vergleich,
+    // aber nur gegen einen bestätigten Sollwert.
     private bool Weicht(string id) =>
-        _soll.GetValueOrDefault(id) is { Wert: not null } soll
+        _daten.Art == Berichtsart.Pruefung
+            ? _vorschlaege.ContainsKey(id)
+            : _soll.GetValueOrDefault(id) is { Wert: not null, Status: RegelStatus.Bestaetigt } soll
+                && _ist.TryGetValue(id, out var ist)
+                && !_nichtGeprueft.Contains(id)
+                && !Vergleich.Gleich(soll, ist.Wert);
+
+    // Abgelehnt und noch gültig: Entspricht der Wert inzwischen dem Sollwert, ist der Entscheid überholt.
+    private IEnumerable<Entscheidung> Ablehnungen() =>
+        _daten.Entscheidungen.Where(e => e.Entscheid == Entscheid.Abgelehnt && !Ueberholt(e.SollwertId));
+
+    private bool Ueberholt(string id) =>
+        !_vorschlaege.ContainsKey(id)
+        && _soll.GetValueOrDefault(id) is { Wert: not null } soll
         && _ist.TryGetValue(id, out var ist)
-        && (_vorschlaege.ContainsKey(id)
-            || (!_nichtGeprueft.Contains(id) && !Vergleich.Gleich(soll, ist.Wert)));
+        && (_daten.Art == Berichtsart.Pruefung ? !_nichtGeprueft.Contains(id) : Vergleich.Gleich(soll, ist.Wert));
 
     private void Pruefvorschlaege()
     {
-        var ohneVorschlag = _daten.Entscheidungen
-            .Where(e => e.Entscheid == Entscheid.Abgelehnt && !_vorschlaege.ContainsKey(e.SollwertId))
-            .ToList();
+        var ohneVorschlag = Ablehnungen().Where(e => !_vorschlaege.ContainsKey(e.SollwertId)).ToList();
         if (_daten.Vorschlaege.Count == 0 && ohneVorschlag.Count == 0)
             return;
 
@@ -408,15 +461,9 @@ internal sealed class Bericht
         {
             var entscheidung = _entscheidungen.GetValueOrDefault(v.SollwertId);
             var einheit = _soll.GetValueOrDefault(v.SollwertId)?.Einheit;
-            var stufe = v.Stufe switch
-            {
-                Stufe.Sicherheit => "Sicherheit",
-                Stufe.Fehler => "Fehler",
-                _ => "Optimierung",
-            };
             var zeilen = new List<string>
             {
-                $"Stufe: {stufe} · Ist: {MitEinheit(v.Ist, einheit)} · Soll: {MitEinheit(v.Soll, einheit)}",
+                $"Stufe: {Stufenname(v.Stufe)} · Ist: {MitEinheit(v.Ist, einheit)} · Soll: {MitEinheit(v.Soll, einheit)}",
                 $"Entscheid: {entscheidung?.Entscheid ?? Entscheid.Offen}",
                 $"Grund: {v.Grund}",
                 $"Wirkung: {v.Wirkung}",
@@ -433,7 +480,7 @@ internal sealed class Bericht
 
     private void Abgelehnte()
     {
-        var abgelehnt = _daten.Entscheidungen.Where(e => e.Entscheid == Entscheid.Abgelehnt).ToList();
+        var abgelehnt = Ablehnungen().ToList();
         if (abgelehnt.Count == 0)
             return;
 
@@ -528,9 +575,14 @@ internal sealed class Bericht
     private string Fotoname(Foto foto) =>
         SchrittZu(foto.SchrittId) is { } s ? Schrittname(s.Schritt) : "Weiteres Foto";
 
-    private string Name(string sollwertId) =>
-        sollwertId == Betriebsstrom ? Bezeichnungen.Erklaerung(sollwertId)
-            : Bezeichnungen.Voll(_daten.Schritte, sollwertId);
+    private static string Stufenname(Stufe stufe) => stufe switch
+    {
+        Stufe.Sicherheit => "Sicherheit",
+        Stufe.Fehler => "Fehler",
+        _ => "Optimierung",
+    };
+
+    private string Name(string sollwertId) => Bezeichnungen.Voll(_daten.Schritte, sollwertId);
 
     private static string Herkunftstext(Istwert ist) =>
         ist.Herkunft == Herkunft.Ausgelesen ? "ausgelesen" : "von Hand";
