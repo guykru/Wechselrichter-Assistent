@@ -10,8 +10,12 @@ public sealed class Ausleser(Registerkarte karte, IReadOnlyList<Modell> modelle)
 {
     private static readonly IReadOnlyList<(ushort Start, ushort Anzahl)> Erkennung = [(0, 16), (16, 7)];
 
+    // Schalter-Bits und Netzeinstellungen, deren Bedeutung noch nicht gesichert ist. Sie stehen nur als
+    // Rohwerte im Testbericht, damit ein Test am Gerät sie klären kann.
+    private static readonly (ushort Start, ushort Anzahl) Klaerung = (178, 16);
+
     private readonly Istwertleser _istwertleser = new(karte);
-    private readonly IReadOnlyList<(ushort Start, ushort Anzahl)> _einstellungen = Bloecke(karte);
+    private readonly IReadOnlyList<(ushort Start, ushort Anzahl)> _einstellungen = [.. Bloecke(karte), Klaerung];
 
     public async Task<Geraet> ErkenneAsync(IRegisterLeser leser, CancellationToken ct) =>
         Geraeteerkennung.Erkenne(await ErkennungAsync(leser, ct), modelle);

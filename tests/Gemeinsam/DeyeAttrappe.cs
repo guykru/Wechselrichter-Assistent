@@ -134,7 +134,8 @@ public sealed class DeyeAttrappe : IAsyncDisposable
                     antwort = [kopf[0], kopf[1], 0, 0, 0, (byte)(inhalt.Length + 1), kopf[6], .. inhalt];
                 }
 
-                foreach (var stueck in Sende(antwort))
+                var stuecke = Sende(antwort);
+                foreach (var stueck in stuecke)
                 {
                     if (stueck is null)
                     {
@@ -142,7 +143,10 @@ public sealed class DeyeAttrappe : IAsyncDisposable
                     }
 
                     await strom.WriteAsync(stueck, _ende.Token);
-                    await Task.Delay(15, _ende.Token);
+                    if (stuecke.Length > 1)
+                    {
+                        await Task.Delay(15, _ende.Token);
+                    }
                 }
             }
         }

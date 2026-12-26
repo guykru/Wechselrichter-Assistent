@@ -6,7 +6,7 @@
 
 **Ziel:** Die App findet den Deye-Wechselrichter im eigenen Netz, erkennt Typ und Leistung selbst und liest die Einstellungen aus, ohne je zu schreiben.
 
-**Aufbau:** `WrAssistent.Verbindung` enthält als einziges Projekt Netzwerkcode: Suche, Solarman V5 (Port 8899) und Modbus TCP (Port 502). `WrAssistent.DeyeLesen` ist netzfrei: Es übersetzt Register in Istwerte mit den Sollwert-Ids der Regeln. `WrAssistent.Lesetest` ist ein kleines Konsolenprogramm für den ersten Test am Gerät. Kern, Deye und Daten bleiben unverändert.
+**Aufbau:** `WrAssistent.Verbindung` enthält als einziges Projekt Netzwerkcode: Suche, Solarman V5 (Port 8899) und Modbus TCP (Port 502). `WrAssistent.DeyeLesen` ist netzfrei: Es übersetzt Register in Istwerte mit den Sollwert-Ids der Regeln. Die Ansichten «Gerät auslesen» und «Live» gehören zur App. Kern, Deye und Daten bleiben unverändert.
 
 **Technik:** C# mit .NET 10, nur die Standardbibliothek, xUnit.
 
@@ -19,7 +19,7 @@
 - Unbekannter Gerätetyp oder unbekannte Leistung: warnen, keine Einstellungen deuten.
 - Was nicht sicher gelesen werden kann, gilt als «von Hand prüfen», nie als «in Ordnung».
 - Gesucht wird nur im eigenen privaten Netz, nie im Internet.
-- Keine Seriennummern, Passwörter oder Kundendaten im Repository. Berichte kürzen Seriennummern und IP-Adressen.
+- Keine Seriennummern, Passwörter oder Kundendaten im Repository. Testberichte enthalten weder Seriennummern noch IP-Adressen.
 - Oberfläche deutsch mit Schweizer Rechtschreibung, Gerätenamen englisch.
 
 ## Was die App selbst erkennt
@@ -164,31 +164,35 @@ Rundruf `WIFIKIT-214028-READ` an UDP 48899, Antwort `IP,MAC,Seriennummer`. Danac
 - [ ] Test `Teilausfall`: Ein Block scheitert, die anderen Werte sind da.
 - [ ] Rot, umsetzen, grün, Commit.
 
-## Aufgabe 6: Lesewerkzeug für den Test am Gerät
+## Aufgabe 6: Verbindung zum Gerät und Testbericht
 
-**Dateien:** `src/WrAssistent.Lesetest/Program.cs`, `Bericht.cs`, `tests/WrAssistent.Lesetest.Tests/`
+**Dateien:** `src/WrAssistent.DeyeLesen/Sitzung.cs`, `Testbericht.cs`, Tests dazu
 
-Doppelklick genügt: suchen, Gerät wählen, auslesen, Bericht zeigen und als Textdatei neben dem Programm speichern. Der Bericht hat eine Spalte «Display» zum Vergleichen und enthält die Rohwerte. Er kürzt Seriennummern und IP-Adressen. Findet die Suche nichts, erklärt das Programm die nächsten Schritte und nimmt eine IP-Adresse von Hand an.
+**Liefert:** `Sitzung.Pruefe(Fund, uint? serieVonHand)` mit `Bereit`, `SeriennummerFehlt` oder `Gesperrt`, `Sitzung.OeffneAsync(...)`, `LiesAsync`, `LiveAsync` und `Testbericht.Schreibe(...)`.
 
-- [ ] Test `Bericht_ohne_Seriennummern`: Weder Logger- noch Wechselrichter-Seriennummer noch IP stehen im Bericht, auch nicht als Rohwerte (Register 3 bis 7).
-- [ ] Test `Bericht_nennt_Handarbeit`: Netzcode und Signalinsel-Modus stehen unter «von Hand prüfen».
-- [ ] Test `Ablauf_mit_Gegenstueck`: ganzer Lauf gegen ein nachgebautes Gerät, dabei kommen nur Anfragen mit Funktionscode 3 an.
-- [ ] `dotnet publish -r win-x64 --self-contained -p:PublishSingleFile=true` ergibt eine einzelne `.exe`.
+Sind beide Ports offen, versucht die Sitzung zuerst Modbus TCP und weicht sonst auf Solarman aus. Der Testbericht stellt gelesene Werte und Platz für den Displaywert nebeneinander und enthält die Rohwerte. Seriennummern und IP-Adressen fehlen darin.
+
+- [ ] Test `Weicht_auf_Solarman_aus`, `Falsche_Seriennummer`, `Fremdes_Geraet_bleibt_unbekannt`, `Gesperrter_Logger`.
+- [ ] Test `Keine_Seriennummer_auch_nicht_als_Rohwert`, `Nennt_Werte_Rohwerte_und_Handarbeit`.
 - [ ] Rot, umsetzen, grün, Commit.
 
-## Aufgabe 7: Einbau in die App (nach Etappe 1)
+## Aufgabe 7: Live-Werte
 
-Wartet auf Prüfer, Datenbank und Oberfläche aus Etappe 1. Bekommt vor dem Start genaue Schritte.
+**Dateien:** `src/WrAssistent.DeyeLesen/Live.cs`, Tests dazu
 
-- Ansicht «Gerät suchen» und Übernahme der Istwerte in die Prüfung über `FuerPruefung`
+**Liefert:** `Livewerte` mit Zustand, Solarleistung, Batterieladung und Batterieleistung, Netz, Hausverbrauch, Abgabe und Auslastung in Prozent der Nennleistung. Nur aktuelle Werte, kein Verlauf. Fehlende oder unglaubwürdige Werte sind leer, nie 0.
+
+- [ ] Tests für Niedervolt, Hochvolt (Solar und Batterie in 10 W), Leistungen über 32 767 W, fehlende Register.
+- [ ] Rot, umsetzen, grün, Commit.
+
+## Aufgabe 8: Ansichten «Gerät auslesen» und «Live»
+
+Wartet auf Rahmen, Navigation und Stile der Oberfläche aus Etappe 1.
+
+- «Gerät auslesen»: suchen, Gerät wählen, Werte zeigen, in die Prüfung übernehmen, Testbericht speichern
+- Klare Hinweise bei gesperrtem Logger, fehlender Seriennummer und unbekanntem Modell
 - Istwerte mit Herkunft «ausgelesen» speichern, damit sie im Backup liegen
-- Uneinheitliche und offene Werte im Protokoll kennzeichnen
-
-## Aufgabe 8: Live-Ansicht (nach Aufgabe 7)
-
-Eine Ansicht mit den aktuellen Werten, nur im gleichen Netz und ohne Verlauf: Solarleistung, Batterieladung und Batterieleistung, Netzbezug oder Einspeisung, Hausverbrauch, Auslastung des Wechselrichters in Prozent der Nennleistung. Bekommt vor dem Start genaue Schritte, im Entwurf 3 fehlt die Ansicht noch.
-
-Die Register (500 bis 688) sind wie die Einstellungen «offen», bis sie am Gerät bestätigt sind. Aufgabe 6 nimmt sie schon als Rohwerte in den Bericht auf, damit ein Test für beides reicht.
+- «Live»: aktualisiert sich, solange die Ansicht offen ist, und trennt die Verbindung beim Verlassen
 
 ## Abnahme
 
