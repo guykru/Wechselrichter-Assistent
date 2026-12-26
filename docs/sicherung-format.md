@@ -32,7 +32,7 @@ Dateiname: `wra-JJJJMMTT-HHMMSS.wrsicherung` (Ortszeit).
 {
   "format": 1,
   "zeit": "2026-06-15T12:00:00+02:00",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "anlagen": 1,
   "dateien": [
     { "name": "daten.db", "groesse": 40960, "sha256": "64 Zeichen, hexadezimal, klein" }

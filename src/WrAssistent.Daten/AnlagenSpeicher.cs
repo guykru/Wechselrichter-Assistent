@@ -10,8 +10,10 @@ public enum Schrittstand { Offen, Erledigt, Spaeter }
 
 public enum Entscheid { Offen, Angenommen, Abgelehnt }
 
+/// <param name="Batterietyp">Bezeichnung auf dem Typenschild der Batterie, wie abgeschrieben.</param>
 public record Anlage(Guid Id, string Name, string Ort, Anlagenart Art, Eckdaten Eckdaten,
-    string Geraetetyp, string Seriennummer, string Firmware, DateTimeOffset Geaendert);
+    string Geraetetyp, string Seriennummer, string Firmware, DateTimeOffset Geaendert,
+    string Batterietyp = "");
 
 public enum Herkunft { Abgetippt, Ausgelesen }
 
@@ -32,7 +34,7 @@ public class AnlagenSpeicher(Datenbank db)
 {
     public IReadOnlyList<Anlage> Alle() => Lies(LiesAnlage,
             "SELECT id, name, ort, art, modell_id, batterie_id, module, wp, cos_phi, weiterer_wechselrichter, " +
-            "generator, geraetetyp, seriennummer, firmware, geaendert FROM anlagen")
+            "generator, geraetetyp, seriennummer, firmware, geaendert, batterietyp FROM anlagen")
         .OrderBy(a => a.Name, StringComparer.CurrentCulture)
         .ToList();
 
@@ -40,16 +42,18 @@ public class AnlagenSpeicher(Datenbank db)
     public void Speichere(Anlage a) => Schreibe(
         """
         INSERT INTO anlagen (id, name, ort, art, modell_id, batterie_id, module, wp, cos_phi,
-            weiterer_wechselrichter, generator, geraetetyp, seriennummer, firmware, geaendert)
+            weiterer_wechselrichter, generator, geraetetyp, seriennummer, firmware, geaendert,
+            batterietyp)
         VALUES ($id, $name, $ort, $art, $modell, $batterie, $module, $wp, $cosphi,
-            $weiterer, $generator, $typ, $seriennummer, $firmware, $geaendert)
+            $weiterer, $generator, $typ, $seriennummer, $firmware, $geaendert, $batterietyp)
         ON CONFLICT (id) DO UPDATE SET
             name = excluded.name, ort = excluded.ort, art = excluded.art,
             modell_id = excluded.modell_id, batterie_id = excluded.batterie_id,
             module = excluded.module, wp = excluded.wp, cos_phi = excluded.cos_phi,
             weiterer_wechselrichter = excluded.weiterer_wechselrichter, generator = excluded.generator,
             geraetetyp = excluded.geraetetyp, seriennummer = excluded.seriennummer,
-            firmware = excluded.firmware, geaendert = excluded.geaendert
+            firmware = excluded.firmware, geaendert = excluded.geaendert,
+            batterietyp = excluded.batterietyp
         """,
         ("$id", Text(a.Id)), ("$name", a.Name), ("$ort", a.Ort), ("$art", a.Art.ToString()),
         ("$modell", a.Eckdaten.ModellId), ("$batterie", a.Eckdaten.BatterieId),
@@ -57,7 +61,7 @@ public class AnlagenSpeicher(Datenbank db)
         ("$cosphi", a.Eckdaten.CosPhi?.ToString(CultureInfo.InvariantCulture)),
         ("$weiterer", a.Eckdaten.WeitererWechselrichter), ("$generator", a.Eckdaten.Generator),
         ("$typ", a.Geraetetyp), ("$seriennummer", a.Seriennummer), ("$firmware", a.Firmware),
-        ("$geaendert", Text(a.Geaendert)));
+        ("$geaendert", Text(a.Geaendert)), ("$batterietyp", a.Batterietyp));
 
     // Schritte, Istwerte und Entscheidungen löscht die Datenbank über die Fremdschlüssel mit.
     public void Loesche(Guid id) => Schreibe("DELETE FROM anlagen WHERE id = $id", ("$id", Text(id)));
@@ -161,7 +165,7 @@ public class AnlagenSpeicher(Datenbank db)
         new Eckdaten(z.GetString(4), z.GetString(5), z.GetInt32(6), z.GetInt32(7),
             z.IsDBNull(8) ? null : decimal.Parse(z.GetString(8), CultureInfo.InvariantCulture),
             z.GetBoolean(9), z.GetBoolean(10)),
-        z.GetString(11), z.GetString(12), z.GetString(13), Zeit(z.GetString(14)));
+        z.GetString(11), z.GetString(12), z.GetString(13), Zeit(z.GetString(14)), z.GetString(15));
 
     private static string Text(Guid id) => id.ToString("D");
 

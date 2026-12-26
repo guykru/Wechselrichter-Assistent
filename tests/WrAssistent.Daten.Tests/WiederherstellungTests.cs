@@ -44,7 +44,8 @@ public sealed class WiederherstellungTests : IDisposable
         var id = Guid.NewGuid();
         var speicher = new AnlagenSpeicher(db);
         speicher.Speichere(new Anlage(id, name, "Zürich", Anlagenart.Bestand,
-            new Eckdaten("m", "b", 2, 9000, 0.92m, true, false), "Typ", "SN-0", "1.0", Jetzt));
+            new Eckdaten("m", "b", 2, 9000, 0.92m, true, false), "Typ", "SN-0", "1.0", Jetzt, "Batterie " + name));
+        new VorgabenSpeicher(db).Speichere(new("m", "b", 2, "ladestrom", "123", Jetzt));
         speicher.SetzeBemerkung(id, "Bemerkung zu " + name);
         speicher.SetzeSchritt(id, "batterie", Schrittstand.Erledigt);
         speicher.SpeichereIstwert(new(id, "spannung", "43.6", Jetzt, Herkunft.Abgetippt));
@@ -200,6 +201,7 @@ public sealed class WiederherstellungTests : IDisposable
         var (a, b) = (new AnlagenSpeicher(alt), new AnlagenSpeicher(neu));
         Assert.Equal(2, b.Alle().Count);
         Assert.Equal(a.Alle(), b.Alle());
+        Assert.Equal("123", Assert.Single(new VorgabenSpeicher(neu).Alle()).Wert);
         foreach (var anlage in a.Alle())
         {
             Assert.Equal(a.Bemerkung(anlage.Id), b.Bemerkung(anlage.Id));

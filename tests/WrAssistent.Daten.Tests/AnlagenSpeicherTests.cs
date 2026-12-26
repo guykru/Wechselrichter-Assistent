@@ -329,6 +329,18 @@ public sealed class AnlagenSpeicherTests : IDisposable
     }
 
     [Fact]
+    public void Batterietyp_wird_gespeichert_und_ist_sonst_leer()
+    {
+        var anlage = Gespeichert();
+        Assert.Equal("", Assert.Single(_speicher.Alle()).Batterietyp);
+
+        var mitTyp = anlage with { Batterietyp = "Mustertyp «16» kWh" };
+        _speicher.Speichere(mitTyp);
+
+        Assert.Equal(mitTyp, Assert.Single(_speicher.Alle()));
+    }
+
+    [Fact]
     public void Schritt_bestaetigen_speichert_alles_zusammen()
     {
         var anlage = Gespeichert();
