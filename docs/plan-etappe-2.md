@@ -15,7 +15,7 @@
 ## Globale Vorgaben
 
 - Etappe 2 schreibt nie auf ein Gerät. Im Code gibt es nur Funktionscode 3 (Holding-Register lesen).
-- Register nur mit Quelle. Jedes Register ist «offen», bis der Wert am Display des gleichen Modells bestätigt ist.
+- Register nur mit Quelle. Jedes Register ist «offen», bis der Wert am Display des gleichen Modells bestätigt ist. Stand 26.12.2026: Beim 15-kW-Modell sind die Einstellungen am Display verglichen und «bestätigt», ausser «Last zuerst» (Register 141, Rohwert noch nicht bekannt). Offen sind auch alle anderen Modelle, die Live-Werte mit ihren Vorzeichen und Auswahltexte, die an diesem Gerät nicht eingestellt waren.
 - Unbekannter Gerätetyp oder unbekannte Leistung: warnen, keine Einstellungen deuten.
 - Was nicht sicher gelesen werden kann, gilt als «von Hand prüfen», nie als «in Ordnung».
 - Gesucht wird nur im eigenen privaten Netz, nie im Internet.
