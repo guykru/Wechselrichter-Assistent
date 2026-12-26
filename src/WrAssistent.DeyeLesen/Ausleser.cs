@@ -1,0 +1,114 @@
+using WrAssistent.Kern;
+using WrAssistent.Verbindung;
+
+namespace WrAssistent.DeyeLesen;
+
+public sealed record Auslesung(Geraet Geraet, IReadOnlyDictionary<ushort, ushort> Register,
+    IReadOnlyList<Istwert> Werte, IReadOnlyList<string> Fehler);
+
+public sealed class Ausleser(Registerkarte karte, IReadOnlyList<Modell> modelle)
+{
+    private static readonly IReadOnlyList<(ushort Start, ushort Anzahl)> Erkennung = [(0, 16), (16, 7)];
+
+    private readonly Istwertleser _istwertleser = new(karte);
+    private readonly IReadOnlyList<(ushort Start, ushort Anzahl)> _einstellungen = Bloecke(karte);
+
+    public async Task<Geraet> ErkenneAsync(IRegisterLeser leser, CancellationToken ct) =>
+        Geraeteerkennung.Erkenne(await ErkennungAsync(leser, ct), modelle);
+
+    // Ein unbekanntes Gerät wird nur erkannt, nicht weiter gelesen. Dann ist Werte leer.
+    public async Task<Auslesung> LiesAsync(IRegisterLeser leser, CancellationToken ct)
+    {
+        var register = await ErkennungAsync(leser, ct);
+        var geraet = Geraeteerkennung.Erkenne(register, modelle);
+        if (geraet.ModellId is null)
+        {
+            return new Auslesung(geraet, register, [], []);
+        }
+
+        var fehler = new List<string>();
+        await LiesBloeckeAsync(leser, _einstellungen, register, fehler, ct);
+        return new Auslesung(geraet, register, _istwertleser.Deute(geraet, register), fehler);
+    }
+
+    public async Task<Livewerte> LiveAsync(IRegisterLeser leser, Geraet geraet, CancellationToken ct)
+    {
+        var register = new Dictionary<ushort, ushort>();
+        await LiesBloeckeAsync(leser, Live.Bloecke, register, [], ct);
+        return Live.Deute(geraet, register);
+    }
+
+    private static async Task<Dictionary<ushort, ushort>> ErkennungAsync(IRegisterLeser leser, CancellationToken ct)
+    {
+        var register = new Dictionary<ushort, ushort>();
+        foreach (var block in Erkennung)
+        {
+            Merke(register, block.Start, await LiesMitWiederholungAsync(leser, block, ct));
+        }
+
+        return register;
+    }
+
+    // Ein fehlender Block ist verkraftbar. Fallen zwei nacheinander aus, ist das Gerät weg.
+    private static async Task LiesBloeckeAsync(IRegisterLeser leser,
+        IReadOnlyList<(ushort Start, ushort Anzahl)> bloecke, Dictionary<ushort, ushort> register,
+        List<string> fehler, CancellationToken ct)
+    {
+        var vorherAusgefallen = false;
+        foreach (var block in bloecke)
+        {
+            try
+            {
+                Merke(register, block.Start, await LiesMitWiederholungAsync(leser, block, ct));
+                vorherAusgefallen = false;
+            }
+            catch (VerbindungsFehler e) when (e is GeraeteFehler || !vorherAusgefallen)
+            {
+                vorherAusgefallen = e is not GeraeteFehler;
+                fehler.Add($"Register {block.Start} bis {block.Start + block.Anzahl - 1}: {e.Message}");
+            }
+        }
+    }
+
+    // WLAN-Logger verlieren einzelne Antworten.
+    private static async Task<ushort[]> LiesMitWiederholungAsync(IRegisterLeser leser,
+        (ushort Start, ushort Anzahl) block, CancellationToken ct)
+    {
+        try
+        {
+            return await leser.LiesAsync(block.Start, block.Anzahl, ct);
+        }
+        catch (VerbindungsFehler e) when (e is not GeraeteFehler)
+        {
+            return await leser.LiesAsync(block.Start, block.Anzahl, ct);
+        }
+    }
+
+    private static void Merke(Dictionary<ushort, ushort> register, ushort start, ushort[] werte)
+    {
+        for (var i = 0; i < werte.Length; i++)
+        {
+            register[(ushort)(start + i)] = werte[i];
+        }
+    }
+
+    // Fasst die Register der Karte zu möglichst wenigen Anfragen zusammen.
+    private static List<(ushort Start, ushort Anzahl)> Bloecke(Registerkarte karte)
+    {
+        var bloecke = new List<(ushort Start, ushort Anzahl)>();
+        foreach (var e in karte.Register.Where(e => e.Start > 22).OrderBy(e => e.Start))
+        {
+            var ende = e.Start + e.Anzahl;
+            if (bloecke.Count > 0 && ende - bloecke[^1].Start <= ModbusRahmen.MaxRegister)
+            {
+                bloecke[^1] = (bloecke[^1].Start, (ushort)(ende - bloecke[^1].Start));
+            }
+            else
+            {
+                bloecke.Add((e.Start, e.Anzahl));
+            }
+        }
+
+        return bloecke;
+    }
+}
