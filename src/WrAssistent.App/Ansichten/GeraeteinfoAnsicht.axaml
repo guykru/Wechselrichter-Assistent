@@ -1,0 +1,152 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             xmlns:d="using:WrAssistent.DeyeLesen"
+             x:Class="WrAssistent.App.Ansichten.GeraeteinfoAnsicht"
+             x:DataType="m:GeraeteinfoModell">
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="d:Infogruppe">
+      <Border Classes="karte" Margin="0,0,0,24">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="titel-karte" Text="{Binding Titel}" AutomationProperties.HeadingLevel="2" />
+          <ItemsControl Classes="tabelle" ItemsSource="{Binding Zeilen}" />
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+    <DataTemplate x:DataType="d:Infozeile">
+      <Border Classes="zeile">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+          <TextBlock Classes="text" Text="{Binding Name}" />
+          <TextBlock Grid.Column="1" Classes="feld" TextAlignment="Right" Text="{Binding Wert}" />
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <StackPanel Spacing="24">
+
+    <Border Name="OhneVerbindung" Classes="karte" IsVisible="{Binding BrauchtVerbindung}">
+      <StackPanel Spacing="16">
+        <TextBlock Classes="titel-karte" Text="Noch kein Gerät verbunden" AutomationProperties.HeadingLevel="2" />
+        <TextBlock Classes="text" Text="Suche den Wechselrichter zuerst unter «Gerät auslesen». Danach zeigt diese Seite Firmware, Zustand, Meldungen und Zähler." />
+        <Button Classes="primaer" HorizontalAlignment="Left" Content="Gerät suchen" Command="{Binding ZumAuslesenCommand}" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="karte" IsVisible="{Binding Verbindet}">
+      <StackPanel Spacing="14">
+        <TextBlock Classes="titel-karte" Text="Liest die Geräteinformationen" AutomationProperties.LiveSetting="Polite" />
+        <ProgressBar IsIndeterminate="{Binding Verbindet}" Height="6" Foreground="{StaticResource Sonne}"
+                     Background="{StaticResource Linie}" AutomationProperties.Name="Liest die Geräteinformationen" />
+      </StackPanel>
+    </Border>
+
+    <Border Name="Hilfe" Classes="warnung" CornerRadius="16" Padding="26,24" AutomationProperties.LiveSetting="Assertive"
+            IsVisible="{Binding Hilfe, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Spacing="14">
+        <TextBlock Classes="titel-karte" Text="{Binding Hilfe.Meldung, FallbackValue=''}" AutomationProperties.HeadingLevel="2" />
+        <TextBlock Classes="text" Text="Unter «Gerät auslesen» stehen die nächsten Schritte, dort kannst du auch die Angaben korrigieren." />
+        <FlexPanel Wrap="Wrap" ColumnSpacing="12" RowSpacing="12">
+          <Button Classes="primaer" Content="Nochmals versuchen" Command="{Binding AktualisiereCommand}" />
+          <Button Classes="sekundaer" Content="Zu «Gerät auslesen»" Command="{Binding ZumAuslesenCommand}" />
+        </FlexPanel>
+      </StackPanel>
+    </Border>
+
+    <Border Name="Unterbruch" Classes="warnung" AutomationProperties.LiveSetting="Assertive"
+            IsVisible="{Binding Unterbruch, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <TextBlock Classes="text" Text="{Binding Unterbruch}" />
+    </Border>
+
+    <Border Classes="warnung" AutomationProperties.LiveSetting="Assertive"
+            IsVisible="{Binding Seriennummerwarnung, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Spacing="12">
+        <TextBlock Name="Seriennummerwarnung" Classes="text" Text="{Binding Seriennummerwarnung}" />
+        <Button Classes="sekundaer" HorizontalAlignment="Left" Content="Zu «Gerät auslesen»" Command="{Binding ZumAuslesenCommand}" />
+      </StackPanel>
+    </Border>
+
+    <StackPanel Name="Werte" Spacing="24" IsVisible="{Binding HatWerte}">
+      <Border Classes="nacht" Padding="40,28,40,32">
+        <FlexPanel Wrap="Wrap" ColumnSpacing="32" RowSpacing="16" AlignItems="Center" JustifyContent="SpaceBetween">
+          <StackPanel>
+            <TextBlock Classes="text auf-nacht" Text="{Binding Leistung, StringFormat='Wechselrichter {0}'}" />
+            <TextBlock Name="Zustand" Classes="titel-gross" Margin="0,2,0,4" Text="{Binding Zustand}" />
+            <TextBlock Classes="text auf-nacht" Text="{Binding Seriennummer, StringFormat='Seriennummer {0}'}" IsVisible="{Binding HatSeriennummer}" />
+          </StackPanel>
+          <StackPanel Spacing="8">
+            <Button Name="Aktualisieren" Classes="akzent" Content="Neu lesen" Command="{Binding AktualisiereCommand}" />
+            <TextBlock Classes="text auf-nacht" Text="{Binding Stand, StringFormat='Stand {0}'}" AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+        </FlexPanel>
+      </Border>
+
+      <Border Name="Meldungen" Classes="karte" Classes.warnung="{Binding HatMeldungen}" Classes.gross="{Binding HatMeldungen}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="titel-karte" Text="{Binding Meldungstitel}" AutomationProperties.HeadingLevel="2" />
+          <ItemsControl Classes="tabelle" ItemsSource="{Binding Meldungen}" IsVisible="{Binding HatMeldungen}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="d:Geraetemeldung">
+                <Border Classes="zeile">
+                  <Grid ColumnDefinitions="150,*" ColumnSpacing="20">
+                    <TextBlock Classes="feld" Text="{Binding Code}" />
+                    <StackPanel Grid.Column="1">
+                      <TextBlock Classes="feld" Text="{Binding Text}" />
+                      <TextBlock Classes="text" Text="{Binding Hinweis}" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <Border Name="UhrFalsch" Classes="hinweis" IsVisible="{Binding UhrFalsch}">
+        <TextBlock Classes="text" Text="{Binding Uhrvergleich, StringFormat='Die Uhr am Gerät {0}. Stelle sie am Display richtig, denn die Nutzungszeiten richten sich nach ihr.'}" />
+      </Border>
+
+      <Border Classes="hinweis" IsVisible="{Binding Unvollstaendig}">
+        <TextBlock Classes="text" Text="Einen Teil der Werte hat das Gerät nicht geliefert. Er steht als «nicht gelesen» da." />
+      </Border>
+
+      <Border Classes="karte">
+        <StackPanel>
+          <TextBlock Classes="titel-karte" Text="Energie" AutomationProperties.HeadingLevel="2" />
+          <Border Classes="tabellenkopf">
+            <Grid ColumnDefinitions="*,150,170" ColumnSpacing="20">
+              <TextBlock Text="Zähler" />
+              <TextBlock Grid.Column="1" TextAlignment="Right" Text="Heute" />
+              <TextBlock Grid.Column="2" TextAlignment="Right" Text="Gesamt" />
+            </Grid>
+          </Border>
+          <ItemsControl Classes="tabelle" ItemsSource="{Binding Energie}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="d:Energiezeile">
+                <Border Classes="zeile">
+                  <Grid ColumnDefinitions="*,150,170" ColumnSpacing="20">
+                    <TextBlock Classes="text" Text="{Binding Name}" />
+                    <TextBlock Grid.Column="1" Classes="feld" TextAlignment="Right" Text="{Binding Heute}" />
+                    <TextBlock Grid.Column="2" Classes="feld" TextAlignment="Right" Text="{Binding Gesamt}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <!-- Jede Karte bringt ihren Abstand nach unten mit, darum der negative Rand. -->
+      <FlexPanel Wrap="Wrap" ColumnSpacing="24" AlignItems="FlexStart" Margin="0,0,0,-24">
+        <ItemsControl Flex.Basis="420" Flex.Grow="1" ItemsSource="{Binding Links}" />
+        <ItemsControl Flex.Basis="420" Flex.Grow="1" ItemsSource="{Binding Rechts}" />
+      </FlexPanel>
+
+      <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="8" AlignItems="Center">
+        <TextBlock Classes="feld" Text="{Binding Uhr, StringFormat='Uhr am Gerät {0}'}" />
+        <TextBlock Classes="neben" Flex.Basis="420" Flex.Grow="1"
+                   Text="Diese Werte sind noch an keinem echten Gerät bestätigt. Vergleiche sie beim ersten Mal mit dem Display. Diese Seite liest nur und stellt nichts um." />
+      </FlexPanel>
+    </StackPanel>
+  </StackPanel>
+</UserControl>
