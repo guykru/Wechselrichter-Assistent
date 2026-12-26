@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             x:Class="WrAssistent.App.Ansichten.StartfehlerAnsicht"
+             x:DataType="m:StartfehlerModell">
+  <ScrollViewer>
+    <Border Classes="warnung gross" Margin="40" MaxWidth="900" VerticalAlignment="Center"
+            AutomationProperties.LiveSetting="Assertive">
+      <StackPanel Spacing="18">
+        <TextBlock Classes="titel-warnung" Text="{Binding Titel}" />
+        <TextBlock Classes="text gross" Text="{Binding Text}" />
+        <SelectableTextBlock TextWrapping="Wrap" FontSize="15" Text="{Binding Einzelheiten}" />
+        <WrapPanel ItemSpacing="10" LineSpacing="10">
+          <Button Name="Nochmals" Classes="primaer" Content="Erneut versuchen" Click="Nochmals_Click" />
+          <Button Classes="sekundaer" Content="App beenden" Click="Beenden_Click" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

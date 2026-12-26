@@ -1,0 +1,64 @@
+# Oberfläche
+
+Aussehen nach Entwurf 3. Der Rahmen steht, weitere Ansichten melden sich nur an.
+
+## Eine Ansicht anmelden
+
+Bereiche stehen in der Kopfzeile, Reiter bei einer Anlage. Beide kommen in `Registrierung.cs`, je mit Id, Name, Reihenfolge und einer Funktion, die das Modell baut. Die Vorlage entsteht aus den beiden Typen von selbst. `HauptModell` und `HauptAnsicht` bleiben, wie sie sind.
+
+```csharp
+.Bereich<SicherungModell, SicherungAnsicht>(BereichId.Backup, "Backup", 20, haupt => new SicherungModell(haupt))
+.Reiter<EinrichtungModell, EinrichtungAnsicht>(ReiterId.Einrichtung, "Einrichtung", 20,
+    (haupt, anlage) => new EinrichtungModell(haupt, anlage),
+    sichtbar: a => a is { Art: Anlagenart.Neu, EinrichtungMoeglich: true })
+```
+
+- `sichtbar` wird nach jeder Änderung der Eckdaten neu gefragt.
+- Knöpfe wie «Einrichtung starten» oder «Zum Protokoll» erscheinen, sobald der Reiter mit der Id aus `ReiterId` angemeldet ist.
+- Jeder Reiter hat seinen eigenen Modelltyp. Zwei Reiter mit demselben Typ bekämen dieselbe Ansicht.
+
+## Ansichtsmodelle
+
+- `ObservableObject` mit `[ObservableProperty]` und `[RelayCommand]` aus CommunityToolkit.Mvvm. Ein Modell kennt kein Fenster und lässt sich ohne eines testen.
+- Datenbank, Regeln und Uhr liegen in `haupt.Dienste`.
+- Jedes Öffnen baut ein frisches Modell. Wer Zeitgeber oder Verbindungen hält, setzt `IDisposable` um: Beim Verlassen ruft der Rahmen `Dispose` auf.
+- Wer ungespeicherte Eingaben haben kann, setzt `IUngespeichert` um. Der Rahmen fragt dann vor dem Verlassen und vor dem Schliessen nach.
+- Der Rahmen bietet `OeffneAnlage`, `OeffneReiter`, `OeffneBereich`, `Frage` (Rückfrage über der Seite), `Meldung` (Hinweis oben) und `Sicherung` (Stand in der Kopfzeile).
+- `AnlageModell` liefert `Eckdaten`, `Schritte`, `Sollwerte` und `Fortschritt` der offenen Anlage. Eckdaten sind nach jeder gültigen Eingabe gespeichert.
+- Bestätigt die Einrichtung einen Schritt, ruft sie nach dem Speichern `Nachpruefung.Bestaetigt(anlageId, schrittId)` auf. Sonst bleibt der Schritt in der Warnung «Seit der Bestätigung haben sich Sollwerte geändert».
+
+## Stile
+
+Alles steht in `Stile/Gestaltung.axaml`. In den Ansichten kommen keine eigenen Farben oder Schriften dazu.
+
+| Element | Klassen |
+| --- | --- |
+| Titel (`TextBlock`) | `titel-gross` 54, `titel-schritt` 42, `titel-warnung` 40, `titel-seite` 32, `titel-abschnitt` 26, `titel-karte` 23 |
+| Text (`TextBlock`) | `text`, `neben` (grau), `feld` (Beschriftung), `fehler`, `wert`, `wert offen`; dazu `gross`, `klein`, `auf-nacht` |
+| Knopf (`Button`) | `primaer`, `sekundaer`, `akzent` (gelb, auf dunklem Grund), `link`; dazu `primaer gross`, `sekundaer quadrat`, `link gefahr` |
+| Auswahl (`RadioButton`) | `wahl` |
+| Fläche (`Border`) | `karte`, `nacht` (dunkel), `hinweis` (gelb), `warnung` (rot), `warnung gross` |
+| Tabelle | `Border.tabellenkopf`, `ItemsControl.tabelle`, darin je Eintrag `Border.zeile` |
+| Fortschritt | `Fortschrittszellen` (Steuerelement) oder `Border.zelle` mit `erledigt`, `aktuell`, `auf-nacht` |
+| Ungültige Eingabe (`TextBox`) | `ungueltig` |
+
+Farben heissen `Tinte`, `TinteNeben`, `Grund`, `Flaeche`, `Nacht`, `NachtNeben`, `NachtLinie`, `Blau`, `BlauHell`, `Sonne`, `Rahmen`, `Linie`, `HinweisGrund`, `WarnungGrund`, `OffenText` und `FehlerText`. Schriften: `SchriftText` und `SchriftTitel`.
+
+Spalten, die auf schmalen Fenstern umbrechen, macht `FlexPanel` mit `Flex.Basis` und `Flex.Grow`, gleich wie im Entwurf. Rollen tut der Rahmen. Jedes Eingabefeld bekommt `AutomationProperties.Name`.
+
+## Testen
+
+`Testumgebung` legt eine Datenbank in einem eigenen Ordner an und gibt das `HauptModell` dazu. Reine Modelltests brauchen `[Fact]`, Tests mit Fenster `[AvaloniaFact]`.
+
+```csharp
+using var t = new Testumgebung();
+var modell = t.Oeffne(t.Lege());
+var fenster = t.Zeige(1024, 640);
+Assert.Contains("240 A", fenster.Texte());
+```
+
+`BilderTests` zeichnet die wichtigsten Zustände. Neue Ansichten kommen dort als Fall dazu. Die Bilder landen als PNG im Ordner aus `WR_BILDER`:
+
+```
+WR_BILDER=/tmp/bilder dotnet test tests/WrAssistent.App.Tests
+```

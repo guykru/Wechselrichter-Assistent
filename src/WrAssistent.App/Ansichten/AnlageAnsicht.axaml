@@ -1,0 +1,228 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             xmlns:k="using:WrAssistent.Kern"
+             xmlns:a="using:WrAssistent.App.Ansichten"
+             x:Class="WrAssistent.App.Ansichten.AnlageAnsicht"
+             x:DataType="m:AnlageModell">
+  <StackPanel Spacing="24">
+
+    <Border Name="Speicherfehler" Classes="warnung" AutomationProperties.LiveSetting="Assertive"
+            IsVisible="{Binding Speicherfehler, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+        <TextBlock Classes="text" VerticalAlignment="Center" Text="{Binding Speicherfehler}" />
+        <Button Grid.Column="1" Classes="link" Content="Erneut speichern" Command="{Binding NochmalsSpeichernCommand}" />
+      </Grid>
+    </Border>
+
+    <Border Name="Aenderungswarnung" Classes="warnung" AutomationProperties.LiveSetting="Polite"
+            IsVisible="{Binding Aenderungswarnung, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <TextBlock Classes="text" Text="{Binding Aenderungswarnung}" />
+    </Border>
+
+    <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="24" AlignItems="Stretch">
+
+      <!-- Eckdaten -->
+      <Border Classes="karte" Flex.Basis="340" Flex.Grow="1">
+        <StackPanel Spacing="20">
+          <TextBlock Classes="titel-karte" Text="Eckdaten" AutomationProperties.HeadingLevel="2" />
+
+          <Grid ColumnDefinitions="1.4*,*" ColumnSpacing="12">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="feld" Text="Name" />
+              <TextBox Name="Anlagenname" Text="{Binding Name}" MaxLength="120" Classes.ungueltig="{Binding NameFehler, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       AutomationProperties.Name="Name" />
+              <TextBlock Classes="fehler" Text="{Binding NameFehler}" AutomationProperties.LiveSetting="Polite"
+                         IsVisible="{Binding NameFehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="6">
+              <TextBlock Classes="feld" Text="Ort" />
+              <TextBox Name="Ort" Text="{Binding Ort}" MaxLength="120" AutomationProperties.Name="Ort" />
+            </StackPanel>
+          </Grid>
+
+          <StackPanel Spacing="8">
+            <TextBlock Classes="feld" Text="Leistung laut Typenschild" />
+            <ItemsControl Name="Modelle" ItemsSource="{Binding Modelle}"
+                          AutomationProperties.Name="Leistung laut Typenschild">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Columns="3" ColumnSpacing="8" RowSpacing="8" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <RadioButton Classes="wahl" GroupName="Modell" MinHeight="58" Padding="4"
+                               IsChecked="{Binding Gewaehlt}" AutomationProperties.Name="{Binding Name}">
+                    <StackPanel>
+                      <TextBlock FontWeight="Bold" TextAlignment="Center" Text="{Binding Titel}" />
+                      <TextBlock FontSize="15" FontWeight="Medium" TextAlignment="Center" Text="{Binding Untertitel}" />
+                    </StackPanel>
+                  </RadioButton>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <StackPanel Spacing="20" IsVisible="{Binding ModellBekannt}">
+            <FlexPanel Wrap="Wrap" ColumnSpacing="12" RowSpacing="8" AlignItems="Center" JustifyContent="SpaceBetween"
+                       IsVisible="{Binding HatBatteriewahl}">
+              <TextBlock Classes="feld" Text="Batteriemodul" />
+              <ItemsControl Name="Batterien" ItemsSource="{Binding Batterien}" AutomationProperties.Name="Batteriemodul">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="8" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <RadioButton Classes="wahl" GroupName="Batterie" IsChecked="{Binding Gewaehlt}"
+                                 Content="{Binding Titel}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </FlexPanel>
+
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
+              <TextBlock Classes="feld" VerticalAlignment="Center" Text="Anzahl Module" />
+              <Button Grid.Column="1" Classes="sekundaer quadrat" Content="−" Command="{Binding WenigerModuleCommand}"
+                      AutomationProperties.Name="Ein Modul weniger" />
+              <TextBlock Name="Anzahl" Grid.Column="2" Classes="wert" FontSize="24" MinWidth="40" TextAlignment="Center"
+                         VerticalAlignment="Center" Text="{Binding Module}" AutomationProperties.LiveSetting="Polite" />
+              <Button Grid.Column="3" Classes="sekundaer quadrat" Content="+" Command="{Binding MehrModuleCommand}"
+                      AutomationProperties.Name="Ein Modul mehr" />
+            </Grid>
+
+            <StackPanel Spacing="6">
+              <Grid ColumnDefinitions="*,130" ColumnSpacing="12">
+                <TextBlock Classes="feld" VerticalAlignment="Center" Text="Solarmodule in Wp" />
+                <TextBox Name="Wp" Grid.Column="1" Text="{Binding WpText}" MaxLength="12"
+                         Classes.ungueltig="{Binding WpFehler, Converter={x:Static ObjectConverters.IsNotNull}}"
+                         AutomationProperties.Name="Solarmodule in Wp" />
+              </Grid>
+              <TextBlock Classes="fehler" Text="{Binding WpFehler}" AutomationProperties.LiveSetting="Polite"
+                         IsVisible="{Binding WpFehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+
+            <Grid ColumnDefinitions="*,130" ColumnSpacing="12">
+              <TextBlock Classes="feld" VerticalAlignment="Center" Text="cos φ laut Netzbetreiber" />
+              <ComboBox Name="CosPhi" Grid.Column="1" ItemsSource="{Binding CosPhiWerte}" SelectedItem="{Binding CosPhi}"
+                        PlaceholderText="wählen" AutomationProperties.Name="cos φ laut Netzbetreiber" />
+            </Grid>
+
+            <StackPanel>
+              <CheckBox Name="Weiterer" Content="Weiterer Wechselrichter angeschlossen"
+                        IsChecked="{Binding WeitererWechselrichter}" />
+              <CheckBox Name="Generator" Content="Generator angeschlossen" IsChecked="{Binding Generator}" />
+            </StackPanel>
+          </StackPanel>
+
+          <!-- Angaben fürs Protokoll. Beim unbekannten Modell steht die Bezeichnung rechts bei der Warnung. -->
+          <StackPanel Spacing="6" IsVisible="{Binding ModellBekannt}">
+            <TextBlock Classes="feld" Text="Bezeichnung auf dem Typenschild" />
+            <TextBox Name="Geraetetyp" Text="{Binding Geraetetyp}" MaxLength="120"
+                     AutomationProperties.Name="Bezeichnung auf dem Typenschild" />
+          </StackPanel>
+          <Grid ColumnDefinitions="1.4*,*" ColumnSpacing="12">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="feld" Text="Seriennummer" />
+              <TextBox Name="Seriennummer" Text="{Binding Seriennummer}" MaxLength="120"
+                       AutomationProperties.Name="Seriennummer" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="6">
+              <TextBlock Classes="feld" Text="Firmware" />
+              <TextBox Name="Firmware" Text="{Binding Firmware}" MaxLength="120" AutomationProperties.Name="Firmware" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Bekanntes Modell: Schema und Sollwerte -->
+      <DockPanel Flex.Basis="560" Flex.Grow="2.2" IsVisible="{Binding ModellBekannt}">
+        <a:Anlagenschema DockPanel.Dock="Top" Margin="0,0,0,24" />
+        <Border Classes="karte" Padding="26,20,26,20">
+          <StackPanel>
+            <TextBlock Classes="titel-karte" Text="Berechnete Sollwerte" AutomationProperties.HeadingLevel="2" />
+            <Border Classes="tabellenkopf">
+              <Grid ColumnDefinitions="31*,22*,47*" ColumnSpacing="12">
+                <TextBlock Text="Feld am Gerät" />
+                <TextBlock Grid.Column="1" Text="Sollwert" />
+                <TextBlock Grid.Column="2" Text="So gerechnet" />
+              </Grid>
+            </Border>
+            <ItemsControl Name="Sollwerte" Classes="tabelle" ItemsSource="{Binding Sollwerte}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Classes="zeile">
+                    <Grid ColumnDefinitions="31*,22*,47*" ColumnSpacing="12">
+                      <TextBlock Classes="feld" VerticalAlignment="Center" Text="{Binding Feld}" />
+                      <TextBlock Grid.Column="1" Classes="wert" Classes.offen="{Binding IstOffen}"
+                                 VerticalAlignment="Center" Text="{Binding Wert}" />
+                      <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                        <TextBlock Classes="text" Text="{Binding Rechnung}" />
+                        <TextBlock Classes="neben klein" Text="{Binding Quelle}" IsVisible="{Binding HatQuelle}" />
+                        <StackPanel IsVisible="{Binding IstOffen}" Spacing="4" Margin="0,6,0,2">
+                          <WrapPanel ItemSpacing="10" LineSpacing="4">
+                            <TextBox Width="130" Text="{Binding Eingabe}" MaxLength="20" PlaceholderText="Wert"
+                                     Classes.ungueltig="{Binding HatFehler}"
+                                     AutomationProperties.Name="{Binding EingabeName}" />
+                            <TextBlock Classes="feld" VerticalAlignment="Center" Text="{Binding Einheit}" />
+                            <TextBlock Classes="neben klein" VerticalAlignment="Center" Text="{Binding Zustand}"
+                                       AutomationProperties.LiveSetting="Polite" />
+                          </WrapPanel>
+                          <TextBlock Classes="fehler" Text="{Binding Fehler}" IsVisible="{Binding HatFehler}"
+                                     AutomationProperties.LiveSetting="Polite" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl ItemsSource="{Binding Hinweise}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="k:Hinweis">
+                  <Border Classes="hinweis" Margin="0,10,0,0">
+                    <TextBlock Classes="text" Text="{Binding Text}" />
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </DockPanel>
+
+      <!-- Unbekanntes Modell -->
+      <Border Name="Modellwarnung" Classes="warnung gross" Flex.Basis="560" Flex.Grow="2.2"
+              IsVisible="{Binding ModellUnbekannt}" AutomationProperties.LiveSetting="Assertive">
+        <StackPanel Spacing="18" VerticalAlignment="Center">
+          <TextBlock Classes="titel-warnung" MaxWidth="480" HorizontalAlignment="Left"
+                     Text="Für dieses Modell gibt es keine geprüften Regeln" AutomationProperties.HeadingLevel="2" />
+          <TextBlock Classes="text gross" MaxWidth="680" HorizontalAlignment="Left"
+                     Text="Die App berechnet hier keine Sollwerte und startet keine Einrichtung. Vergleiche zuerst die Bezeichnung auf dem Typenschild." />
+          <StackPanel Spacing="6" Width="420" HorizontalAlignment="Left">
+            <TextBlock Classes="feld" Text="Bezeichnung auf dem Typenschild" />
+            <TextBox Name="Typenschild" Text="{Binding Geraetetyp}" MaxLength="120"
+                     AutomationProperties.Name="Bezeichnung auf dem Typenschild" />
+          </StackPanel>
+          <TextBlock Classes="text" Text="Die Anlage ist mit dieser Bezeichnung trotzdem gespeichert." />
+          <ItemsControl ItemsSource="{Binding Hinweise}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="k:Hinweis">
+                <TextBlock Classes="text" Text="{Binding Text}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </FlexPanel>
+
+    <FlexPanel Wrap="Wrap" ColumnSpacing="28" RowSpacing="14" AlignItems="Center">
+      <Button Classes="link gefahr" Content="Anlage löschen" Command="{Binding LoescheCommand}" />
+      <TextBlock Classes="neben" Flex.Basis="380" Flex.Grow="1" Text="{Binding Notiz}"
+                 IsVisible="{Binding ModellBekannt}" />
+      <Button Name="Weiter" Classes="primaer gross" Content="{Binding WeiterText}" Command="{Binding WeiterCommand}"
+              IsVisible="{Binding ZeigtWeiter}" />
+    </FlexPanel>
+  </StackPanel>
+</UserControl>

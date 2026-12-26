@@ -1,0 +1,115 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using WrAssistent.Daten;
+using WrAssistent.Kern;
+
+namespace WrAssistent.App.AnsichtModelle;
+
+/// <summary>Was in einer Zeile der Tabelle steht. <paramref name="Offen"/> ist gesetzt, wenn man den Wert eintippen kann.</summary>
+public sealed record Sollwertinhalt(string Feld, string Wert, string Rechnung, string Quelle, Sollwert? Offen);
+
+/// <summary>Eine Zeile der Sollwerttabelle, bei offenen Werten mit Eingabe.</summary>
+public sealed partial class SollwertZeile : ObservableObject
+{
+    private readonly Func<string, string, string?> _speichere;
+    private readonly bool _bereit;
+
+    // Der zuletzt gespeicherte Wert, oder null.
+    private string? _gespeichert;
+
+    /// <param name="speichere">Bekommt Sollwert-Id und Zahl, liefert eine Fehlermeldung oder null.</param>
+    public SollwertZeile(Sollwertinhalt inhalt, Istwert? ist, int hoechstensA, Func<string, string, string?> speichere)
+    {
+        Inhalt = inhalt;
+        HoechstensA = hoechstensA;
+        _speichere = speichere;
+        _gespeichert = ist?.Wert;
+        Eingabe = ist?.Wert ?? "";
+        Zustand = ist is null ? "" : $"Gespeichert am {ist.Zeit.ToLocalTime():dd.MM.yyyy, HH:mm}";
+        _bereit = true;
+    }
+
+    public Sollwertinhalt Inhalt { get; }
+
+    public int HoechstensA { get; }
+
+    public string Feld => Inhalt.Feld;
+
+    public string Wert => Inhalt.Wert;
+
+    public string Rechnung => Inhalt.Rechnung;
+
+    public string Quelle => Inhalt.Quelle;
+
+    public bool HatQuelle => Quelle.Length > 0;
+
+    public bool IstOffen => Inhalt.Offen is not null;
+
+    public string Einheit => Inhalt.Offen?.Einheit ?? "";
+
+    public string EingabeName => $"{Feld}, eingestellter Wert" + (Einheit.Length > 0 ? $" in {Einheit}" : "");
+
+    [ObservableProperty]
+    public partial string Eingabe { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HatFehler))]
+    public partial string? Fehler { get; private set; }
+
+    public bool HatFehler => Fehler is not null;
+
+    /// <summary>Ob und wann der Wert gespeichert wurde.</summary>
+    [ObservableProperty]
+    public partial string Zustand { get; private set; }
+
+    partial void OnEingabeChanged(string value)
+    {
+        if (!_bereit || Inhalt.Offen is not { } offen)
+        {
+            return;
+        }
+
+        var (zahl, fehler) = Pruefe(value, offen);
+        if (zahl is not null && zahl != _gespeichert)
+        {
+            fehler = _speichere(offen.Id, zahl);
+            if (fehler is null)
+            {
+                _gespeichert = zahl;
+            }
+        }
+
+        Fehler = fehler;
+        Zustand = fehler is null && zahl is not null ? "Gespeichert" : "";
+    }
+
+    private (string? Zahl, string? Fehler) Pruefe(string text, Sollwert offen)
+    {
+        var bleibt = _gespeichert is null ? "" : $" Gespeichert bleibt {Anzeige.Wert(_gespeichert, offen.Einheit)}.";
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return (null, _gespeichert is null ? null : "Das Feld ist leer." + bleibt);
+        }
+
+        if (!Zahleneingabe.Lies(text, out var wert))
+        {
+            return (null, "Das ist keine gültige Zahl." + bleibt);
+        }
+
+        if (offen.Einheit is "A" or "Ah" && wert <= 0)
+        {
+            return (null, "Der Wert muss grösser als 0 sein." + bleibt);
+        }
+
+        if (offen.Einheit == "A" && wert > HoechstensA)
+        {
+            return (null, $"Dieses Gerät kann höchstens {HoechstensA}\u00a0A." + bleibt);
+        }
+
+        if (offen.Einheit == "%" && Math.Abs(wert) > 100)
+        {
+            return (null, "Mehr als 100\u00a0% ist nicht möglich." + bleibt);
+        }
+
+        return (wert.ToString(System.Globalization.CultureInfo.InvariantCulture), null);
+    }
+}

@@ -1,0 +1,85 @@
+using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+
+namespace WrAssistent.App.AnsichtModelle;
+
+public static class BereichId
+{
+    public const string Anlagen = "anlagen";
+    public const string Backup = "backup";
+}
+
+/// <summary>Ids, die der Rahmen kennt: Dorthin führen Knöpfe, sobald der Reiter angemeldet ist.</summary>
+public static class ReiterId
+{
+    public const string Anlage = "anlage";
+    public const string Einrichtung = "einrichtung";
+    public const string Protokoll = "protokoll";
+    public const string Pruefung = "pruefung";
+}
+
+/// <summary>Ein Eintrag in der Kopfzeile.</summary>
+public sealed record Bereich(string Id, string Name, int Reihenfolge, Func<HauptModell, object> Modell);
+
+/// <summary>Eine Ansicht zu einer Anlage. <paramref name="Sichtbar"/> entscheidet, für welche.</summary>
+public sealed record Reiter(string Id, string Name, int Reihenfolge,
+    Func<HauptModell, AnlageModell, object> Modell, Func<AnlageModell, bool> Sichtbar);
+
+/// <summary>
+/// Ein Ansichtsmodell mit Eingaben, die noch nicht gespeichert sind. Vor dem Verlassen fragt der
+/// Rahmen nach und zeigt den Text.
+/// </summary>
+public interface IUngespeichert
+{
+    /// <summary>Null, wenn alles gespeichert ist, sonst was fehlt, als ganzer Satz.</summary>
+    string? Ungespeichert { get; }
+}
+
+/// <summary>Bereiche und Reiter der App, je mit Name, Modell und Ansicht.</summary>
+public sealed class Ansichtsregister
+{
+    private readonly List<Bereich> _bereiche = [];
+    private readonly List<Reiter> _reiter = [];
+    private readonly Dictionary<Type, IDataTemplate> _vorlagen = [];
+
+    public IReadOnlyList<Bereich> BereicheSortiert => [.. _bereiche.OrderBy(b => b.Reihenfolge)];
+
+    public IReadOnlyList<Reiter> ReiterSortiert => [.. _reiter.OrderBy(r => r.Reihenfolge)];
+
+    public IReadOnlyCollection<IDataTemplate> Vorlagen => _vorlagen.Values;
+
+    public Ansichtsregister Bereich<TModell, TAnsicht>(string id, string name, int reihenfolge,
+        Func<HauptModell, TModell> modell)
+        where TModell : class
+        where TAnsicht : Control, new()
+    {
+        if (_bereiche.Any(b => b.Id == id))
+        {
+            throw new ArgumentException($"Der Bereich «{id}» ist schon angemeldet.", nameof(id));
+        }
+
+        _bereiche.Add(new Bereich(id, name, reihenfolge, modell));
+        Vorlage<TModell, TAnsicht>();
+        return this;
+    }
+
+    public Ansichtsregister Reiter<TModell, TAnsicht>(string id, string name, int reihenfolge,
+        Func<HauptModell, AnlageModell, TModell> modell, Func<AnlageModell, bool>? sichtbar = null)
+        where TModell : class
+        where TAnsicht : Control, new()
+    {
+        if (_reiter.Any(r => r.Id == id))
+        {
+            throw new ArgumentException($"Der Reiter «{id}» ist schon angemeldet.", nameof(id));
+        }
+
+        _reiter.Add(new Reiter(id, name, reihenfolge, modell, sichtbar ?? (_ => true)));
+        Vorlage<TModell, TAnsicht>();
+        return this;
+    }
+
+    private void Vorlage<TModell, TAnsicht>()
+        where TModell : class
+        where TAnsicht : Control, new() =>
+        _vorlagen[typeof(TModell)] = new FuncDataTemplate<TModell>((_, _) => new TAnsicht());
+}

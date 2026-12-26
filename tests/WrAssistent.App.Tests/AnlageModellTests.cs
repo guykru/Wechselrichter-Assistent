@@ -1,0 +1,233 @@
+using Microsoft.Data.Sqlite;
+using WrAssistent.App.AnsichtModelle;
+using WrAssistent.Daten;
+
+namespace WrAssistent.App.Tests;
+
+// Ohne Fenster: Rechnen, Speichern, Warnen.
+public sealed class AnlageModellTests : IDisposable
+{
+    private readonly Testumgebung _t = new(mitEinrichtung: true);
+
+    public void Dispose() => _t.Dispose();
+
+    [Fact]
+    public void Neue_Anlage_ist_sofort_gespeichert()
+    {
+        _t.Haupt.NeueAnlage();
+
+        var anlage = Assert.Single(_t.Speicher.Alle());
+        Assert.Equal((Anlagenart.Neu, 0, null), (anlage.Art, anlage.Eckdaten.Wp, anlage.Eckdaten.CosPhi));
+        Assert.Equal(anlage.Id, _t.Haupt.Gewaehlt!.Id);
+    }
+
+    [Fact]
+    public void Gueltige_Eingaben_ueberstehen_einen_Neustart()
+    {
+        var id = _t.Lege().Id;
+        var m = _t.Oeffne(_t.Speicher.Alle().Single());
+        m.Name = "Hof Vorlage";
+        m.Ort = "Hinwil";
+        m.WpText = "12'400";
+        m.Seriennummer = "TEST-1";
+        m.Firmware = "1.2";
+        m.Geraetetyp = "SUN-12K";
+        m.MehrModuleCommand.Execute(null);
+        m.Generator = true;
+        m.WeitererWechselrichter = true;
+
+        _t.StarteNeu();
+
+        var a = _t.Speicher.Alle().Single();
+        Assert.Equal((id, "Hof Vorlage", "Hinwil", "TEST-1", "1.2", "SUN-12K"),
+            (a.Id, a.Name, a.Ort, a.Seriennummer, a.Firmware, a.Geraetetyp));
+        Assert.Equal(new Kern.Eckdaten("lv-12", "lv-5", 5, 12400, 0.92m, true, true), a.Eckdaten);
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("9.6")]
+    [InlineData("-9600")]
+    [InlineData("0")]
+    [InlineData("99999999999999")]
+    public void Ungueltige_Leistung_bleibt_ungespeichert(string text)
+    {
+        var m = _t.Oeffne(_t.Lege());
+
+        m.WpText = text;
+
+        Assert.NotNull(m.WpFehler);
+        Assert.Equal(9600, _t.Speicher.Alle().Single().Eckdaten.Wp);
+        Assert.False(m.EinrichtungMoeglich);
+        Assert.NotNull(_t.Haupt.Ungespeichert);
+    }
+
+    [Fact]
+    public void Ohne_Leistung_startet_keine_Einrichtung()
+    {
+        var m = _t.Oeffne(_t.Lege(Testumgebung.Zwoelf with { Wp = 0 }));
+        Assert.False(m.WeiterCommand.CanExecute(null));
+        Assert.DoesNotContain(_t.Haupt.Reiter, r => r.Id == ReiterId.Einrichtung);
+
+        m.WpText = "9600";
+
+        Assert.Equal("Einrichtung starten", m.WeiterText);
+        m.WeiterCommand.Execute(null);
+        Assert.IsType<Testumgebung.Platzhalter>(_t.Haupt.Inhalt);
+    }
+
+    // Datenträger voll, Datei gesperrt und Ähnliches: Die Eingabe bleibt stehen und lässt sich nochmals speichern.
+    [Fact]
+    public void Fehlgeschlagenes_Speichern_faellt_auf()
+    {
+        var m = _t.Oeffne(_t.Lege());
+        Sql("ALTER TABLE anlagen RENAME TO weg");
+
+        m.Ort = "Uster";
+
+        Assert.StartsWith("Nicht gespeichert: ", m.Speicherfehler);
+        Assert.NotNull(_t.Haupt.Ungespeichert);
+        Assert.Equal("Uster", m.Ort);
+
+        Sql("ALTER TABLE weg RENAME TO anlagen");
+        m.NochmalsSpeichernCommand.Execute(null);
+        Assert.Null(_t.Haupt.Ungespeichert);
+        Assert.Equal("Uster", _t.Speicher.Alle().Single().Ort);
+    }
+
+    private void Sql(string sql)
+    {
+        using var verbindung = new SqliteConnection($"Data Source={_t.Pfad};Pooling=False");
+        verbindung.Open();
+        using var befehl = verbindung.CreateCommand();
+        befehl.CommandText = sql;
+        befehl.ExecuteNonQuery();
+    }
+
+    [Fact]
+    public void Leerer_Name_behaelt_den_alten()
+    {
+        var m = _t.Oeffne(_t.Lege());
+
+        m.Name = " ";
+        m.Ort = "Uster";
+
+        var a = _t.Speicher.Alle().Single();
+        Assert.Equal(("Haus Beispiel", "Uster"), (a.Name, a.Ort));
+        Assert.NotNull(m.NameFehler);
+    }
+
+    [Fact]
+    public void Geaenderte_Eckdaten_warnen_und_loeschen_nichts()
+    {
+        var anlage = _t.Lege(erledigt: 4);
+        var m = _t.Oeffne(anlage);
+        Assert.Null(m.Aenderungswarnung);
+
+        m.WenigerModuleCommand.Execute(null);
+        m.WenigerModuleCommand.Execute(null);
+
+        Assert.Contains("2 Batterie einstellen, 3 Netzladung einschalten", m.Aenderungswarnung);
+        Assert.DoesNotContain("Sperre aufheben", m.Aenderungswarnung);
+        Assert.Equal(4, _t.Speicher.Schritte(anlage.Id).Count(s => s.Value == Schrittstand.Erledigt));
+
+        // Die Warnung bleibt nach einem Neustart und geht erst mit den alten Eckdaten weg.
+        _t.StarteNeu();
+        m = _t.Oeffne(anlage);
+        Assert.NotNull(m.Aenderungswarnung);
+        m.MehrModuleCommand.Execute(null);
+        m.MehrModuleCommand.Execute(null);
+        Assert.Null(m.Aenderungswarnung);
+    }
+
+    [Fact]
+    public void Neu_bestaetigter_Schritt_faellt_aus_der_Warnung()
+    {
+        var anlage = _t.Lege(erledigt: 3);
+        var m = _t.Oeffne(anlage);
+        m.WenigerModuleCommand.Execute(null);
+
+        new Nachpruefung(_t.Haupt.Dienste.Einstellungen).Bestaetigt(anlage.Id, "batterie");
+        m.Aktualisiere();
+
+        Assert.DoesNotContain("Batterie einstellen", m.Aenderungswarnung);
+        Assert.Contains("Netzladung einschalten", m.Aenderungswarnung);
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("0")]
+    [InlineData("-20")]
+    [InlineData("300")]
+    public void Unmoeglicher_Strom_wird_abgelehnt(string text)
+    {
+        var anlage = _t.Lege(Testumgebung.Zwoelf with { ModellId = "lv-15" });
+        var zeile = _t.Oeffne(anlage).Sollwerte.First(z => z.Feld == "Max A Charge");
+        zeile.Eingabe = "180";
+
+        zeile.Eingabe = text;
+
+        Assert.Contains("Gespeichert bleibt 180", zeile.Fehler);
+        Assert.Equal("180", _t.Speicher.Istwerte(anlage.Id).Single().Wert);
+        Assert.NotNull(_t.Haupt.Ungespeichert);
+    }
+
+    [Fact]
+    public void Gespeicherter_Istwert_steht_wieder_im_Feld()
+    {
+        var anlage = _t.Lege(Testumgebung.Zwoelf with { ModellId = "lv-15" });
+        _t.Oeffne(anlage).Sollwerte.First(z => z.Feld == "Max A Charge").Eingabe = "180";
+
+        _t.StarteNeu();
+
+        var zeile = _t.Oeffne(anlage).Sollwerte.First(z => z.Feld == "Max A Charge");
+        Assert.Equal("180", zeile.Eingabe);
+        Assert.Equal("offen", zeile.Wert);
+    }
+
+    [Fact]
+    public void Unbestaetigte_Kapazitaet_ist_offen()
+    {
+        var m = _t.Oeffne(_t.Lege(Testumgebung.Zwoelf with { BatterieId = "lv-16" }));
+
+        var zeile = m.Sollwerte.Single(z => z.Feld == "Batt Capacity");
+
+        Assert.True(zeile.IstOffen);
+        Assert.Contains("1256\u00a0Ah, noch nicht bestätigt", zeile.Rechnung);
+    }
+
+    // Jeder offene Wert, den ein Schritt einstellt, muss in der Tabelle stehen.
+    [Fact]
+    public void Kein_offener_Wert_fehlt()
+    {
+        var modul = _t.Haupt.Dienste.Modul;
+        foreach (var modell in modul.Modelle)
+        {
+            foreach (var batterie in modul.Batterien.Where(b => b.Art == modell.Art))
+            {
+                var e = new Kern.Eckdaten(modell.Id, batterie.Id, 3, 9600, null, true, true);
+                var felder = modul.Schritte(e).SelectMany(s => s.Felder).Select(f => f.SollwertId).ToHashSet();
+                var offen = modul.Berechne(e).Werte
+                    .Where(w => (w.Wert is null || w.Status == Kern.RegelStatus.Offen) && felder.Contains(w.Id))
+                    .Select(w => w.Id);
+                var m = new AnlageModell(_t.Haupt, _t.Lege(e, modell.Id + batterie.Id));
+                Assert.Equal(offen.Order(), m.Sollwerte.Where(z => z.IstOffen).Select(z => z.Inhalt.Offen!.Id).Order());
+                Assert.Equal(modul.Berechne(e).Hinweise, m.Hinweise);
+            }
+        }
+    }
+
+    [Fact]
+    public void Batteriewahl_ueberlebt_den_Wechsel_auf_Hochvolt()
+    {
+        var m = _t.Oeffne(_t.Lege(Testumgebung.Zwoelf with { BatterieId = "lv-16" }));
+
+        m.Modelle.Single(w => w.Id == "hv-30").Gewaehlt = true;
+        Assert.Equal("hv-5", m.Eckdaten.BatterieId);
+        Assert.False(m.HatBatteriewahl);
+        m.Modelle.Single(w => w.Id == "lv-15").Gewaehlt = true;
+
+        Assert.Equal("lv-16", m.Eckdaten.BatterieId);
+        Assert.Equal("lv-16", _t.Speicher.Alle().Single().Eckdaten.BatterieId);
+    }
+}
