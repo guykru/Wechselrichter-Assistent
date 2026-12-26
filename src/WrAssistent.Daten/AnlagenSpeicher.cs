@@ -1,0 +1,120 @@
+using System.Globalization;
+using Microsoft.Data.Sqlite;
+using WrAssistent.Kern;
+
+namespace WrAssistent.Daten;
+
+public enum Anlagenart { Neu, Bestand }
+
+public enum Schrittstand { Offen, Erledigt, Spaeter }
+
+public enum Entscheid { Offen, Angenommen, Abgelehnt }
+
+public record Anlage(Guid Id, string Name, string Ort, Anlagenart Art, Eckdaten Eckdaten,
+    string Geraetetyp, string Seriennummer, string Firmware, DateTimeOffset Geaendert);
+
+public record Istwert(Guid AnlageId, string SollwertId, string Wert, DateTimeOffset Zeit);
+
+public record Entscheidung(Guid AnlageId, string SollwertId, Entscheid Entscheid, string Begruendung);
+
+public class AnlagenSpeicher(Datenbank db)
+{
+    public IReadOnlyList<Anlage> Alle() => Lies(LiesAnlage,
+            "SELECT id, name, ort, art, modell_id, batterie_id, module, wp, cos_phi, weiterer_wechselrichter, " +
+            "generator, geraetetyp, seriennummer, firmware, geaendert FROM anlagen")
+        .OrderBy(a => a.Name, StringComparer.CurrentCulture)
+        .ToList();
+
+    // Kein REPLACE INTO: Das würde die Zeile löschen und damit alles Zugehörige mitreissen.
+    public void Speichere(Anlage a) => Schreibe(
+        """
+        INSERT INTO anlagen (id, name, ort, art, modell_id, batterie_id, module, wp, cos_phi,
+            weiterer_wechselrichter, generator, geraetetyp, seriennummer, firmware, geaendert)
+        VALUES ($id, $name, $ort, $art, $modell, $batterie, $module, $wp, $cosphi,
+            $weiterer, $generator, $typ, $seriennummer, $firmware, $geaendert)
+        ON CONFLICT (id) DO UPDATE SET
+            name = excluded.name, ort = excluded.ort, art = excluded.art,
+            modell_id = excluded.modell_id, batterie_id = excluded.batterie_id,
+            module = excluded.module, wp = excluded.wp, cos_phi = excluded.cos_phi,
+            weiterer_wechselrichter = excluded.weiterer_wechselrichter, generator = excluded.generator,
+            geraetetyp = excluded.geraetetyp, seriennummer = excluded.seriennummer,
+            firmware = excluded.firmware, geaendert = excluded.geaendert
+        """,
+        ("$id", Text(a.Id)), ("$name", a.Name), ("$ort", a.Ort), ("$art", a.Art.ToString()),
+        ("$modell", a.Eckdaten.ModellId), ("$batterie", a.Eckdaten.BatterieId),
+        ("$module", a.Eckdaten.Module), ("$wp", a.Eckdaten.Wp),
+        ("$cosphi", a.Eckdaten.CosPhi?.ToString(CultureInfo.InvariantCulture)),
+        ("$weiterer", a.Eckdaten.WeitererWechselrichter), ("$generator", a.Eckdaten.Generator),
+        ("$typ", a.Geraetetyp), ("$seriennummer", a.Seriennummer), ("$firmware", a.Firmware),
+        ("$geaendert", Text(a.Geaendert)));
+
+    // Schritte, Istwerte und Entscheidungen löscht die Datenbank über die Fremdschlüssel mit.
+    public void Loesche(Guid id) => Schreibe("DELETE FROM anlagen WHERE id = $id", ("$id", Text(id)));
+
+    public void SetzeSchritt(Guid anlageId, string schrittId, Schrittstand stand) => Schreibe(
+        "INSERT INTO schritte (anlage_id, schritt_id, stand) VALUES ($anlage, $schritt, $stand) " +
+        "ON CONFLICT (anlage_id, schritt_id) DO UPDATE SET stand = excluded.stand",
+        ("$anlage", Text(anlageId)), ("$schritt", schrittId), ("$stand", stand.ToString()));
+
+    public IReadOnlyDictionary<string, Schrittstand> Schritte(Guid anlageId) => Lies(
+            z => (Id: z.GetString(0), Stand: Enum.Parse<Schrittstand>(z.GetString(1))),
+            "SELECT schritt_id, stand FROM schritte WHERE anlage_id = $anlage",
+            ("$anlage", Text(anlageId)))
+        .ToDictionary(s => s.Id, s => s.Stand);
+
+    public void SpeichereIstwert(Istwert w) => Schreibe(
+        "INSERT INTO istwerte (anlage_id, sollwert_id, wert, zeit) VALUES ($anlage, $sollwert, $wert, $zeit) " +
+        "ON CONFLICT (anlage_id, sollwert_id) DO UPDATE SET wert = excluded.wert, zeit = excluded.zeit",
+        ("$anlage", Text(w.AnlageId)), ("$sollwert", w.SollwertId), ("$wert", w.Wert), ("$zeit", Text(w.Zeit)));
+
+    public IReadOnlyList<Istwert> Istwerte(Guid anlageId) => Lies(
+        z => new Istwert(anlageId, z.GetString(0), z.GetString(1), Zeit(z.GetString(2))),
+        "SELECT sollwert_id, wert, zeit FROM istwerte WHERE anlage_id = $anlage ORDER BY sollwert_id",
+        ("$anlage", Text(anlageId)));
+
+    public void SpeichereEntscheidung(Entscheidung e)
+    {
+        if (e.Entscheid == Entscheid.Abgelehnt && string.IsNullOrWhiteSpace(e.Begruendung))
+            throw new ArgumentException("Eine Ablehnung braucht eine Begründung.", nameof(e));
+
+        Schreibe(
+            "INSERT INTO entscheidungen (anlage_id, sollwert_id, entscheid, begruendung) " +
+            "VALUES ($anlage, $sollwert, $entscheid, $begruendung) " +
+            "ON CONFLICT (anlage_id, sollwert_id) DO UPDATE SET " +
+            "entscheid = excluded.entscheid, begruendung = excluded.begruendung",
+            ("$anlage", Text(e.AnlageId)), ("$sollwert", e.SollwertId),
+            ("$entscheid", e.Entscheid.ToString()), ("$begruendung", e.Begruendung));
+    }
+
+    public IReadOnlyList<Entscheidung> Entscheidungen(Guid anlageId) => Lies(
+        z => new Entscheidung(anlageId, z.GetString(0), Enum.Parse<Entscheid>(z.GetString(1)), z.GetString(2)),
+        "SELECT sollwert_id, entscheid, begruendung FROM entscheidungen WHERE anlage_id = $anlage ORDER BY sollwert_id",
+        ("$anlage", Text(anlageId)));
+
+    private static Anlage LiesAnlage(SqliteDataReader z) => new(
+        Guid.Parse(z.GetString(0)), z.GetString(1), z.GetString(2), Enum.Parse<Anlagenart>(z.GetString(3)),
+        new Eckdaten(z.GetString(4), z.GetString(5), z.GetInt32(6), z.GetInt32(7),
+            z.IsDBNull(8) ? null : decimal.Parse(z.GetString(8), CultureInfo.InvariantCulture),
+            z.GetBoolean(9), z.GetBoolean(10)),
+        z.GetString(11), z.GetString(12), z.GetString(13), Zeit(z.GetString(14)));
+
+    private static string Text(Guid id) => id.ToString("D");
+
+    private static string Text(DateTimeOffset zeit) => zeit.ToString("O", CultureInfo.InvariantCulture);
+
+    private static DateTimeOffset Zeit(string text) =>
+        DateTimeOffset.ParseExact(text, "O", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+
+    private void Schreibe(string sql, params (string, object?)[] werte) =>
+        db.Transaktion(t => t.Befehl(sql, werte).ExecuteNonQuery());
+
+    private List<T> Lies<T>(Func<SqliteDataReader, T> zeile, string sql, params (string, object?)[] werte) =>
+        db.Transaktion(t =>
+        {
+            using var leser = t.Befehl(sql, werte).ExecuteReader();
+            var liste = new List<T>();
+            while (leser.Read())
+                liste.Add(zeile(leser));
+            return liste;
+        });
+}

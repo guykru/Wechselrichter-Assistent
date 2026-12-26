@@ -24,15 +24,19 @@ public class RegelleserTests
 
         const Batterieart nv = Batterieart.Niedervolt;
         const Batterieart hv = Batterieart.Hochvolt;
-        const string quelle = "Deye-Unterlagen Gerätegrenze";
+        const string stelle = " maximaler Lade- und Entladestrom";
+        const string nv12 = "Handbuch SUN-(3-12)K-SG05LP3-EU-SM2, englisch" + stelle;
+        const string nv15 = "Handbuch der Niedervoltreihe 14 bis 20 kW, englisch" + stelle;
+        const string hv20 = "Datenblatt der Hochvoltreihe, 20 kW" + stelle;
+        const string hv3050 = "Handbuch SUN-29.9-50K-SG01HP3-EU-BM4, englisch" + stelle;
         const RegelStatus ok = RegelStatus.Bestaetigt;
         Assert.Equal(
             [
-                ("lv-12", 12, nv, 240, quelle, ok),
-                ("lv-15", 15, nv, 280, quelle, ok),
-                ("hv-20", 20, hv, 50, quelle, ok),
-                ("hv-30", 30, hv, 50, quelle, ok),
-                ("hv-50", 50, hv, 50, quelle, ok),
+                ("lv-12", 12, nv, 240, nv12, ok),
+                ("lv-15", 15, nv, 280, nv15, ok),
+                ("hv-20", 20, hv, 50, hv20, ok),
+                ("hv-30", 30, hv, 50, hv3050, ok),
+                ("hv-50", 50, hv, 50, hv3050, ok),
             ],
             ist);
     }
@@ -320,6 +324,30 @@ public class RegelleserTests
         var fehler = Assert.Throws<RegelFehler>(() => Lade("{"));
 
         Assert.Equal("regelwerk", fehler.Id);
+    }
+
+    // 0xC3 0x28 ist keine gültige UTF-8-Folge.
+    [Theory]
+    [InlineData("\"text\":\"1\"", "\"text\":\"#\"")]
+    [InlineData("\"version\"", "\"#\":1,\"version\"")]
+    public void Ungueltiges_Utf8_wird_abgelehnt(string alt, string neu)
+    {
+        var teile = Minimal().ToJsonString().Replace(alt, neu).Split('#');
+        Assert.Equal(2, teile.Length);
+        byte[] bytes = [.. Encoding.UTF8.GetBytes(teile[0]), 0xC3, 0x28,
+            .. Encoding.UTF8.GetBytes(teile[1])];
+
+        var fehler = Assert.Throws<RegelFehler>(() => Regelleser.Lade(new MemoryStream(bytes)));
+
+        Assert.Equal("regelwerk", fehler.Id);
+    }
+
+    [Fact]
+    public void Json_mit_Bytereihenfolgemarke_laedt()
+    {
+        byte[] bytes = [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes(Minimal().ToJsonString())];
+
+        Assert.Equal("9.9", Regelleser.Lade(new MemoryStream(bytes)).Version);
     }
 
     private static Regel Regel(string id) =>

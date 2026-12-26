@@ -15,7 +15,8 @@ public record Batterietyp(string Id, string Name, Batterieart Art, int Kapazitae
 public record Eckdaten(string ModellId, string BatterieId, int Module, int Wp,
     decimal? CosPhi, bool WeitererWechselrichter, bool Generator);
 
-// Wert ist null, wenn der Sollwert offen ist. Zahlen mit Punkt, z. B. "43.6".
+// Ohne Wert (null) ist der Sollwert offen. Ein offener Sollwert kann trotzdem einen Wert haben,
+// etwa aus einer unbestätigten Angabe. Zahlen mit Punkt, z. B. "43.6".
 public record Sollwert(string Id, string? Wert, string? Einheit, RegelStatus Status,
     Quelle Quelle, string? Formel);
 

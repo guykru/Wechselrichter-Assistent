@@ -1,0 +1,197 @@
+using System.Globalization;
+using Microsoft.Data.Sqlite;
+using WrAssistent.Kern;
+
+namespace WrAssistent.Daten.Tests;
+
+public sealed class AnlagenSpeicherTests : IDisposable
+{
+    private readonly Testordner _ordner = new();
+    private readonly Datenbank _db;
+    private readonly AnlagenSpeicher _speicher;
+
+    public AnlagenSpeicherTests()
+    {
+        _db = Datenbank.Oeffne(_ordner.Datei());
+        _speicher = new AnlagenSpeicher(_db);
+    }
+
+    public void Dispose()
+    {
+        _db.Dispose();
+        _ordner.Dispose();
+    }
+
+    private static Anlage Beispiel(string name = "Testanlage", decimal? cosPhi = 0.92m) => new(
+        Guid.NewGuid(), name, "Musterdorf", Anlagenart.Bestand,
+        new Eckdaten("modell-a", "batterie-b", 3, 12500, cosPhi, true, false),
+        "Typ X", "SN-000", "1.2.3",
+        new DateTimeOffset(2026, 3, 29, 2, 30, 15, TimeSpan.FromHours(2)).AddTicks(1234567));
+
+    private Anlage Gespeichert(string name = "Testanlage")
+    {
+        var anlage = Beispiel(name);
+        _speicher.Speichere(anlage);
+        return anlage;
+    }
+
+    private static Istwert Ist(Guid id, string wert, string sollwert = "spannung") =>
+        new(id, sollwert, wert, new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.FromHours(1)));
+
+    [Fact]
+    public void Anlage_speichern_und_laden()
+    {
+        var mit = Beispiel("A mit");
+        var ohne = Beispiel("B ohne", cosPhi: null) with
+        {
+            Art = Anlagenart.Neu,
+            Eckdaten = new Eckdaten("m", "b", 0, 0, null, false, true),
+        };
+        _speicher.Speichere(mit);
+        _speicher.Speichere(ohne);
+
+        var geladen = _speicher.Alle();
+
+        Assert.Equal([mit, ohne], geladen);
+        Assert.Equal(mit.Geaendert.Offset, geladen[0].Geaendert.Offset);
+        Assert.Equal(mit.Geaendert.Ticks, geladen[0].Geaendert.Ticks);
+        Assert.Null(geladen[1].Eckdaten.CosPhi);
+    }
+
+    [Theory]
+    [InlineData("de-CH")]
+    [InlineData("de-DE")]
+    public void Zahlen_und_Daten_sind_unabhaengig_von_der_Kultur(string kultur)
+    {
+        var vorher = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new CultureInfo(kultur);
+        try
+        {
+            var anlage = Beispiel(cosPhi: 0.920m);
+            _speicher.Speichere(anlage);
+
+            Assert.Equal("0.920", Testordner.Sql(_ordner.Datei(), "SELECT cos_phi FROM anlagen"));
+            Assert.Equal("2026-03-29T02:30:15.1234567+02:00",
+                Testordner.Sql(_ordner.Datei(), "SELECT geaendert FROM anlagen"));
+            var geladen = Assert.Single(_speicher.Alle());
+            Assert.Equal("0.920", geladen.Eckdaten.CosPhi!.Value.ToString(CultureInfo.InvariantCulture));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = vorher;
+        }
+    }
+
+    [Fact]
+    public void Umlaute_und_Anfuehrungszeichen_bleiben_erhalten()
+    {
+        var anlage = Beispiel("Zürcher Höfli «Süd» / O'Brien \"Test\"; DROP TABLE anlagen;--") with { Ort = "Wädenswil ☀" };
+        _speicher.Speichere(anlage);
+
+        Assert.Equal(anlage, Assert.Single(_speicher.Alle()));
+    }
+
+    [Fact]
+    public void Erneutes_Speichern_aendert_die_Anlage_und_behaelt_alles_Zugehoerige()
+    {
+        var anlage = Gespeichert();
+        _speicher.SetzeSchritt(anlage.Id, "batterie", Schrittstand.Erledigt);
+        _speicher.SpeichereIstwert(Ist(anlage.Id, "43.6"));
+        _speicher.SpeichereEntscheidung(new(anlage.Id, "spannung", Entscheid.Angenommen, ""));
+
+        var geaendert = anlage with { Name = "Neuer Name" };
+        _speicher.Speichere(geaendert);
+
+        Assert.Equal(geaendert, Assert.Single(_speicher.Alle()));
+        Assert.Single(_speicher.Schritte(anlage.Id));
+        Assert.Single(_speicher.Istwerte(anlage.Id));
+        Assert.Single(_speicher.Entscheidungen(anlage.Id));
+    }
+
+    [Fact]
+    public void Letzter_Stand_gewinnt()
+    {
+        var anlage = Gespeichert();
+
+        _speicher.SetzeSchritt(anlage.Id, "batterie", Schrittstand.Erledigt);
+        _speicher.SetzeSchritt(anlage.Id, "batterie", Schrittstand.Spaeter);
+        _speicher.SpeichereIstwert(Ist(anlage.Id, "1"));
+        _speicher.SpeichereIstwert(Ist(anlage.Id, "2"));
+        _speicher.SpeichereEntscheidung(new(anlage.Id, "spannung", Entscheid.Abgelehnt, "Grund"));
+        _speicher.SpeichereEntscheidung(new(anlage.Id, "spannung", Entscheid.Offen, ""));
+
+        Assert.Equal(Schrittstand.Spaeter, _speicher.Schritte(anlage.Id)["batterie"]);
+        Assert.Equal(Ist(anlage.Id, "2"), Assert.Single(_speicher.Istwerte(anlage.Id)));
+        Assert.Equal(new(anlage.Id, "spannung", Entscheid.Offen, ""),
+            Assert.Single(_speicher.Entscheidungen(anlage.Id)));
+    }
+
+    [Fact]
+    public void Unbekannte_Anlage_wird_abgewiesen()
+    {
+        var fremd = Guid.NewGuid();
+
+        Assert.Throws<SqliteException>(() => _speicher.SetzeSchritt(fremd, "batterie", Schrittstand.Erledigt));
+        Assert.Throws<SqliteException>(() => _speicher.SpeichereIstwert(Ist(fremd, "1")));
+        Assert.Throws<SqliteException>(() => _speicher.SpeichereEntscheidung(new(fremd, "x", Entscheid.Angenommen, "")));
+    }
+
+    [Fact]
+    public void Fortschritt_ueberlebt_Neustart()
+    {
+        var anlage = Gespeichert();
+        _speicher.SetzeSchritt(anlage.Id, "batterie", Schrittstand.Erledigt);
+
+        var kopie = _ordner.Stromausfall(_ordner.Datei());
+
+        using var neu = Datenbank.Oeffne(kopie);
+        Assert.Equal(Schrittstand.Erledigt, new AnlagenSpeicher(neu).Schritte(anlage.Id)["batterie"]);
+    }
+
+    [Fact]
+    public void Loeschen_entfernt_alles()
+    {
+        var weg = Gespeichert("weg");
+        var bleibt = Gespeichert("bleibt");
+        foreach (var id in new[] { weg.Id, bleibt.Id })
+        {
+            _speicher.SetzeSchritt(id, "batterie", Schrittstand.Erledigt);
+            _speicher.SpeichereIstwert(Ist(id, "1"));
+            _speicher.SpeichereEntscheidung(new(id, "spannung", Entscheid.Angenommen, ""));
+        }
+
+        _speicher.Loesche(weg.Id);
+
+        Assert.Equal(bleibt, Assert.Single(_speicher.Alle()));
+        Assert.Empty(_speicher.Schritte(weg.Id));
+        Assert.Empty(_speicher.Istwerte(weg.Id));
+        Assert.Empty(_speicher.Entscheidungen(weg.Id));
+        Assert.Single(_speicher.Schritte(bleibt.Id));
+        Assert.Single(_speicher.Istwerte(bleibt.Id));
+        Assert.Single(_speicher.Entscheidungen(bleibt.Id));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  \t\n")]
+    public void Ablehnung_braucht_Begruendung(string begruendung)
+    {
+        var anlage = Gespeichert();
+
+        Assert.Throws<ArgumentException>(() =>
+            _speicher.SpeichereEntscheidung(new(anlage.Id, "spannung", Entscheid.Abgelehnt, begruendung)));
+        Assert.Empty(_speicher.Entscheidungen(anlage.Id));
+    }
+
+    [Fact]
+    public void Einstellungen_speichern_und_lesen()
+    {
+        var einstellungen = new Einstellungen(_db);
+        Assert.Null(einstellungen.Lies("zielordner"));
+
+        einstellungen.Setze("zielordner", "C:\\Sicherung \"alt\"");
+        einstellungen.Setze("zielordner", "D:\\Sicherung für Büro");
+
+        Assert.Equal("D:\\Sicherung für Büro", einstellungen.Lies("zielordner"));
+    }
+}
