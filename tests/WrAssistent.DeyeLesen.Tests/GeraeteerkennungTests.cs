@@ -1,0 +1,58 @@
+using WrAssistent.Deye;
+using WrAssistent.Kern;
+
+namespace WrAssistent.DeyeLesen.Tests;
+
+public class GeraeteerkennungTests
+{
+    private static readonly IReadOnlyList<Modell> Modelle = Regelleser.LadeEingebettet().Modelle;
+
+    [Theory]
+    [InlineData(0x0005, 12000, Batterieart.Niedervolt, "lv-12")]
+    [InlineData(0x0500, 15000, Batterieart.Niedervolt, "lv-15")]
+    [InlineData(0x0006, 20000, Batterieart.Hochvolt, "hv-20")]
+    [InlineData(0x0007, 20000, Batterieart.Hochvolt, "hv-20")]
+    [InlineData(0x0600, 30000, Batterieart.Hochvolt, "hv-30")]
+    [InlineData(0x0008, 30000, Batterieart.Hochvolt, "hv-30")]
+    [InlineData(0x0601, 50000, Batterieart.Hochvolt, "hv-50")]
+    [InlineData(0x0500, 10000, Batterieart.Niedervolt, null)] // Leistung nicht unterstützt
+    [InlineData(0x0500, 14900, Batterieart.Niedervolt, null)] // nicht aufrunden
+    [InlineData(0x0500, 30000, Batterieart.Niedervolt, null)] // Leistung gibt es nur bei Hochvolt
+    [InlineData(0x0003, 12000, null, null)]                   // einphasig
+    [InlineData(0x0000, 12000, null, null)]
+    public void Erkennt_Modell(int typ, int watt, Batterieart? art, string? modell)
+    {
+        var r = Beispiel.Lv15();
+        r[0] = (ushort)typ;
+        r[20] = (ushort)(watt * 10);
+        r[21] = (ushort)((watt * 10) >> 16);
+
+        var geraet = Geraeteerkennung.Erkenne(r, Modelle);
+
+        Assert.Equal(art, geraet.Art);
+        Assert.Equal(modell, geraet.ModellId);
+        Assert.Equal(watt / 1000m, geraet.LeistungKw);
+    }
+
+    [Fact]
+    public void Liest_Seriennummer_und_Firmware()
+    {
+        var geraet = Geraeteerkennung.Erkenne(Beispiel.Lv15(), Modelle);
+
+        Assert.Equal("TEST000001", geraet.Seriennummer);
+        Assert.Equal("Protokoll 1.5, Haupt 2005-1128, Kommunikation 0000-0000", geraet.Firmware);
+    }
+
+    [Fact]
+    public void Keine_Register_kein_Geraet() =>
+        Assert.Equal(new Geraet(null, null, null, "", ""),
+            Geraeteerkennung.Erkenne(new Dictionary<ushort, ushort>(), Modelle));
+
+    [Fact]
+    public void Leistung_null_ist_unbekannt()
+    {
+        var r = Beispiel.Lv15();
+        r[20] = r[21] = 0;
+        Assert.Null(Geraeteerkennung.Erkenne(r, Modelle).LeistungKw);
+    }
+}

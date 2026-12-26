@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../WrAssistent.Kern/WrAssistent.Kern.csproj" />
+    <ProjectReference Include="../WrAssistent.Verbindung/WrAssistent.Verbindung.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="register/deye-register.json" LogicalName="deye-register.json" />
+  </ItemGroup>
+
+</Project>
