@@ -11,6 +11,7 @@ public static class Registrierung
 {
     public static Ansichtsregister Standard() => new Ansichtsregister()
         .Bereich<StartModell, StartAnsicht>(BereichId.Anlagen, "Anlagen", 10, h => new StartModell(h))
+        .Bereich<SicherungModell, SicherungAnsicht>(BereichId.Backup, "Backup", 20, h => new SicherungModell(h))
         .Reiter<AnlageModell, AnlageAnsicht>(ReiterId.Anlage, "Anlage", 10, (_, a) => a)
         .Reiter<PruefungModell, PruefungAnsicht>(ReiterId.Pruefung, "Prüfung", 40, (h, a) => new PruefungModell(h, a),
             sichtbar: a => a.ModellBekannt && a.Schritte.Count > 0);

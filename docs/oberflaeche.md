@@ -25,6 +25,9 @@ Bereiche stehen in der Kopfzeile, Reiter bei einer Anlage. Beide kommen in `Regi
 - Wer ungespeicherte Eingaben haben kann, setzt `IUngespeichert` um. Der Rahmen fragt dann vor dem Verlassen und vor dem Schliessen nach.
 - Der Rahmen bietet `OeffneAnlage`, `OeffneReiter`, `OeffneBereich`, `Frage` (Rückfrage über der Seite), `Meldung` (Hinweis oben) und `Sicherung` (Stand in der Kopfzeile).
 - `AnlageModell` liefert `Eckdaten`, `Schritte`, `Sollwerte` und `Fortschritt` der offenen Anlage. Eckdaten sind nach jeder gültigen Eingabe gespeichert.
+- `haupt.Backup` erstellt die Sicherungen und kennt den Stand. Die Kopfzeile folgt ihm. Gestartet wird die tägliche Sicherung vom Fenster (`Backup.Pruefe`, beim Start und jede Minute).
+- `haupt.Dialoge` öffnet die Auswahl für Dateien und Ordner, in Tests ist es `Testdialoge`.
+- Entscheide der Prüfung immer über `Pruefentscheide.Gueltige` lesen, nie direkt aus der Datenbank: Ein Entscheid gilt nur für den Istwert und den Sollwert, zu denen er getroffen wurde.
 - Bestätigt die Einrichtung einen Schritt, ruft sie nach dem Speichern `Nachpruefung.Bestaetigt(anlageId, schrittId)` auf. Sonst bleibt der Schritt in der Warnung «Seit der Bestätigung haben sich Sollwerte geändert».
 
 ## Stile

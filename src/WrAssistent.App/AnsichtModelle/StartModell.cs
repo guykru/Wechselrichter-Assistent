@@ -43,6 +43,12 @@ public sealed partial class StartModell(HauptModell haupt) : ObservableObject
         }
     }
 
+    /// <summary>Stand des Backups. Darin steht auch, ob es schon eingerichtet ist.</summary>
+    public Backupdienst Backup { get; } = haupt.Backup;
+
+    [RelayCommand]
+    private void ZumBackup() => haupt.OeffneBereich(BereichId.Backup);
+
     [RelayCommand]
     private void NeueAnlage() => haupt.NeueAnlage();
 

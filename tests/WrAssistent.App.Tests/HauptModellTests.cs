@@ -19,7 +19,7 @@ public sealed class HauptModellTests : IDisposable
         var fenster = _t.Zeige();
 
         Assert.Contains("Erfasse deine erste Anlage", fenster.Texte());
-        Assert.Contains("Noch kein Backup", fenster.Texte());
+        Assert.Contains("Noch nicht gesichert", fenster.Texte());
         Assert.DoesNotContain("Fortschritt", fenster.Texte());
 
         fenster.Knopf("Bestehende prüfen").Command!.Execute(null);

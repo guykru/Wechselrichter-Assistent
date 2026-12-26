@@ -1,10 +1,12 @@
+using WrAssistent.App.AnsichtModelle;
 using WrAssistent.Daten;
 using WrAssistent.Kern;
 
 namespace WrAssistent.App;
 
 /// <summary>Alles, was die Ansichtsmodelle ausserhalb der Oberfläche brauchen.</summary>
-public sealed class Dienste(Datenbank db, IHerstellerModul modul, TimeProvider? uhr = null) : IDisposable
+public sealed class Dienste(Datenbank db, IHerstellerModul modul, TimeProvider? uhr = null,
+    IPasswortTresor? tresor = null) : IDisposable
 {
     public IHerstellerModul Modul { get; } = modul;
 
@@ -14,9 +16,19 @@ public sealed class Dienste(Datenbank db, IHerstellerModul modul, TimeProvider? 
 
     public Einstellungen Einstellungen { get; } = new(db);
 
+    public IPasswortTresor Tresor { get; } = tresor ?? Sitzungstresor.Passend(db);
+
     public TimeProvider Uhr { get; } = uhr ?? TimeProvider.System;
 
     public DateTimeOffset Jetzt => Uhr.GetLocalNow();
+
+    public Sicherung Sicherung => new(db, Fotoordner, Uhr);
+
+    /// <summary>Der Ordner mit Datenbank und Fotos.</summary>
+    public string Datenordner => Path.GetDirectoryName(Fotoordner)!;
+
+    // Gefragt wird der Fotospeicher selbst: Ein falscher Ordner ergäbe Sicherungen ohne Fotos.
+    private string Fotoordner => Path.GetDirectoryName(Fotos.Pfad(new Foto(Guid.Empty, Guid.Empty, "", "x", "")))!;
 
     public void Dispose() => db.Dispose();
 }

@@ -1,0 +1,158 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             x:Class="WrAssistent.App.Ansichten.SicherungAnsicht"
+             x:DataType="m:SicherungModell">
+  <StackPanel Spacing="24">
+
+    <!-- Stand -->
+    <Border Classes="nacht">
+      <StackPanel Spacing="18">
+        <FlexPanel Wrap="Wrap" ColumnSpacing="40" RowSpacing="20" AlignItems="Center" JustifyContent="SpaceBetween">
+          <StackPanel Flex.Basis="420" Flex.Grow="1" Spacing="6" AutomationProperties.LiveSetting="Polite">
+            <TextBlock Name="Stand" Classes="titel-gross" FontSize="48" LineHeight="52" Text="{Binding Titel}"
+                       AutomationProperties.HeadingLevel="1" />
+            <TextBlock Classes="text gross auf-nacht" Text="{Binding Text}" />
+          </StackPanel>
+          <Button Name="Sichern" Classes="akzent" Content="{Binding KnopfText}" Command="{Binding JetztSichernCommand}"
+                  IsVisible="{Binding IstEingerichtet}" />
+        </FlexPanel>
+        <ItemsControl ItemsSource="{Binding Warnungen}" IsVisible="{Binding Warnungen.Count}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Classes="text" Margin="0,2" Text="{Binding}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="24" AlignItems="FlexStart">
+
+      <!-- Einrichtung -->
+      <Border Classes="karte" Flex.Basis="360" Flex.Grow="1">
+        <StackPanel Spacing="18">
+          <TextBlock Classes="titel-karte" Text="{Binding EinrichtungTitel}" AutomationProperties.HeadingLevel="2" />
+          <CheckBox Content="Täglich, sobald die App läuft" IsChecked="{Binding Automatisch}"
+                    IsVisible="{Binding IstEingerichtet}" />
+
+          <StackPanel Spacing="6">
+            <TextBlock Classes="feld" Text="Zielordner" />
+            <TextBox Name="Zielordner" IsReadOnly="True" Text="{Binding Ordner, Mode=OneWay}" PlaceholderText="noch keiner gewählt"
+                     Classes.ungueltig="{Binding Ordnerfehler, Converter={x:Static ObjectConverters.IsNotNull}}"
+                     ToolTip.Tip="{Binding Ordner}" AutomationProperties.Name="Zielordner" />
+            <TextBlock Classes="fehler" Text="{Binding Ordnerfehler}" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding Ordnerfehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <Button Classes="sekundaer" HorizontalAlignment="Left" Margin="0,4,0,0" Content="Ordner wählen"
+                    Command="{Binding WaehleOrdnerCommand}" />
+          </StackPanel>
+          <TextBlock Classes="neben"
+                     Text="Ein USB-Stick, ein NAS oder OneDrive. Die letzten 30 Backups bleiben erhalten." />
+          <Border Classes="hinweis" IsVisible="{Binding Laufwerkwarnung, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Classes="text" Text="{Binding Laufwerkwarnung}" />
+          </Border>
+
+          <StackPanel Spacing="12" IsVisible="{Binding ZeigtPasswort}">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="feld" Text="Passwort" />
+              <TextBox Name="Passwort" Text="{Binding Passwort}" PasswordChar="●" RevealPassword="{Binding PasswortSichtbar}"
+                       Classes.ungueltig="{Binding Passwortfehler, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       AutomationProperties.Name="Passwort" />
+              <TextBlock Classes="neben klein" Text="Mindestens 10 Zeichen, am besten ein ganzer Satz." />
+            </StackPanel>
+            <StackPanel Spacing="6">
+              <TextBlock Classes="feld" Text="Passwort wiederholen" />
+              <TextBox Name="Wiederholung" Text="{Binding Wiederholung}" PasswordChar="●" RevealPassword="{Binding PasswortSichtbar}"
+                       Classes.ungueltig="{Binding Passwortfehler, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       AutomationProperties.Name="Passwort wiederholen" />
+              <TextBlock Classes="fehler" Text="{Binding Passwortfehler}" AutomationProperties.LiveSetting="Polite"
+                         IsVisible="{Binding Passwortfehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+            <CheckBox Content="Passwort anzeigen" IsChecked="{Binding PasswortSichtbar}" />
+          </StackPanel>
+
+          <TextBlock Classes="text" IsVisible="{Binding AendertPasswort}"
+                     Text="Frühere Backups behalten ihr altes Passwort. Bewahre es auf, solange du sie brauchst. Nach dem Speichern entsteht gleich ein Backup mit dem neuen." />
+          <Border Classes="hinweis">
+            <TextBlock Classes="text"><Run FontWeight="Bold" Text="Bewahre das Backup-Passwort gut auf." /><Run Text=" Ohne Passwort lässt sich kein Backup öffnen. Ein vergessenes Passwort kann niemand zurückholen." /></TextBlock>
+          </Border>
+          <TextBlock Classes="text" Text="{Binding Passworthinweis}"
+                     IsVisible="{Binding Passworthinweis, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+          <Button Name="Einrichten" Classes="primaer" HorizontalAlignment="Left" Content="Speichern und jetzt sichern"
+                  Command="{Binding EinrichtenCommand}" IsVisible="{Binding !IstEingerichtet}" />
+          <WrapPanel ItemSpacing="10" LineSpacing="10" IsVisible="{Binding AendertPasswort}">
+            <Button Classes="primaer" Content="Neues Passwort speichern" Command="{Binding PasswortSpeichernCommand}" />
+            <Button Classes="sekundaer" Content="Abbrechen" Command="{Binding PasswortNichtAendernCommand}" />
+          </WrapPanel>
+          <Button Classes="link" HorizontalAlignment="Left" Content="Passwort ändern" Command="{Binding PasswortAendernCommand}"
+                  IsVisible="{Binding ZeigtAendern}" />
+        </StackPanel>
+      </Border>
+
+      <!-- Frühere Stände -->
+      <Border Classes="karte" Flex.Basis="480" Flex.Grow="1.6">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="titel-karte" Text="Frühere Stände" AutomationProperties.HeadingLevel="2" />
+
+          <!-- Steht über der Liste, damit die Rückfrage auch bei 30 Einträgen sichtbar ist. -->
+          <TextBlock Classes="text" Text="Die Sicherung wird geöffnet und geprüft …" IsVisible="{Binding PrueftDatei}"
+                     AutomationProperties.LiveSetting="Polite" />
+          <Border Classes="warnung" IsVisible="{Binding Wiederherstellungsfehler, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  AutomationProperties.LiveSetting="Assertive">
+            <TextBlock Classes="text" Text="{Binding Wiederherstellungsfehler}" />
+          </Border>
+          <StackPanel Spacing="6" IsVisible="{Binding FragtPasswort}">
+            <TextBlock Classes="feld" Text="Passwort dieser Sicherung" />
+            <TextBox Name="Dateipasswort" Text="{Binding Dateipasswort}" PasswordChar="●"
+                     AutomationProperties.Name="Passwort dieser Sicherung" />
+            <WrapPanel ItemSpacing="10" LineSpacing="10" Margin="0,8,0,0">
+              <Button Classes="primaer" Content="Sicherung öffnen" Command="{Binding DateipasswortPruefenCommand}" />
+              <Button Classes="sekundaer" Content="Abbrechen" Command="{Binding AbbrechenCommand}" />
+            </WrapPanel>
+          </StackPanel>
+          <Border Name="Rueckfrage" Classes="warnung" DataContext="{Binding Bestaetigung}"
+                  IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}"
+                  AutomationProperties.LiveSetting="Assertive">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="feld" FontWeight="Bold" Text="{Binding Titel}" />
+              <TextBlock Classes="text" Text="{Binding Text}" />
+              <WrapPanel ItemSpacing="10" LineSpacing="10"
+                         DataContext="{Binding $parent[UserControl].((m:SicherungModell)DataContext)}">
+                <Button Classes="primaer" Content="Stand wiederherstellen" Command="{Binding BestaetigenCommand}" />
+                <Button Classes="sekundaer" Content="Abbrechen" Command="{Binding AbbrechenCommand}" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+
+          <TextBlock Classes="neben" Text="{Binding Dateihinweis}" IsVisible="{Binding HatKeineDateien}" />
+          <StackPanel IsVisible="{Binding !HatKeineDateien}">
+            <Border Classes="tabellenkopf">
+              <Grid ColumnDefinitions="42*,22*,36*">
+                <TextBlock Text="Zeitpunkt" />
+                <TextBlock Grid.Column="1" Text="Grösse" />
+                <TextBlock Grid.Column="2" Text="Aktion" />
+              </Grid>
+            </Border>
+            <ItemsControl Name="Dateien" Classes="tabelle" ItemsSource="{Binding Dateien}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="m:Sicherungsdatei">
+                  <Border Classes="zeile">
+                    <Grid ColumnDefinitions="42*,22*,36*">
+                      <TextBlock Classes="feld" VerticalAlignment="Center" Text="{Binding Zeit}" />
+                      <TextBlock Grid.Column="1" Classes="text" VerticalAlignment="Center" Text="{Binding Groesse}" />
+                      <Button Grid.Column="2" Classes="link" Content="Wiederherstellen" Command="{Binding Wiederherstellen}"
+                              AutomationProperties.Name="{Binding KnopfName}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+          <Button Classes="sekundaer" HorizontalAlignment="Left" Content="Andere Datei wählen"
+                  Command="{Binding AndereDateiCommand}" />
+        </StackPanel>
+      </Border>
+    </FlexPanel>
+  </StackPanel>
+</UserControl>
