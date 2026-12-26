@@ -199,7 +199,7 @@ public sealed class Datenbank : IDisposable
             Migriere(migrationen);
         }
         // Eine beschädigte Datei hat ihre eigene Meldung, dort hilft ein Backup.
-        catch (Exception e) when (e is not DatenbankZuNeu && !DatenbankUnlesbar.Trifft(e))
+        catch (Exception e) when (e is not (DatenbankZuNeu or DatenbankOhneWal) && !DatenbankUnlesbar.Trifft(e))
         {
             throw new UmstellungFehler((kopie is null ? "Vor der Umstellung liess sich keine Kopie der Daten anlegen. "
                 : "Die Umstellung der Daten ist gescheitert. ") + "Es wurde nichts verändert. " + e.Message, kopie, e);

@@ -45,6 +45,17 @@ public sealed class StartTests : IDisposable
         Assert.DoesNotContain("Kopie", StartfehlerModell.Aus(new UmstellungFehler("x", null, new IOException()), "daten.db").Text);
     }
 
+    [Theory]
+    [InlineData(10)]
+    [InlineData(13)]
+    public void Volle_Festplatte_nennt_den_Platz(int code)
+    {
+        var fehler = StartfehlerModell.Aus(new Microsoft.Data.Sqlite.SqliteException("disk I/O error", code), "daten.db");
+
+        Assert.Contains("fehlt Platz", fehler.Text);
+        Assert.Null(fehler.Rettung);
+    }
+
     [Fact]
     public void Neuere_Datenbank_verlangt_die_neue_App()
     {

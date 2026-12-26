@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using WrAssistent.Daten;
 using WrAssistent.Deye;
 
@@ -29,6 +30,10 @@ public sealed record StartfehlerModell(string Titel, string Text, string Einzelh
             RegelFehler => ("Die Regeln lassen sich nicht laden",
                 "Ohne geprüfte Regeln zeigt die App keine Sollwerte. Installiere die App neu. " +
                 "Deine Anlagen bleiben dabei erhalten."),
+            // SQLite: Lese- oder Schreibfehler (10) und volle Festplatte (13).
+            SqliteException { SqliteErrorCode: 10 or 13 } => ("Die Daten lassen sich gerade nicht öffnen",
+                "Meist fehlt Platz: Mach auf der Festplatte etwas frei und versuche es noch einmal. " +
+                "Lösche die Datei mit den Daten nicht."),
             UnauthorizedAccessException => ("Kein Zugriff auf die Daten",
                 "Die App darf den Ordner mit den Daten nicht lesen oder schreiben. " +
                 "Prüfe die Berechtigungen des Ordners."),

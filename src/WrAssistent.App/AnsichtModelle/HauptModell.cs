@@ -231,7 +231,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
         ZeigeBereich(BereichId.Anlagen);
         if (rest is not null)
         {
-            Meldung = rest;
+            Meldung = $"«{kunde.Name}» ist gelöscht. {rest}";
         }
         else
         {
@@ -285,7 +285,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
         var rest = LoescheDateien(Dienste.Anlagen.Loesche(id));
         Vergiss(id);
         ZeigeBereich(BereichId.Anlagen);
-        Meldung = rest;
+        Meldung = rest is null ? null : $"Die Anlage ist gelöscht. {rest}";
     });
 
     // Die Datenbank kommt zuerst: Scheitert sie, sind noch alle Fotos da. Was von den Dateien bleibt, nennt der Text.

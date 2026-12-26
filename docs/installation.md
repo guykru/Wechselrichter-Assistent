@@ -4,7 +4,7 @@ Der Wechselrichter-Assistent läuft auf Windows 11 (64 Bit). Administratorrechte
 
 ## Installieren
 
-1. `Wechselrichter-Assistent-Setup-1.0.1.exe` doppelklicken.
+1. `Wechselrichter-Assistent-Setup-1.1.0.exe` doppelklicken.
 2. Windows zeigt «Der Computer wurde durch Windows geschützt», denn die Datei ist nicht signiert. Auf «Weitere Informationen» klicken, dann auf «Trotzdem ausführen». Mach das nur, wenn du die Datei selbst aus der vereinbarten Quelle hast.
 3. Auf Wunsch «Symbol auf dem Desktop anlegen» ankreuzen, «Weiter», dann «Installieren».
 4. Danach steht die App im Startmenü unter «Wechselrichter-Assistent».
@@ -77,7 +77,7 @@ Die Kopie brauchst du nur, wenn du nach einem gelungenen Update zur vorherigen V
 
 Schliesse die App vorher selbst. Ist sie noch offen, schliesst der Installer sie, und eine angefangene, noch nicht bestätigte Eingabe geht verloren.
 
-Installiere keine ältere Version über eine neuere. Kennt sie die Daten nicht, öffnet sie sie nicht, verändert aber auch nichts. Dann die neue Version wieder installieren.
+Installiere sonst keine ältere Version über eine neuere. Kennt sie die Daten nicht, öffnet sie sie nicht, verändert aber auch nichts. Dann die neue Version wieder installieren.
 
 ## Deinstallieren
 
