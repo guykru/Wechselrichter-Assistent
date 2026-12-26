@@ -1,0 +1,163 @@
+using Microsoft.Data.Sqlite;
+
+namespace WrAssistent.Daten.Tests;
+
+public sealed class DatenbankTests : IDisposable
+{
+    private readonly Testordner _ordner = new();
+
+    public void Dispose() => _ordner.Dispose();
+
+    [Fact]
+    public void Neue_Datenbank_hat_Schema_WAL_Fremdschluessel_und_volle_Sicherheit()
+    {
+        var pfad = _ordner.Datei(Path.Combine("Unterordner mit Ümlaut;", "daten.db"));
+
+        using var db = Datenbank.Oeffne(pfad);
+
+        Assert.Equal(Datenbank.Migrationen.Count, db.SchemaVersion);
+        Assert.Equal(pfad, db.Pfad);
+        Assert.Equal("wal", Pragma(db, "journal_mode"));
+        Assert.Equal(1L, Pragma(db, "foreign_keys"));
+        Assert.Equal(2L, Pragma(db, "synchronous"));
+    }
+
+    [Fact]
+    public void Schliessen_gibt_alle_Dateien_frei()
+    {
+        var pfad = _ordner.Datei();
+        var db = Datenbank.Oeffne(pfad);
+        new Einstellungen(db).Setze("k", "v");
+
+        db.Dispose();
+
+        Assert.False(File.Exists(pfad + "-wal"));
+        Assert.False(File.Exists(pfad + "-shm"));
+        using (new FileStream(pfad, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+        Assert.Throws<ObjectDisposedException>(() => new Einstellungen(db).Lies("k"));
+        using var wieder = Datenbank.Oeffne(pfad);
+        Assert.Equal("v", new Einstellungen(wieder).Lies("k"));
+    }
+
+    [Fact]
+    public void Gescheiterte_Transaktion_hinterlaesst_nichts()
+    {
+        using var db = Datenbank.Oeffne(_ordner.Datei());
+
+        Assert.Throws<InvalidOperationException>(() => db.Transaktion<int>(t =>
+        {
+            t.Befehl("INSERT INTO einstellungen VALUES ('k', 'v')").ExecuteNonQuery();
+            throw new InvalidOperationException();
+        }));
+
+        Assert.Null(new Einstellungen(db).Lies("k"));
+    }
+
+    [Fact]
+    public void Neuere_Datenbank_wird_nicht_geoeffnet()
+    {
+        var pfad = _ordner.Datei();
+        Testordner.Sql(pfad, "CREATE TABLE zukunft(x); PRAGMA user_version = 99");
+        var vorher = File.ReadAllBytes(pfad);
+
+        Assert.Throws<DatenbankZuNeu>(() => Datenbank.Oeffne(pfad));
+
+        Assert.Equal(vorher, File.ReadAllBytes(pfad));
+        Assert.False(File.Exists(pfad + "-wal"));
+    }
+
+    [Fact]
+    public void Neuere_Version_nur_im_WAL_wird_erkannt_und_nichts_veraendert()
+    {
+        var pfad = _ordner.Datei();
+        using var db = Datenbank.Oeffne(pfad);
+        db.Transaktion(t => t.Befehl("PRAGMA user_version = 99").ExecuteNonQuery());
+        var kopie = _ordner.Stromausfall(pfad);
+        var datenbank = File.ReadAllBytes(kopie);
+        var wal = File.ReadAllBytes(kopie + "-wal");
+
+        Assert.Throws<DatenbankZuNeu>(() => Datenbank.Oeffne(kopie));
+
+        Assert.Equal(datenbank, File.ReadAllBytes(kopie));
+        Assert.Equal(wal, File.ReadAllBytes(kopie + "-wal"));
+    }
+
+    [Fact]
+    public void Halb_geschriebene_Aenderung_wird_nach_einem_Absturz_zurueckgenommen()
+    {
+        var pfad = _ordner.Datei();
+        var kopie = _ordner.Datei("nach-absturz.db");
+        using (var verbindung = new SqliteConnection($"Data Source={pfad};Pooling=False"))
+        {
+            verbindung.Open();
+            using var befehl = verbindung.CreateCommand();
+            // Ohne WAL und mit winzigem Cache landet die offene Änderung schon in der Datei.
+            befehl.CommandText = """
+                PRAGMA cache_size = 1;
+                CREATE TABLE alt(x TEXT);
+                WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200)
+                INSERT INTO alt SELECT printf('%.500c', 'a') FROM n;
+                BEGIN;
+                UPDATE alt SET x = printf('%.500c', 'b');
+                """;
+            befehl.ExecuteNonQuery();
+            File.WriteAllBytes(kopie, Testordner.Lies(pfad));
+            File.WriteAllBytes(kopie + "-journal", Testordner.Lies(pfad + "-journal"));
+        }
+
+        using var db = Datenbank.Oeffne(kopie);
+
+        Assert.Equal(Datenbank.Migrationen.Count, db.SchemaVersion);
+        Assert.Equal(0L, Testordner.Sql(kopie, "SELECT count(*) FROM alt WHERE x LIKE 'b%'"));
+    }
+
+    [Theory]
+    [InlineData("x")]
+    [InlineData("Das ist keine Datenbank, sondern ein laengerer Text mit mehr als hundert Zeichen. Nochmals: keine Datenbank, nur Text.")]
+    [InlineData("SQLite format 3\0 und danach nur Unsinn, der keine Datenbank ergibt. Und noch mehr Unsinn, bis der Kopf voll ist. Ende.")]
+    public void Fremde_Datei_wird_abgelehnt_und_bleibt_unveraendert(string inhalt)
+    {
+        var pfad = _ordner.Datei();
+        File.WriteAllText(pfad, inhalt);
+        var vorher = File.ReadAllBytes(pfad);
+
+        var fehler = Assert.Throws<DatenbankUnlesbar>(() => Datenbank.Oeffne(pfad));
+
+        Assert.Contains("keine lesbare Datenbank", fehler.Message);
+        Assert.Equal(vorher, File.ReadAllBytes(pfad));
+    }
+
+    [Fact]
+    public void Gescheiterte_Migration_laesst_Version_und_Daten_stehen()
+    {
+        var pfad = _ordner.Datei();
+        using (var db = Datenbank.Oeffne(pfad))
+            new Einstellungen(db).Setze("k", "v");
+        var version = Datenbank.Migrationen.Count;
+        string[] migrationen = [.. Datenbank.Migrationen, "DELETE FROM einstellungen; CREATE TABLE neu(x); KAPUTT;"];
+
+        Assert.Throws<SqliteException>(() => Datenbank.Oeffne(pfad, migrationen));
+
+        using var wieder = Datenbank.Oeffne(pfad);
+        Assert.Equal(version, wieder.SchemaVersion);
+        Assert.Equal("v", new Einstellungen(wieder).Lies("k"));
+        Assert.Equal(0L, Testordner.Sql(pfad, "SELECT count(*) FROM sqlite_master WHERE name = 'neu'"));
+    }
+
+    [Fact]
+    public void Neue_Migration_wird_nachgezogen_und_behaelt_die_Daten()
+    {
+        var pfad = _ordner.Datei();
+        using (var db = Datenbank.Oeffne(pfad))
+            new Einstellungen(db).Setze("k", "v");
+        string[] migrationen = [.. Datenbank.Migrationen, "CREATE TABLE neu(x);"];
+
+        using var neu = Datenbank.Oeffne(pfad, migrationen);
+
+        Assert.Equal(migrationen.Length, neu.SchemaVersion);
+        Assert.Equal("v", new Einstellungen(neu).Lies("k"));
+    }
+
+    private static object? Pragma(Datenbank db, string name) =>
+        db.Transaktion(t => t.Befehl($"PRAGMA {name}").ExecuteScalar());
+}

@@ -4,4 +4,13 @@
     <ProjectReference Include="../WrAssistent.Kern/WrAssistent.Kern.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Migrationen/*.sql" LogicalName="Migrationen/%(Filename).sql" />
+    <InternalsVisibleTo Include="WrAssistent.Daten.Tests" />
+  </ItemGroup>
+
 </Project>
