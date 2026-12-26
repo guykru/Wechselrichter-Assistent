@@ -12,7 +12,11 @@ public class AbhaengigkeitTests
         "WrAssistent.Daten",
         "WrAssistent.Protokoll",
         "WrAssistent.App",
+        "WrAssistent.DeyeLesen",
     ];
+
+    // Einziges Projekt mit Netzwerkcode. Dass es nur liest, prüft Verbindung_kann_nur_lesen.
+    private const string NetzwerkProjekt = "WrAssistent.Verbindung";
 
     private static readonly string[] NetzwerkAssemblies =
     [
@@ -41,7 +45,7 @@ public class AbhaengigkeitTests
     [Fact]
     public void Kein_Netzwerkcode()
     {
-        Assert.Empty(Projektordner().Except(EigeneAssemblies));
+        Assert.Empty(Projektordner().Except(EigeneAssemblies).Except([NetzwerkProjekt]));
 
         var verstoesse =
             from eigene in EigeneAssemblies

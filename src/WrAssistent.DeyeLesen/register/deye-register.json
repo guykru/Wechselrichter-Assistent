@@ -1,0 +1,21 @@
+{
+  "version": "0.1",
+  "register": [
+    {"id": "batterie.typ", "start": 98, "anzahl": 1, "deutung": "auswahl", "auswahl": {"1": "Lithium"}, "quelle": {"dokument": "ha-solarman deye_p3, gegengeprüft mit deye-controller", "stelle": "Register 98"}, "status": "offen"},
+    {"id": "batterie.kapazitaet", "start": 102, "anzahl": 1, "deutung": "zahl", "einheit": "Ah", "quelle": {"dokument": "ha-solarman deye_p3, gegengeprüft mit deye-controller", "stelle": "Register 102"}, "status": "offen"},
+    {"id": "batterie.ladestrom", "start": 108, "anzahl": 1, "deutung": "zahl", "einheit": "A", "quelle": {"dokument": "ha-solarman deye_p3, gegengeprüft mit deye-controller", "stelle": "Register 108"}, "status": "offen"},
+    {"id": "batterie.entladestrom", "start": 109, "anzahl": 1, "deutung": "zahl", "einheit": "A", "quelle": {"dokument": "ha-solarman deye_p3, gegengeprüft mit deye-controller", "stelle": "Register 109"}, "status": "offen"},
+    {"id": "batterie.schwach", "start": 117, "anzahl": 1, "deutung": "zahl", "einheit": "%", "quelle": {"dokument": "ha-solarman deye_p3, gegengeprüft mit deye-controller", "stelle": "Register 117"}, "status": "offen"},
+    {"id": "netzladung.strom.betrieb", "start": 128, "anzahl": 1, "deutung": "zahl", "einheit": "A", "quelle": {"dokument": "ha-solarman deye_p3, gegengeprüft mit deye-controller", "stelle": "Register 128"}, "status": "offen"},
+    {"id": "netzladung.aktiv", "start": 130, "anzahl": 1, "deutung": "auswahl", "auswahl": {"0": "aus", "1": "ein"}, "quelle": {"dokument": "ha-solarman deye_p3, gegengeprüft mit deye-controller", "stelle": "Register 130"}, "status": "offen"},
+    {"id": "lastzuerst", "start": 141, "anzahl": 1, "deutung": "auswahl", "maske": 3, "auswahl": {"0": "aus", "1": "ein"}, "quelle": {"dokument": "ha-solarman deye_p3", "stelle": "Register 141"}, "status": "offen"},
+    {"id": "arbeitsmodus", "start": 142, "anzahl": 1, "deutung": "auswahl", "auswahl": {"0": "Selling First", "1": "Zero Export To Load", "2": "Zero Export To CT"}, "quelle": {"dokument": "ha-solarman deye_p3, gegengeprüft mit deye-controller", "stelle": "Register 142"}, "status": "offen"},
+    {"id": "solarverkauf", "start": 145, "anzahl": 1, "deutung": "auswahl", "auswahl": {"0": "aus", "1": "ein"}, "quelle": {"dokument": "ha-solarman deye_p3, gegengeprüft mit deye-controller", "stelle": "Register 145"}, "status": "offen"},
+    {"id": "wochentage", "start": 146, "anzahl": 1, "deutung": "bits", "maske": 255, "quelle": {"dokument": "ha-solarman deye_p3, gegengeprüft mit deye-controller", "stelle": "Register 146"}, "status": "offen"},
+    {"id": "nutzungszeiten.soc", "start": 166, "anzahl": 6, "deutung": "zahl", "einheit": "%", "quelle": {"dokument": "ha-solarman deye_p3, gegengeprüft mit deye-controller", "stelle": "Register 166 bis 171"}, "status": "offen"},
+    {"id": "nutzungszeiten.netz", "start": 172, "anzahl": 6, "deutung": "bits", "maske": 1, "quelle": {"dokument": "ha-solarman deye_p3, gegengeprüft mit deye-controller", "stelle": "Register 172 bis 177"}, "status": "offen"},
+    {"id": "solar.max", "start": 340, "anzahl": 1, "deutung": "zahl", "einheit": "W", "faktorHochvolt": 10, "quelle": {"dokument": "ha-solarman deye_p3", "stelle": "Register 340"}, "status": "offen"},
+    {"id": "modbus.adresse", "start": 1, "anzahl": 1, "deutung": "adresse", "quelle": {"dokument": "ha-solarman deye_p3, gegengeprüft mit deye-controller", "stelle": "Register 1"}, "status": "offen"}
+  ],
+  "vonHand": ["batterie.aktivieren", "netzladung.strom.inbetriebnahme", "netzsignal", "netzcode", "netz.phase", "netz.spannung", "pf", "qu.aktiv", "qu.q1", "qu.q4", "signalinsel"]
+}

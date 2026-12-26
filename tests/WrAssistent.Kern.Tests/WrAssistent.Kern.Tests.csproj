@@ -6,6 +6,7 @@
     <ProjectReference Include="../../src/WrAssistent.Daten/WrAssistent.Daten.csproj" />
     <ProjectReference Include="../../src/WrAssistent.Protokoll/WrAssistent.Protokoll.csproj" />
     <ProjectReference Include="../../src/WrAssistent.App/WrAssistent.App.csproj" />
+    <ProjectReference Include="../../src/WrAssistent.DeyeLesen/WrAssistent.DeyeLesen.csproj" />
   </ItemGroup>
 
 </Project>
