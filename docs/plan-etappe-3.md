@@ -46,7 +46,7 @@ Der Bau beginnt erst, wenn alle vier erfüllt sind:
 
 **Quellen**
 
-- **P:** [Deye-Protokoll V100 vom 16.09.2020](https://www.i4wifi.cz/uploads/faq/2003_2_modbus.deye.pdf), veröffentlicht vom Händler i4wifi. Register 60 bis 499 sind les- und schreibbar, geschrieben wird mit Funktionscode 0x10. Der Text wurde maschinell ausgelesen und ist stellenweise unleserlich. Aufgabe 3 beginnt damit, die verwendeten Zeilen im Originaldokument nachzulesen. Was dort anders steht, bleibt «offen».
+- **P:** [Deye-Protokoll V100 vom 16.09.2020](https://www.i4wifi.cz/uploads/faq/2003_2_modbus.deye.pdf), veröffentlicht vom Händler i4wifi. Register 60 bis 499 sind les- und schreibbar, geschrieben wird mit Funktionscode 0x10. Am 26.12.2026 wurden alle verwendeten Zeilen Seite für Seite im PDF nachgelesen: Nummern, Einheiten, Bits und Funktionscode stimmen mit der Schreibkarte überein. Einige chinesische Zeichen sind in der Datei beschädigt, der englische Text und die Zahlen sind lesbar. Das PDF ist eine bearbeitete Fassung des Händlers und gilt allgemein für dreiphasige Speichergeräte, die 15 kW nennt es nicht.
 - **S:** [ha-solarman, deye_p3](https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/deye_p3.yaml), dort als einstellbar geführt.
 - **C:** [deye-controller 0.2.4](https://pypi.org/project/deye-controller), dort als schreibbar geführt, laut Projekt getestet mit SUN-12K-SG04LP3.
 
@@ -64,10 +64,11 @@ Der Bau beginnt erst, wenn alle vier erfüllt sind:
 | wochentage | 146 | 0 bis 7 | 255 | P, S, C |
 | nutzungszeiten.soc | 166 bis 171 | 0 bis 7 | 0 bis 100 %, mindestens 2 über 117 | P, S, C |
 | nutzungszeiten.netz | 172 bis 177 | nur 0 | 1 | P, S, C |
-| solar.max | 340 | alle | 1 bis 32 000 W | S und Gerätebericht |
+| solar.max | 340 | alle | 1 bis 32 000 W | P (ohne Bereich), S und Gerätebericht |
 
 - P nennt bei den Strömen höchstens 185 A, das Handbuch der 15-kW-Geräte 280 A. Als Gerätegrenze gilt das Handbuch. Erlaubt die Batterie im Schreibtest keinen Wert über 185 A, bleibt 185 A die Obergrenze.
-- Bei 340 steht in P «reserviert». An einem SUN-8K-SG05LP3-EU-SM2 wurde das Register mit 0x10 geschrieben und richtig zurückgelesen ([Bericht](https://github.com/Developer089/deye-modbus-ha/issues/7)).
+- Bei 130 nennt P keine Werte, 0 und 1 stammen aus S und C.
+- Bei 340 nennt P «Max Solar Sell Power», 1 W, les- und schreibbar, aber keinen Bereich. An einem SUN-8K-SG05LP3-EU-SM2 wurde das Register mit 0x10 geschrieben und richtig zurückgelesen ([Bericht](https://github.com/Developer089/deye-modbus-ha/issues/7)).
 - Bei 146 schaltet Bit 0 zugleich «Time of use» ein. Die Rückfrage sagt das.
 - 0x10 statt 0x06: Beim SUN-8K und SUN-12K der Reihe SG05LP3 blieb 0x06 ohne Wirkung ([Bericht SUN-8K](https://github.com/Developer089/deye-modbus-ha/issues/7), [Bericht SUN-12K](https://github.com/Developer089/deye-modbus-ha/pull/3)).
 
