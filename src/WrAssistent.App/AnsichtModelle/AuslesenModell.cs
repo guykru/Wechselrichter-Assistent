@@ -47,7 +47,7 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
         _zugang = zugang;
         Modelle = [new(null, "automatisch"), .. haupt.Dienste.Modul.Modelle.Select(m => new Listenwahl(m.Id, m.Name))];
 
-        var bekannt = zugang.Bekannt(anlage.Id) ?? new Verbindungsangaben();
+        var bekannt = haupt.Dienste.Anlagen.Verbindungsangaben(anlage.Id) ?? new Verbindungsangaben();
         IpText = bekannt.Ip?.ToString() ?? "";
         SerieText = bekannt.LoggerSerie?.ToString(CultureInfo.InvariantCulture) ?? "";
         AdresseText = bekannt.ModbusAdresse.ToString(CultureInfo.InvariantCulture);
@@ -190,6 +190,7 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
             return;
         }
 
+        Merke(angaben);
         var ohneIp = angaben with { Ip = null };
         var funde = await _zugang.SucheAsync(ct);
         if (funde.Count == 0)
@@ -371,6 +372,19 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
         return angaben;
     }
 
+    // Ohne Ablage geht nur das Merken verloren, verbinden lässt sich trotzdem.
+    private void Merke(Verbindungsangaben angaben)
+    {
+        try
+        {
+            _haupt.Dienste.Anlagen.MerkeVerbindung(_anlage.Id, angaben);
+        }
+        catch (Exception e) when (HauptModell.IstSpeicherfehler(e))
+        {
+            _haupt.Meldung = $"Die Angaben zur Verbindung sind nicht gespeichert: {e.Message}";
+        }
+    }
+
     // Mehrere Geräte: Antwortet genau ein bekannter Wechselrichter, ist die Wahl klar.
     private async Task Waehle(IReadOnlyList<Fund> funde, Verbindungsangaben angaben, CancellationToken ct)
     {
@@ -422,7 +436,7 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
             SerieText = angaben.LoggerSerie?.ToString(CultureInfo.InvariantCulture) ?? "";
         }
 
-        _zugang.Merke(_anlage.Id, angaben);
+        Merke(angaben);
         var versuch = await _zugang.VerbindeAsync(fund, angaben, ct);
         if (versuch.Hilfe is { } hilfe)
         {

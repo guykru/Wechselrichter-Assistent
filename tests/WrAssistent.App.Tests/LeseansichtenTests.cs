@@ -128,7 +128,7 @@ public sealed class LeseansichtenTests
         var zugang = AuslesenModellTests.Zugang(modbus: geraet);
         using var t = new Testumgebung(zugang: zugang);
         var anlage = t.Lege(Fuenfzehn);
-        zugang.Merke(anlage.Id, new Verbindungsangaben(IPAddress.Loopback));
+        t.Speicher.MerkeVerbindung(anlage.Id, new Verbindungsangaben(IPAddress.Loopback));
         t.Oeffne(anlage);
         t.Haupt.OeffneReiter(ReiterId.Live);
         var fenster = t.Zeige(breite, hoehe);

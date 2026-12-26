@@ -15,12 +15,6 @@ public sealed class Geraetezugang(Func<IReadOnlyList<Netz>>? netze = null, Suchp
 {
     private readonly LoggerSuche _suche = new(ports);
     private readonly Ausleser _ausleser = new(Registerkarte.Eingebettet, Regelleser.LadeEingebettet().Modelle);
-    private readonly Dictionary<Guid, Verbindungsangaben> _angaben = [];
-
-    /// <summary>Was zuletzt für diese Anlage eingegeben oder gefunden wurde.</summary>
-    public Verbindungsangaben? Bekannt(Guid anlageId) => _angaben.GetValueOrDefault(anlageId);
-
-    public void Merke(Guid anlageId, Verbindungsangaben angaben) => _angaben[anlageId] = angaben;
 
     public Task<IReadOnlyList<Fund>> SucheAsync(CancellationToken ct) =>
         Task.Run(() => _suche.SucheAsync((netze ?? Netze.Eigene)(), ct), ct);
