@@ -18,7 +18,7 @@ public enum Herkunft { Abgetippt, Ausgelesen }
 public record Istwert(Guid AnlageId, string SollwertId, string Wert, DateTimeOffset Zeit, Herkunft Herkunft);
 
 /// <summary>Zu dieser Id ist keine Anlage gespeichert, etwa weil sie inzwischen gelöscht wurde.</summary>
-public class AnlageUnbekannt(string meldung, Exception ursache) : Exception(meldung, ursache);
+public class AnlageUnbekannt(string meldung, Exception? ursache = null) : Exception(meldung, ursache);
 
 public record Entscheidung(Guid AnlageId, string SollwertId, Entscheid Entscheid, string Begruendung);
 
@@ -55,6 +55,18 @@ public class AnlagenSpeicher(Datenbank db)
 
     // Schritte, Istwerte und Entscheidungen löscht die Datenbank über die Fremdschlüssel mit.
     public void Loesche(Guid id) => Schreibe("DELETE FROM anlagen WHERE id = $id", ("$id", Text(id)));
+
+    // Eigene Methoden, nicht Teil von «Anlage»: So kann Speichere die Bemerkung nicht überschreiben.
+    public void SetzeBemerkung(Guid anlageId, string text)
+    {
+        var geaendert = db.Transaktion(t => t.Befehl("UPDATE anlagen SET bemerkung = $text WHERE id = $id",
+            ("$text", text), ("$id", Text(anlageId))).ExecuteNonQuery());
+        if (geaendert == 0)
+            throw new AnlageUnbekannt($"Die Anlage {anlageId} gibt es nicht. Es wurde nichts gespeichert.");
+    }
+
+    public string Bemerkung(Guid anlageId) => Lies(z => z.GetString(0),
+        "SELECT bemerkung FROM anlagen WHERE id = $id", ("$id", Text(anlageId))).SingleOrDefault() ?? "";
 
     public void SetzeSchritt(Guid anlageId, string schrittId, Schrittstand stand) => SchreibeZurAnlage(anlageId,
         "INSERT INTO schritte (anlage_id, schritt_id, stand) VALUES ($anlage, $schritt, $stand) " +

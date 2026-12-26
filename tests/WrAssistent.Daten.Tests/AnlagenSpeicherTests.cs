@@ -220,6 +220,42 @@ public sealed class AnlagenSpeicherTests : IDisposable
     }
 
     [Fact]
+    public void Bemerkung_ist_anfangs_leer_und_wird_gespeichert()
+    {
+        var anlage = Gespeichert();
+        var andere = Gespeichert("andere");
+        Assert.Equal("", _speicher.Bemerkung(anlage.Id));
+
+        _speicher.SetzeBemerkung(anlage.Id, "erste");
+        _speicher.SetzeBemerkung(anlage.Id, "Schlüssel beim Nachbarn\n«Zähler» links");
+
+        Assert.Equal("Schlüssel beim Nachbarn\n«Zähler» links", _speicher.Bemerkung(anlage.Id));
+        Assert.Equal("", _speicher.Bemerkung(andere.Id));
+    }
+
+    [Fact]
+    public void Speichern_der_Anlage_behaelt_die_Bemerkung()
+    {
+        var anlage = Gespeichert();
+        _speicher.SetzeBemerkung(anlage.Id, "bleibt");
+
+        _speicher.Speichere(anlage with { Name = "Neuer Name" });
+
+        Assert.Equal("bleibt", _speicher.Bemerkung(anlage.Id));
+    }
+
+    [Fact]
+    public void Bemerkung_zu_unbekannter_Anlage_wird_abgewiesen()
+    {
+        var fremd = Guid.NewGuid();
+
+        var fehler = Assert.Throws<AnlageUnbekannt>(() => _speicher.SetzeBemerkung(fremd, "x"));
+
+        Assert.Contains("gibt es nicht", fehler.Message);
+        Assert.Equal("", _speicher.Bemerkung(fremd));
+    }
+
+    [Fact]
     public void Einstellungen_speichern_und_lesen()
     {
         var einstellungen = new Einstellungen(_db);

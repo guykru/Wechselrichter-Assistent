@@ -15,7 +15,8 @@ CREATE TABLE anlagen (
     geraetetyp              TEXT    NOT NULL,
     seriennummer            TEXT    NOT NULL,
     firmware                TEXT    NOT NULL,
-    geaendert               TEXT    NOT NULL
+    geaendert               TEXT    NOT NULL,
+    bemerkung               TEXT    NOT NULL DEFAULT ''
 ) STRICT;
 
 CREATE TABLE schritte (
