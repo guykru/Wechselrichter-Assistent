@@ -30,16 +30,16 @@ public sealed partial class AbschlussModell : ObservableObject, IUngespeichert
         _haupt = haupt;
         _anlageId = anlage.Id;
         var daten = Protokollablage.Einrichtung(haupt.Dienste, anlage.Id);
-        var betroffen = new Nachpruefung(haupt.Dienste.Einstellungen)
-            .Betroffen(anlage.Id, [.. daten.Schritte.Select(s => s.Schritt)], daten.Soll,
-                daten.Schritte.ToDictionary(s => s.Schritt.Id, s => s.Stand))
-            .Select(s => s.Id).ToHashSet();
+        // Eine verlorene Datei zählt nicht als Foto, das PDF kann sie auch nicht zeigen.
+        var pfade = daten.FotoDateien.ToDictionary(d => d.FotoId, d => d.Pfad);
+        var fotos = daten.Fotos.ToLookup(f => f.SchrittId,
+            f => ProtokollErsteller.Fotofehler(f, pfade.GetValueOrDefault(f.Id)) is null);
 
         OffenePunkte = [.. daten.Schritte
-            .Select(s => (s.Schritt, Text: WasFehlt(s, betroffen.Contains(s.Schritt.Id), AnzahlFotos(daten, s.Schritt))))
+            .Select(s => (s.Schritt, Text: WasFehlt(s, fotos[s.Schritt.Id])))
             .Where(p => p.Text.Length > 0)
             .Select(p => new OffenerPunkt(p.Schritt.Titel, p.Text, new RelayCommand(() => OeffneSchritt(p.Schritt.Id))))];
-        Zeilen = [.. daten.Schritte.Select(s => Zeile(daten, s, betroffen.Contains(s.Schritt.Id)))];
+        Zeilen = [.. daten.Schritte.Select(s => Zeile(daten, s, fotos[s.Schritt.Id].Count(da => da)))];
         Kennzeile = $"{anlage.Name}, {anlage.Beschreibung}";
         Datum = daten.Erstellt.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
         Regeln = $"Regelversion {daten.Soll.Regelversion}";
@@ -90,27 +90,25 @@ public sealed partial class AbschlussModell : ObservableObject, IUngespeichert
 
     public string? Ungespeichert => Bemerkungsfehler is null ? null : "Die Bemerkung liess sich nicht speichern.";
 
-    private static int AnzahlFotos(ProtokollDaten daten, Schritt schritt) =>
-        daten.Fotos.Count(f => f.SchrittId == schritt.Id);
-
-    private static string WasFehlt(SchrittMitStand s, bool nachpruefen, int fotos)
+    private static string WasFehlt(SchrittMitStand s, IEnumerable<bool> fotos)
     {
-        var stand = nachpruefen ? "Sollwerte haben sich geändert, nochmals prüfen"
+        var stand = s.Nachpruefen ? "Eckdaten haben sich geändert, nochmals prüfen"
             : s.Stand == Schrittstand.Spaeter ? "Auf später verschoben"
             : s.Stand == Schrittstand.Offen ? "Noch nicht eingestellt"
             : "";
-        var foto = s.Schritt.Sicherheitsrelevant && fotos == 0 ? "Foto fehlt" : "";
+        var foto = s.Schritt.Sicherheitsrelevant && !fotos.Contains(true) ? "Foto fehlt"
+            : fotos.Contains(false) ? "Foto nicht darstellbar"
+            : "";
         return string.Join(", ", new[] { stand, foto }.Where(t => t.Length > 0));
     }
 
-    private static Protokollzeile Zeile(ProtokollDaten daten, SchrittMitStand s, bool nachpruefen)
+    private static Protokollzeile Zeile(ProtokollDaten daten, SchrittMitStand s, int fotos)
     {
-        var fotos = AnzahlFotos(daten, s.Schritt);
         var foto = fotos > 0 ? fotos.ToString(CultureInfo.InvariantCulture)
             : s.Schritt.Sicherheitsrelevant ? "fehlt" : "";
         return s.Stand == Schrittstand.Erledigt
             ? new Protokollzeile(s.Schritt.Titel, Werte(daten, s.Schritt), foto,
-                nachpruefen ? "prüfen" : "erledigt", !nachpruefen)
+                s.Nachpruefen ? "nochmals prüfen" : "erledigt", !s.Nachpruefen)
             : new Protokollzeile(s.Schritt.Titel, "noch nicht eingestellt", foto,
                 s.Stand == Schrittstand.Spaeter ? "später" : "offen", false);
     }
@@ -149,6 +147,8 @@ public sealed partial class AbschlussModell : ObservableObject, IUngespeichert
             return;
         }
 
+        // Das gespeicherte PDF enthält noch die alte.
+        PdfGespeichert = false;
         try
         {
             _haupt.Dienste.Anlagen.SetzeBemerkung(_anlageId, value);
@@ -177,7 +177,9 @@ public sealed partial class AbschlussModell : ObservableObject, IUngespeichert
 
             await Task.Run(() => Protokollablage.Schreibe(daten, ziel));
             _gespeichertUnter = ziel;
-            PdfGespeichert = true;
+            PdfGespeichert = daten.Bemerkung == Bemerkung;
+            PdfFehler = PdfGespeichert ? null
+                : "Die Bemerkung hat sich inzwischen geändert und steht noch nicht im PDF. Speichere es nochmals.";
         }
         // Am häufigsten ist das alte PDF noch offen. Jeder andere Fehler soll die App auch nicht beenden.
         catch (Exception e)

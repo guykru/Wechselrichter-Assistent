@@ -93,12 +93,11 @@ public class SchritteTests
     public void Jedes_Feld_hat_einen_Sollwert(string modell, string batterie)
     {
         var e = Anlage(modell, batterie) with { WeitererWechselrichter = true };
-        var ids = Modul.Berechne(e).Werte.Select(w => w.Id).ToHashSet();
+        var ids = Modul.Berechne(e).FuerEinrichtung().Werte.Select(w => w.Id).ToHashSet();
 
         Assert.All(Modul.Schritte(e), s => Assert.NotEmpty(s.Felder));
         Assert.All(
-            Modul.Schritte(e).Where(s => s.Id is not ("sperre" or "mikro-inverter"))
-                .SelectMany(s => s.Felder),
+            Modul.Schritte(e).SelectMany(s => s.Felder),
             f => Assert.Contains(f.SollwertId, ids));
     }
 
@@ -114,8 +113,7 @@ public class SchritteTests
             regeln = regeln.Where(id => id != "netzladung.strom.betrieb");
         }
 
-        var felder = Modul.Schritte(e).Where(s => s.Id is not ("sperre" or "mikro-inverter"))
-            .SelectMany(s => s.Felder).Select(f => f.SollwertId);
+        var felder = Modul.Schritte(e).SelectMany(s => s.Felder).Select(f => f.SollwertId);
 
         Assert.Equal(regeln.Order(StringComparer.Ordinal), felder.Order(StringComparer.Ordinal));
     }
@@ -178,7 +176,6 @@ public class SchritteTests
     [InlineData("\"grund\": \"G\",", "", "eins", "grund")]
     [InlineData("\"titel\": \"T\"", "\"titel\": \" \"", "eins", "titel")]
     [InlineData("\"sollwert\": \"wochentage\"", "\"sollwert\": \"gibtsnicht\"", "eins", "gibtsnicht")]
-    [InlineData("\"sollwert\": \"wochentage\"", "\"sollwert\": \"sperre\"", "eins", "sperre")]
     [InlineData("\"menueStatus\": \"offen\"", "\"menueStatus\": \"vielleicht\"", "eins", "vielleicht")]
     [InlineData("\"sicherheitsrelevant\": false", "\"sicherheitsrelevant\": \"nein\"", "eins", "sicherheitsrelevant")]
     [InlineData("\"name\": \"N\"", "\"name\": { \"niedervolt\": \"N\" }", "eins", "hochvolt")]

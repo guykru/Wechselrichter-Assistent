@@ -24,11 +24,14 @@ public sealed class ProtokollTests : IDisposable
         var eck = new Eckdaten(modell, "lv-5", module, 9800, cosPhi, false, false);
         var anlage = new Anlage(Guid.NewGuid(), name, "Musterdorf", Anlagenart.Neu, eck,
             "SUN-12K", "SN-0000-TEST", "1.2.3", Zeit);
-        return new ProtokollDaten(art, anlage, Modul.Berechne(eck), [], [], [], Zeit,
+        return new ProtokollDaten(art, anlage, Satz(eck, art), [], [], [], Zeit,
             [.. Modul.Schritte(eck).Select(s => new SchrittMitStand(s, Schrittstand.Erledigt))],
             "", [], [], Modul.Modelle.FirstOrDefault(m => m.Id == modell),
             Modul.Batterien.First(b => b.Id == "lv-5"), []);
     }
+
+    private static Sollwertsatz Satz(Eckdaten eck, Berichtsart art) =>
+        art == Berichtsart.Einrichtung ? Modul.Berechne(eck).FuerEinrichtung() : Modul.Berechne(eck);
 
     private static Istwert Ist(ProtokollDaten d, string id, string wert, Herkunft herkunft = Herkunft.Abgetippt) =>
         new(d.Anlage.Id, id, wert, Zeit, herkunft);
@@ -73,7 +76,7 @@ public sealed class ProtokollTests : IDisposable
         Assert.Contains("240 A", text);
         Assert.Contains("Antwort 4", text);
         Assert.Contains("Deye empfiehlt 0.5 C", text);
-        Assert.Contains("Regelversion 1.0", text);
+        Assert.Contains("Regelversion 1.1", text);
         Assert.Contains("26.12.2026, 14:05", text);
         Assert.Contains("SN-0000-TEST", text);
         Assert.Contains("SUN-12K", text);
@@ -208,6 +211,49 @@ public sealed class ProtokollTests : IDisposable
         var tabelle = text.IndexOf("Einstellung Soll Ist Quelle Status", StringComparison.Ordinal);
         Assert.InRange(text.IndexOf("Auf später verschoben: Schritt 3", StringComparison.Ordinal), 0, tabelle);
         Assert.InRange(text.IndexOf("Noch offen: Schritt 4", StringComparison.Ordinal), 0, tabelle);
+    }
+
+    [Fact]
+    public void Sperre_hat_Sollwert_und_Quelle()
+    {
+        var d = Daten();
+        d = d with { Ist = [Ist(d, "sperre", "aus")] };
+
+        Assert.Contains("Lock out all changes aus aus PDF S. 1 bestätigt", Text(d));
+    }
+
+    [Theory]
+    // Die Zelle bricht um, darum hier nur das erste Wort.
+    [InlineData("400", Herkunft.Abgetippt, "nochmals")]
+    [InlineData("200", Herkunft.Abgetippt, "nochmals")]
+    // Vom Gerät gelesen ist keine alte Bestätigung.
+    [InlineData("200", Herkunft.Ausgelesen, "ABWEICHUNG")]
+    public void Ueberholte_Bestaetigung_heisst_nochmals_pruefen(string wert, Herkunft herkunft, string status)
+    {
+        var d = Daten();
+        d = d with
+        {
+            Ist = [Ist(d, "batterie.kapazitaet", wert, herkunft), Ist(d, "batterie.schwach", "10")],
+            Schritte = [.. d.Schritte.Select(s => s with { Nachpruefen = s.Schritt.Id == "batterie" })],
+        };
+
+        var text = Text(d);
+
+        var tabelle = text.IndexOf("Einstellung Soll Ist Quelle Status", StringComparison.Ordinal);
+        Assert.InRange(text.IndexOf("Nochmals prüfen: Schritt 2: Batterie einstellen", StringComparison.Ordinal), 0, tabelle);
+        Assert.Contains("Batt Mode – nochmals prüfen", text);
+        Assert.Contains($"Batt Capacity 400 Ah {wert} Ah PDF S. 2 {status}", text);
+        Assert.Equal(status == "ABWEICHUNG", text.Contains("Abweichung bei Batt Capacity"));
+        Assert.Contains("Batt Set3 – erledigt", text);
+    }
+
+    [Fact]
+    public void Pruefbericht_kennt_keine_Bestaetigung_der_Einrichtung()
+    {
+        var d = Daten(art: Berichtsart.Pruefung);
+        d = d with { Schritte = [.. d.Schritte.Select(s => s with { Nachpruefen = true })] };
+
+        Assert.DoesNotContain("ochmals prüfen", Text(d));
     }
 
     [Fact]
@@ -419,7 +465,8 @@ public sealed class ProtokollTests : IDisposable
     [Fact]
     public void Felder_ohne_Sollwert_heissen_so()
     {
-        var text = Text(Daten());
+        var d = Daten();
+        var text = Text(d with { Soll = Modul.Berechne(d.Anlage.Eckdaten) });
 
         Assert.Contains("Lock out all changes kein Sollwert – – ohne Sollwert", text);
     }
@@ -497,7 +544,7 @@ public sealed class ProtokollTests : IDisposable
         return d with
         {
             Anlage = d.Anlage with { Eckdaten = eck },
-            Soll = Modul.Berechne(eck),
+            Soll = Satz(eck, art),
             Schritte = [.. Modul.Schritte(eck).Select(s => new SchrittMitStand(s, Schrittstand.Erledigt))],
             Modell = Modul.Modelle.First(m => m.Id == modell),
             Batterie = Modul.Batterien.First(b => b.Id == batterie),

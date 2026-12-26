@@ -23,7 +23,17 @@ public record Sollwert(string Id, string? Wert, string? Einheit, RegelStatus Sta
 public record Hinweis(string Code, string Text);
 
 public record Sollwertsatz(string Regelversion, IReadOnlyList<Sollwert> Werte,
-    IReadOnlyList<Hinweis> Hinweise);
+    IReadOnlyList<Hinweis> Hinweise)
+{
+    // Gilt nur, solange eingerichtet wird. An einer bestehenden Anlage gibt es dazu nichts zu prüfen.
+    public IReadOnlyList<Sollwert> NurEinrichtung { get; init; } = [];
+
+    // Wofür gerechnet wurde. Ein offener Sollwert sagt selbst nicht, für welche Anlage er offen ist.
+    public Eckdaten? Eckdaten { get; init; }
+
+    public Sollwertsatz FuerEinrichtung() =>
+        this with { Werte = [.. NurEinrichtung, .. Werte], NurEinrichtung = [] };
+}
 
 public record Feld(string Name, string SollwertId);
 

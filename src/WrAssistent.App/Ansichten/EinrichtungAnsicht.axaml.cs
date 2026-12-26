@@ -10,6 +10,7 @@ namespace WrAssistent.App.Ansichten;
 public partial class EinrichtungAnsicht : UserControl
 {
     private EinrichtungModell? _modell;
+    private bool _eingabeGehalten;
 
     public EinrichtungAnsicht()
     {
@@ -20,6 +21,9 @@ public partial class EinrichtungAnsicht : UserControl
         foreach (var knopf in new[] { Bestaetigen, Spaeter })
         {
             knopf.AddHandler(PointerPressedEvent, UebergeheDoppelklick, RoutingStrategies.Tunnel);
+            knopf.AddHandler(KeyDownEvent, UebergeheWiederholung, RoutingStrategies.Tunnel);
+            knopf.AddHandler(KeyUpEvent, BeiLoslassen, RoutingStrategies.Tunnel);
+            knopf.LostFocus += (_, _) => _eingabeGehalten = false;
         }
     }
 
@@ -50,16 +54,47 @@ public partial class EinrichtungAnsicht : UserControl
     // Der zweite Klick träfe schon den nächsten Schritt und würde ihn ungesehen bestätigen.
     private static void UebergeheDoppelklick(object? sender, PointerPressedEventArgs e) => e.Handled = e.ClickCount > 1;
 
+    // Gehalten meldet sich die Eingabetaste immer wieder, und jedes Mal wäre es ein weiterer Schritt.
+    private void UebergeheWiederholung(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = _eingabeGehalten;
+            _eingabeGehalten = true;
+        }
+    }
+
+    private void BeiLoslassen(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            _eingabeGehalten = false;
+        }
+    }
+
     private static void BeiZiehen(object? sender, DragEventArgs e) =>
         e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
 
     private void BeiAblegen(object? sender, DragEventArgs e)
     {
-        if (e.DataTransfer.TryGetFiles() is { } dateien && _modell is { } modell)
+        if (_modell?.Aktuell.Fotos is not { } fotos)
         {
-            e.Handled = true;
-            // Uebernimm fängt seine Fehler selbst und zeigt sie beim Schritt.
-            _ = modell.Aktuell.Fotos.Uebernimm(Dateidialoge.Pfade(dateien));
+            return;
+        }
+
+        try
+        {
+            if (e.DataTransfer.TryGetFiles() is { } dateien)
+            {
+                e.Handled = true;
+                // Uebernimm fängt seine Fehler selbst und zeigt sie beim Schritt.
+                _ = fotos.Uebernimm(Dateidialoge.Pfade(dateien));
+            }
+        }
+        // Was ein anderes Programm beim Ziehen liefert, soll die App nicht beenden.
+        catch (Exception fehler)
+        {
+            fotos.MeldeFehler($"Die Fotos lassen sich nicht übernehmen: {fehler.Message}");
         }
     }
 }

@@ -32,9 +32,6 @@ public static partial class Pruefer
     // Nur hier ist «1.000» eindeutig, so schreibt das Gerät den Leistungsfaktor.
     private const string Leistungsfaktor = "pf";
 
-    // Für dieses Feld am Gerät gibt es keinen Sollwert.
-    private const string MikroInverter = "mikro-inverter";
-
     // Die Regeln decken den Betrieb mit Generator nicht ab.
     private const string Generator = "generator";
 
@@ -54,7 +51,7 @@ public static partial class Pruefer
 
         var vorschlaege = new List<Vorschlag>();
         var nichtGeprueft = new List<string>();
-        foreach (var id in werk.Regeln.Select(r => r.Id).Where(id => id != NurInbetriebnahme))
+        foreach (var id in werk.Regeln.Where(r => GehoertZurPruefung(r) && r.GiltFuer(e)).Select(r => r.Id))
         {
             if (!soll.TryGetValue(id, out var ziel)
                 || ziel is not { Wert: { } wert, Status: RegelStatus.Bestaetigt }
@@ -111,11 +108,6 @@ public static partial class Pruefer
                 Menuepfad(schritte, id)));
         }
 
-        if (e.WeitererWechselrichter && schritte.Count > 0)
-        {
-            nichtGeprueft.Add(MikroInverter);
-        }
-
         if (e.Generator && schritte.Count > 0)
         {
             nichtGeprueft.Add(Generator);
@@ -129,6 +121,8 @@ public static partial class Pruefer
         // OrderBy ist stabil: Innerhalb einer Stufe bleibt die Reihenfolge der Regeln.
         return new Pruefergebnis([.. vorschlaege.OrderBy(v => v.Stufe)], nichtGeprueft);
     }
+
+    internal static bool GehoertZurPruefung(Regel r) => r.Id != NurInbetriebnahme && !r.NurEinrichtung;
 
     // Geprüft an den tatsächlichen Werten, auch wenn beide einzeln plausibel wirken.
     private static bool ZuNah(IReadOnlyDictionary<string, string> ist) =>
@@ -274,9 +268,7 @@ public static class Pruefleser
             throw wurzel.Fehler($"Version {version} passt nicht zu den Regeln {werk.Version}.");
         }
 
-        var fehlend = werk.Regeln.Select(r => r.Id)
-            .Where(id => id != Pruefer.NurInbetriebnahme)
-            .ToList();
+        var fehlend = werk.Regeln.Where(Pruefer.GehoertZurPruefung).Select(r => r.Id).ToList();
         var pruefungen = new List<Pruefregel>();
         foreach (var element in wurzel.Elemente("pruefungen"))
         {

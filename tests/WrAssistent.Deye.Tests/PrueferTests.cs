@@ -285,11 +285,26 @@ public class PrueferTests
     }
 
     [Fact]
-    public void Weiterer_Wechselrichter_bleibt_offen()
+    public void Weiterer_Wechselrichter_wird_geprueft()
     {
         var e = Niedervolt with { WeitererWechselrichter = true };
+        Assert.Empty(Modul.Pruefe(e, Richtig(e)).NichtGeprueft);
+        Assert.Contains("mikro-inverter", Pruefe(e).NichtGeprueft);
 
-        Assert.Equal(["mikro-inverter"], Modul.Pruefe(e, Richtig(e)).NichtGeprueft);
+        var vorschlag = Assert.Single(Pruefe(e, ("mikro-inverter", "aus")).Vorschlaege);
+
+        Assert.Equal((Stufe.Fehler, "aus", "ein", "Gen Port Use > Gen Port Use > Micro Inv Input"),
+            (vorschlag.Stufe, vorschlag.Ist, vorschlag.Soll, vorschlag.Menuepfad));
+    }
+
+    // Ein alter Wert zählt nicht mehr, wenn es den weiteren Wechselrichter nicht mehr gibt.
+    [Fact]
+    public void Ohne_weiteren_Wechselrichter_kein_Micro_Inv_Input()
+    {
+        var ergebnis = Pruefe(Niedervolt, ("mikro-inverter", "aus"));
+
+        Assert.Empty(ergebnis.Vorschlaege);
+        Assert.DoesNotContain("mikro-inverter", ergebnis.NichtGeprueft);
     }
 
     [Fact]
@@ -396,7 +411,7 @@ public class PrueferTests
     }
 
     [Theory]
-    [InlineData("\"version\": \"1.0\"", "\"version\": \"0.9\"", "pruefung", "0.9")]
+    [InlineData("\"version\": \"1.1\"", "\"version\": \"0.9\"", "pruefung", "0.9")]
     [InlineData("\"id\": \"wochentage\"", "\"id\": \"gibtsnicht\"", "gibtsnicht", "Regel")]
     [InlineData("\"vergleich\": \"alle-ein\"", "\"vergleich\": \"raten\"", "nutzungszeiten.netz", "raten")]
     [InlineData("\"stufe\": \"fehler\"", "\"stufe\": \"egal\"", "batterie.kapazitaet", "egal")]
@@ -441,7 +456,8 @@ public class PrueferTests
     }
 
     private static List<string> AlleZiele() =>
-        [.. Regelleser.LadeEingebettet().Regeln.Select(r => r.Id).Where(id => id != Inbetriebnahme)];
+        [.. Regelleser.LadeEingebettet().Regeln.Select(r => r.Id)
+            .Where(id => id is not (Inbetriebnahme or "sperre" or "mikro-inverter"))];
 
     private static Dictionary<string, string> Richtig(Eckdaten e) =>
         Modul.Berechne(e).Werte.ToDictionary(w => w.Id, w => w.Wert!);

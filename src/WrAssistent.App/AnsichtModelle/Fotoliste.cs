@@ -15,8 +15,9 @@ public sealed partial class Fotokachel(Foto foto, Action<Fotokachel> loesche) : 
     [ObservableProperty]
     public partial Bitmap? Bild { get; set; }
 
+    /// <summary>Steht statt des Bildes da, wenn es keines gibt.</summary>
     [ObservableProperty]
-    public partial bool Unlesbar { get; set; }
+    public partial string? Mangel { get; set; }
 
     public IRelayCommand Loesche => field ??= new RelayCommand(() => loesche(this));
 
@@ -37,10 +38,13 @@ public sealed partial class Fotoliste : ObservableObject, IDisposable
     private readonly HauptModell _haupt;
     private readonly Guid _anlageId;
     private readonly string _schrittId;
+    private readonly Action<string> _nachFehler;
     private bool _geschlossen;
 
-    public Fotoliste(HauptModell haupt, Guid anlageId, string schrittId)
+    /// <param name="nachFehler">Läuft, wenn Dateien nicht übernommen sind, auch lange nach dem Auswählen.</param>
+    public Fotoliste(HauptModell haupt, Guid anlageId, string schrittId, Action<string> nachFehler)
     {
+        _nachFehler = nachFehler;
         _haupt = haupt;
         _anlageId = anlageId;
         _schrittId = schrittId;
@@ -73,7 +77,12 @@ public sealed partial class Fotoliste : ObservableObject, IDisposable
     public async Task Uebernimm(IReadOnlyList<string> pfade)
     {
         var fehler = new List<string>();
-        Fehler = null;
+        // Läuft noch eine andere Übernahme, bleibt ihr Fehler stehen.
+        if (Laufend == 0)
+        {
+            Fehler = null;
+        }
+
         Laufend += pfade.Count;
         foreach (var pfad in pfade)
         {
@@ -95,9 +104,13 @@ public sealed partial class Fotoliste : ObservableObject, IDisposable
 
         if (fehler.Count > 0)
         {
-            Fehler = string.Join("\n", fehler);
+            var text = string.Join("\n", fehler);
+            MeldeFehler(text);
+            _nachFehler(text);
         }
     }
+
+    public void MeldeFehler(string text) => Fehler = Fehler is null ? text : $"{Fehler}\n{text}";
 
     public void Dispose()
     {
@@ -136,9 +149,9 @@ public sealed partial class Fotoliste : ObservableObject, IDisposable
             }
         }
         // Eine beschädigte Datei meldet sich je nach Schaden anders. Die Kachel bleibt, damit man sie löschen kann.
-        catch (Exception)
+        catch (Exception e)
         {
-            kachel.Unlesbar = true;
+            kachel.Mangel = e is FileNotFoundException or DirectoryNotFoundException ? "Foto fehlt" : "nicht lesbar";
         }
     }
 

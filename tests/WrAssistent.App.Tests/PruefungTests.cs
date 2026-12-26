@@ -195,7 +195,6 @@ public sealed class PruefungTests : IDisposable
     [Theory]
     [InlineData("lv-15", "lv-5", 4, 9600, false, "batterie.ladestrom")]
     [InlineData("lv-12", "lv-5", 4, 0, false, "solar.max")]
-    [InlineData("lv-12", "lv-5", 4, 9600, true, "mikro-inverter")]
     [InlineData("hv-20", "hv-5", 8, 20000, false, "netzladung.strom.betrieb")]
     public void Ohne_Regel_keine_Entwarnung(string modell, string batterie, int module, int wp, bool weiterer, string id)
     {

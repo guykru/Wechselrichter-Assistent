@@ -56,6 +56,10 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
     // Besuchte Schritte bleiben, damit eine angefangene Eingabe beim Blättern nicht verloren geht.
     private readonly Dictionary<string, Einrichtungsschritt> _besucht = [];
 
+    // Die Fotos bleiben auch nach dem Bestätigen: Vielleicht wird gerade noch eines kopiert.
+    private readonly Dictionary<string, Fotoliste> _fotos = [];
+    private bool _geschlossen;
+
     private IReadOnlyList<Istwert> _istwerte = [];
     private IReadOnlyList<Entscheidung> _entscheidungen = [];
 
@@ -65,7 +69,7 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
         _anlageId = anlage.Id;
         _anlage = anlage.Gespeichert;
         var modul = haupt.Dienste.Modul;
-        _satz = Auswahl.Berechne(modul, anlage.Eckdaten);
+        _satz = Auswahl.Berechne(modul, anlage.Eckdaten).FuerEinrichtung();
         _schritte = Auswahl.Schritte(modul, anlage.Eckdaten);
         _hoechstensA = modul.Modelle.FirstOrDefault(m => m.Id == anlage.Eckdaten.ModellId)?.GeraeteMaxA ?? 0;
         _nachpruefung = new Nachpruefung(haupt.Dienste.Einstellungen);
@@ -86,7 +90,7 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
     public string? Ungespeichert =>
         _besucht.Values.FirstOrDefault(s => s.HatUngespeichertes) is { } s
             ? $"Bei «{s.Titel}» steht eine Eingabe, die du noch nicht bestätigt hast."
-        : _besucht.Values.Any(b => b.Fotos.Laufend > 0) ? "Ein Foto wird noch übernommen."
+        : _fotos.Values.Any(f => f.Laufend > 0) ? "Ein Foto wird noch übernommen."
         : null;
 
     private AnlagenSpeicher Speicher => _haupt.Dienste.Anlagen;
@@ -125,7 +129,6 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
         }
 
         _besucht.Remove(schritt.Id);
-        schritt.Dispose();
         GeheWeiter();
     }
 
@@ -161,9 +164,10 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
 
     public void Dispose()
     {
-        foreach (var schritt in _besucht.Values)
+        _geschlossen = true;
+        foreach (var fotos in _fotos.Values)
         {
-            schritt.Dispose();
+            fotos.Dispose();
         }
     }
 
@@ -172,9 +176,29 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
     {
         // Der Schritt von jetzt, auch wenn er während des Kopierens weiterblättert.
         var fotos = Aktuell.Fotos;
-        if (_haupt.Dialoge is { } dialoge && await dialoge.WaehleFotos() is { Count: > 0 } pfade)
+        IReadOnlyList<string> pfade = [];
+        try
+        {
+            pfade = _haupt.Dialoge is { } dialoge ? await dialoge.WaehleFotos() : [];
+        }
+        // Ein Dateifenster, das nicht aufgeht, soll die App nicht beenden.
+        catch (Exception e)
+        {
+            fotos.MeldeFehler($"Die Fotos lassen sich nicht auswählen: {e.Message}");
+        }
+
+        if (pfade.Count > 0)
         {
             await fotos.Uebernimm(pfade);
+        }
+    }
+
+    // Steht der Schritt nicht mehr da, sähe den Fehler niemand.
+    private void ZeigeFotofehler(string schrittId, string fehler)
+    {
+        if (_geschlossen || Aktuell.Id != schrittId)
+        {
+            _haupt.Meldung = $"Fotos zu «{Zellen.First(z => z.Id == schrittId).Titel}»: {fehler}";
         }
     }
 
@@ -221,7 +245,10 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
 
     private Einrichtungsschritt Baue(Schrittzelle zelle) => new(_schritte.First(s => s.Id == zelle.Id), _schritte.Count,
         _satz, _istwerte, _entscheidungen, _hoechstensA, zelle.Stand == Schrittstand.Erledigt, zelle.Nachpruefen,
-        new Fotoliste(_haupt, _anlageId, zelle.Id));
+        _anlage.Geaendert, Fotos(zelle.Id));
+
+    private Fotoliste Fotos(string schrittId) => _fotos.TryGetValue(schrittId, out var fotos) ? fotos
+        : _fotos[schrittId] = new Fotoliste(_haupt, _anlageId, schrittId, f => ZeigeFotofehler(schrittId, f));
 
     private void LiesStand()
     {

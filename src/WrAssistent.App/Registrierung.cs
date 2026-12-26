@@ -12,7 +12,6 @@ public static class Registrierung
 {
     public static Ansichtsregister Standard(Geraetezugang? zugang = null)
     {
-        // Beide Ansichten teilen sich, was über die Verbindung schon bekannt ist.
         zugang ??= new Geraetezugang();
         return new Ansichtsregister()
             .Bereich<StartModell, StartAnsicht>(BereichId.Anlagen, "Anlagen", 10, h => new StartModell(h))

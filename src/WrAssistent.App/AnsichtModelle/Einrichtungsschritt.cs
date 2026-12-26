@@ -6,7 +6,7 @@ using WrAssistent.Kern;
 namespace WrAssistent.App.AnsichtModelle;
 
 /// <summary>Alles, was zu einem Schritt auf dem Bildschirm steht.</summary>
-public sealed partial class Einrichtungsschritt : ObservableObject, IDisposable
+public sealed partial class Einrichtungsschritt : ObservableObject
 {
     // Hinweise der Regeln, die genau zu einem Feld gehören. Die übrigen stehen bei den Eckdaten.
     private static readonly Dictionary<string, string> HinweisZuFeld = new()
@@ -17,8 +17,10 @@ public sealed partial class Einrichtungsschritt : ObservableObject, IDisposable
 
     private readonly Schritt _schritt;
 
+    /// <param name="geaendert">Wann die Anlage zuletzt geändert wurde.</param>
     public Einrichtungsschritt(Schritt schritt, int anzahl, Sollwertsatz satz, IReadOnlyList<Istwert> istwerte,
-        IReadOnlyList<Entscheidung> entscheidungen, int hoechstensA, bool erledigt, bool nachpruefen, Fotoliste fotos)
+        IReadOnlyList<Entscheidung> entscheidungen, int hoechstensA, bool erledigt, bool nachpruefen,
+        DateTimeOffset geaendert, Fotoliste fotos)
     {
         _schritt = schritt;
         Nachpruefen = nachpruefen;
@@ -26,7 +28,7 @@ public sealed partial class Einrichtungsschritt : ObservableObject, IDisposable
         var ist = istwerte.ToDictionary(i => i.SollwertId);
         Felder = [.. schritt.Felder.Select(f => new Feldeingabe(f, satz.Werte.FirstOrDefault(w => w.Id == f.SollwertId),
             ist.GetValueOrDefault(f.SollwertId), entscheidungen.FirstOrDefault(e => e.SollwertId == f.SollwertId),
-            hoechstensA))];
+            hoechstensA, IstVeraltet(ist.GetValueOrDefault(f.SollwertId))))];
         OffeneFelder = [.. Felder.Where(f => f.IstOffen)];
 
         Kopf = $"Schritt {schritt.Nr} von {anzahl}";
@@ -36,6 +38,11 @@ public sealed partial class Einrichtungsschritt : ObservableObject, IDisposable
             Kopf += zeiten.Count == 0 ? ", erledigt"
                 : ", erledigt am " + zeiten.Max().ToLocalTime().ToString("dd.MM.yyyy, HH:mm", CultureInfo.InvariantCulture);
         }
+
+        // Einen offenen Wert kann man schon bei den Eckdaten eintippen. Solange der Schritt nicht bestätigt ist,
+        // merkt sich niemand, für welche Eckdaten er galt. Vom Gerät gelesen stimmt er auch danach noch.
+        bool IstVeraltet(Istwert? wert) => nachpruefen
+            || (!erledigt && wert is { Herkunft: Herkunft.Abgetippt } && wert.Zeit < geaendert);
 
         // Ohne Wert gibt es auch keine Quelle dazu.
         var quelle = Sollwerttabelle.Quellen(Felder.Select(f => f.Soll).OfType<Sollwert>().Where(s => s.Wert is not null));
@@ -87,6 +94,4 @@ public sealed partial class Einrichtungsschritt : ObservableObject, IDisposable
 
     /// <summary>Prüft alle Felder, damit alle Meldungen auf einmal dastehen.</summary>
     public bool Pruefe() => Felder.Count(f => !f.Pruefe()) == 0;
-
-    public void Dispose() => Fotos.Dispose();
 }

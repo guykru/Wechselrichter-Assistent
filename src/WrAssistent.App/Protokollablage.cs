@@ -12,10 +12,26 @@ public static class Protokollablage
     {
         var anlage = dienste.Anlagen.Alle().FirstOrDefault(a => a.Id == anlageId)
             ?? throw new AnlageUnbekannt("Diese Anlage gibt es nicht mehr.");
-        var satz = Auswahl.Berechne(dienste.Modul, anlage.Eckdaten);
+        var satz = Auswahl.Berechne(dienste.Modul, anlage.Eckdaten).FuerEinrichtung();
+        var schritte = Auswahl.Schritte(dienste.Modul, anlage.Eckdaten);
+        var betroffen = new Nachpruefung(dienste.Einstellungen)
+            .Betroffen(anlageId, schritte, satz, dienste.Anlagen.Schritte(anlageId))
+            .Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+
+        // Von früheren Eckdaten können Werte da sein, für die es heute kein Feld gibt. Was vom Gerät gelesen
+        // ist und einen Sollwert hat, bleibt: Bei Niedervolt hat der Strom für den Betrieb kein eigenes Feld.
+        var felder = schritte.SelectMany(s => s.Felder).Select(f => f.SollwertId).ToHashSet(StringComparer.Ordinal);
+        IReadOnlyList<Istwert> ist = [.. dienste.Anlagen.Istwerte(anlageId).Where(i => felder.Contains(i.SollwertId)
+            || (i.Herkunft == Herkunft.Ausgelesen && satz.Werte.Any(w => w.Id == i.SollwertId)))];
+        var gezeigt = ist.Select(i => i.SollwertId).ToHashSet(StringComparer.Ordinal);
         var vorschlaege = Pruefstand.Lies(dienste, anlage)?.Vorschlaege ?? [];
-        return Baue(Berichtsart.Einrichtung, dienste, anlage, satz, dienste.Anlagen.Istwerte(anlageId),
-            [.. dienste.Entscheide.Gueltige(anlageId, satz, vorschlaege).Values], [], []);
+        var daten = Baue(Berichtsart.Einrichtung, dienste, anlage, satz, ist,
+            [.. dienste.Entscheide.Gueltige(anlageId, satz, vorschlaege).Values.Where(e => gezeigt.Contains(e.SollwertId))],
+            [], []);
+        return daten with
+        {
+            Schritte = [.. daten.Schritte.Select(s => s with { Nachpruefen = betroffen.Contains(s.Schritt.Id) })],
+        };
     }
 
     /// <param name="stand">Was die Prüfung ergab. Nur diese Werte stehen im Bericht.</param>
