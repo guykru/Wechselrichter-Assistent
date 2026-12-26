@@ -26,7 +26,7 @@ public class SitzungTests
     [InlineData(7u, null, true, false, Zugang.Bereit)]
     [InlineData(null, null, false, true, Zugang.Bereit)] // Modbus TCP braucht keine Seriennummer
     public void Zugang_pruefen(uint? serie, uint? vonHand, bool port8899, bool port502, Zugang erwartet) =>
-        Assert.Equal(erwartet, Sitzung.Pruefe(Fund(serie, port8899, port502), vonHand));
+        Assert.Equal(erwartet, Sitzung.Pruefe(Fund(serie, port8899, port502), new(LoggerSerie: vonHand)));
 
     [Fact]
     public async Task Solarman_mit_gefundener_Seriennummer()
@@ -144,12 +144,77 @@ public class SitzungTests
         await Assert.ThrowsAsync<VerbindungsFehler>(() => Oeffne(Fund(null, true, true), 123, logger, modbus));
     }
 
+    // Eine falsch gefundene Nummer muss sich korrigieren lassen.
+    [Fact]
+    public async Task Seriennummer_von_Hand_gilt_vor_der_gefundenen()
+    {
+        await using var logger = new DeyeAttrappe(true, Beispiel.Lv15());
+        await using var sitzung = await Oeffne(Fund(123, true, false), DeyeAttrappe.Serie, logger, null);
+
+        Assert.Equal("lv-15", sitzung.Geraet.ModellId);
+    }
+
+    // Die Suche hat keinen offenen Port gesehen, der Installateur wählt die Verbindung selbst.
+    [Theory]
+    [InlineData(Verbindungsart.Solarman)]
+    [InlineData(Verbindungsart.ModbusTcp)]
+    public async Task Verbindungsart_von_Hand(Verbindungsart art)
+    {
+        await using var geraet = new DeyeAttrappe(art == Verbindungsart.Solarman, Beispiel.Lv15());
+        var angaben = new Verbindungsangaben(LoggerSerie: DeyeAttrappe.Serie, Art: art);
+
+        Assert.Equal(Zugang.Bereit, Sitzung.Pruefe(Fund(null, false, false), angaben));
+        await using var sitzung = await OeffneMit(Fund(null, false, false), angaben, geraet, geraet);
+
+        Assert.Equal("lv-15", sitzung.Geraet.ModellId);
+    }
+
+    [Fact]
+    public async Task Modell_von_Hand_wenn_das_Geraet_es_nicht_meldet()
+    {
+        await using var modbus = new DeyeAttrappe(false, OhneTyp());
+        await using var sitzung = await OeffneMit(Fund(null, false, true), new(ModellId: "lv-15"), null, modbus);
+
+        Assert.Equal("lv-15", sitzung.Geraet.ModellId);
+        Assert.True(sitzung.Geraet.ModellVonHand);
+        var auslesung = await sitzung.LiesAsync(Ct);
+        Assert.True(auslesung.Geraet.ModellVonHand);
+        Assert.Equal(15, auslesung.Werte.Count);
+        Assert.NotNull((await sitzung.LiveAsync(Ct)).SolarW);
+    }
+
+    // Auch mit Modell von Hand zählt zuerst, was sich selbst als Deye meldet.
+    [Fact]
+    public async Task Modell_von_Hand_verdeckt_den_erkannten_Deye_nicht()
+    {
+        await using var logger = new DeyeAttrappe(true, Beispiel.Lv15());
+        await using var modbus = new DeyeAttrappe(false, Fremd);
+        await using var sitzung = await OeffneMit(Fund(null, true, true),
+            new(LoggerSerie: DeyeAttrappe.Serie, ModellId: "lv-12"), logger, modbus);
+
+        Assert.Equal("lv-15", sitzung.Geraet.ModellId);
+        Assert.False(sitzung.Geraet.ModellVonHand);
+    }
+
+    private static Dictionary<ushort, ushort> OhneTyp()
+    {
+        var register = Beispiel.Lv15();
+        register[0] = 0x0ABC;
+        register[20] = 0;
+        register[21] = 0;
+        return register;
+    }
+
     [Fact]
     public async Task Gesperrter_Logger() =>
         await Assert.ThrowsAsync<VerbindungsFehler>(() => Oeffne(Fund(1, false, false), null, null, null));
 
     private static Task<Sitzung> Oeffne(Fund fund, uint? serie, DeyeAttrappe? solarman, DeyeAttrappe? modbus) =>
-        Sitzung.OeffneAsync(fund, serie, 1, Ausleser, Ct,
+        OeffneMit(fund, new Verbindungsangaben(LoggerSerie: serie), solarman, modbus);
+
+    private static Task<Sitzung> OeffneMit(Fund fund, Verbindungsangaben angaben, DeyeAttrappe? solarman,
+        DeyeAttrappe? modbus) =>
+        Sitzung.OeffneAsync(fund, angaben, Ausleser, Ct,
             new Suchports(0, solarman?.Port ?? FreierPort(), modbus?.Port ?? FreierPort()),
             TimeSpan.FromMilliseconds(400));
 

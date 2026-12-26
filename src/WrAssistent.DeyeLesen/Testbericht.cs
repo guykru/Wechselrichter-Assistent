@@ -1,23 +1,30 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace WrAssistent.DeyeLesen;
 
 // Text zum Vergleichen mit dem Display. Nur so werden Register von «offen» zu «bestätigt».
 // Enthält keine Seriennummern und keine IP-Adresse, damit man ihn weitergeben kann.
-public static class Testbericht
+public static partial class Testbericht
 {
-    public static string Schreibe(Auslesung auslesung, Livewerte? live, Registerkarte karte, DateTimeOffset zeit)
+    public static string Schreibe(Auslesung auslesung, Livewerte? live, Registerkarte karte, DateTimeOffset zeit,
+        Verbindungsangaben? angaben = null)
     {
         var text = new StringBuilder();
         var geraet = auslesung.Geraet;
         Zeile($"Lesetest vom {zeit.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture)}");
         Zeile($"Registerkarte: {karte.Version}");
-        Zeile($"Modell: {geraet.ModellId ?? "unbekannt"}");
+        Zeile($"Modell: {geraet.ModellId ?? "unbekannt"}{(geraet.ModellVonHand ? " (von Hand gewählt)" : "")}");
         Zeile($"Batterieart: {geraet.Art?.ToString() ?? "unbekannt"}");
         Zeile($"Nennleistung: {geraet.LeistungKw?.ToString("0.#", CultureInfo.InvariantCulture) ?? "unbekannt"} kW");
         Zeile($"Firmware: {geraet.Firmware}");
         Zeile("Seriennummer: ausgeblendet");
+        if (angaben is not null)
+        {
+            Zeile($"Verbindungsart: {angaben.Art}, Modbus-Adresse {angaben.ModbusAdresse}");
+            Zeile($"Logger-Firmware: {OhneNummern(angaben.LoggerFirmware) ?? "nicht angegeben"}");
+        }
 
         Zeile("");
         Zeile("EINSTELLUNGEN, bitte den Wert vom Display daneben schreiben");
@@ -68,4 +75,11 @@ public static class Testbericht
         void Live(string name, int? wert, string einheit) =>
             Zeile($"{name}: {(wert is { } w ? $"{w} {einheit}" : "nicht gelesen")} | Display: ____");
     }
+
+    // Falls jemand die Seriennummer mit ins Feld der Firmware schreibt.
+    private static string? OhneNummern(string? text) =>
+        text is null ? null : LangeNummer().Replace(text, "(ausgeblendet)");
+
+    [GeneratedRegex(@"\d{8,}")]
+    private static partial Regex LangeNummer();
 }

@@ -168,7 +168,7 @@ Rundruf `WIFIKIT-214028-READ` an UDP 48899, Antwort `IP,MAC,Seriennummer`. Danac
 
 **Dateien:** `src/WrAssistent.DeyeLesen/Sitzung.cs`, `Testbericht.cs`, Tests dazu
 
-**Liefert:** `Sitzung.Pruefe(Fund, uint? serieVonHand)` mit `Bereit`, `SeriennummerFehlt` oder `Gesperrt`, `Sitzung.OeffneAsync(...)`, `LiesAsync`, `LiveAsync` und `Testbericht.Schreibe(...)`.
+**Liefert:** `Sitzung.Pruefe(Fund, Verbindungsangaben)` mit `Bereit`, `SeriennummerFehlt` oder `Gesperrt`, `Sitzung.OeffneAsync(...)`, `LiesAsync`, `LiveAsync` und `Testbericht.Schreibe(...)`.
 
 Sind beide Ports offen, versucht die Sitzung zuerst Modbus TCP und weicht sonst auf Solarman aus. Der Testbericht stellt gelesene Werte und Platz für den Displaywert nebeneinander und enthält die Rohwerte. Seriennummern und IP-Adressen fehlen darin.
 
@@ -185,12 +185,24 @@ Sind beide Ports offen, versucht die Sitzung zuerst Modbus TCP und weicht sonst 
 - [ ] Tests für Niedervolt, Hochvolt (Solar und Batterie in 10 W), Leistungen über 32 767 W, fehlende Register.
 - [ ] Rot, umsetzen, grün, Commit.
 
+## Nachtrag: Angaben von Hand
+
+Wunsch vom 26. Dez. 2026: Klappt die Verbindung nicht, kann man die Angaben in der App nachträglich eingeben.
+
+**Dateien:** `src/WrAssistent.DeyeLesen/Verbindungsangaben.cs`, `src/WrAssistent.DeyeLesen/Verbindungshilfe.cs`, dazu Tests
+
+- Eingebbar: IP-Adresse, Seriennummer und Firmware des Loggers, Modbus-Adresse, Verbindungsart und Modell. Alles ist freiwillig, von Hand geht vor gefunden
+- Das Modell von Hand ergänzt nur, was das Gerät nicht meldet. Meldet es etwas anderes, bleibt es unbekannt und es gibt keine Sollwerte
+- `Verbindungshilfe.Rate(...)` nennt die Ursache, die nächsten Schritte und das Feld, das man dafür ausfüllt
+- Die Firmware wird nur für Hinweise und den Testbericht gebraucht, sie ändert nichts am Auslesen
+
 ## Aufgabe 8: Ansichten «Gerät auslesen» und «Live»
 
 Wartet auf Rahmen, Navigation und Stile der Oberfläche aus Etappe 1.
 
 - «Gerät auslesen»: suchen, Gerät wählen, Werte zeigen, in die Prüfung übernehmen, Testbericht speichern
-- Klare Hinweise bei gesperrtem Logger, fehlender Seriennummer und unbekanntem Modell
+- Formular für die Angaben von Hand. Hinweise aus `Verbindungshilfe`, ein Klick springt zum passenden Feld
+- Angaben pro Anlage speichern, damit man sie nur einmal eingibt
 - Jeder ausgelesene Wert steht als «ausgelesen, noch nicht am Display bestätigt», solange sein Register «offen» ist. Beim Übernehmen in die Prüfung bestätigt der Installateur, dass er verglichen hat
 - Bei Zeitüberschreitung auch die Modbus-Adresse als Ursache nennen und änderbar machen
 - Istwerte mit Herkunft «ausgelesen» speichern, damit sie im Backup liegen

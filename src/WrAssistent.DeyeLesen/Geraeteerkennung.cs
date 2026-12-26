@@ -4,13 +4,15 @@ using WrAssistent.Kern;
 namespace WrAssistent.DeyeLesen;
 
 // ModellId ist null, wenn Typ oder Leistung zu keinem unterstützten Modell passen.
+// ModellVonHand: Das Gerät hat sein Modell nicht vollständig gemeldet, der Installateur hat es gewählt.
 public sealed record Geraet(Batterieart? Art, decimal? LeistungKw, string? ModellId, string Seriennummer,
-    string Firmware);
+    string Firmware, bool ModellVonHand = false);
 
 // Register 0 bis 22, Quelle: ha-solarman deye_p3, gegengeprüft mit deye-controller. Status offen.
 public static class Geraeteerkennung
 {
-    public static Geraet Erkenne(IReadOnlyDictionary<ushort, ushort> register, IReadOnlyList<Modell> modelle)
+    public static Geraet Erkenne(IReadOnlyDictionary<ushort, ushort> register, IReadOnlyList<Modell> modelle,
+        string? modellVonHand = null)
     {
         Batterieart? art = register.TryGetValue(0, out var typ)
             ? typ switch
@@ -24,6 +26,14 @@ public static class Geraeteerkennung
         // Nennleistung in Zehntelwatt.
         decimal? leistung = register.Doppelwort(20, 21) is { } roh and > 0 ? roh / 10_000m : null;
         var modell = modelle.SingleOrDefault(m => m.Art == art && m.LeistungKw == leistung);
+
+        // Von Hand ergänzt nur, was fehlt. Meldet das Gerät etwas anderes, bleibt es unbekannt.
+        if (modell is null && modelle.SingleOrDefault(m => m.Id == modellVonHand) is { } gewaehlt
+            && (art is null || art == gewaehlt.Art) && (leistung is null || leistung == gewaehlt.LeistungKw))
+        {
+            return new Geraet(gewaehlt.Art, gewaehlt.LeistungKw, gewaehlt.Id, Seriennummer(register),
+                Firmware(register), ModellVonHand: true);
+        }
 
         return new Geraet(art, leistung, modell?.Id, Seriennummer(register), Firmware(register));
     }

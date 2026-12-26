@@ -13,9 +13,11 @@ public sealed class Sitzung : IAsyncDisposable
 
     private readonly IRegisterLeser _leser;
     private readonly Ausleser _ausleser;
+    private readonly string? _modellVonHand;
 
-    private Sitzung(IRegisterLeser leser, Ausleser ausleser, Geraet geraet)
+    private Sitzung(IRegisterLeser leser, Ausleser ausleser, Geraet geraet, string? modellVonHand = null)
     {
+        _modellVonHand = modellVonHand;
         _leser = leser;
         _ausleser = ausleser;
         Geraet = geraet;
@@ -23,20 +25,22 @@ public sealed class Sitzung : IAsyncDisposable
 
     public Geraet Geraet { get; }
 
-    public static Zugang Pruefe(Fund fund, uint? serieVonHand) => fund switch
+    public static Zugang Pruefe(Fund fund, Verbindungsangaben angaben) => angaben.Ergaenze(fund) switch
     {
         { Port502: true } => Zugang.Bereit,
-        { Port8899: true } => (fund.LoggerSerie ?? serieVonHand) is null ? Zugang.SeriennummerFehlt : Zugang.Bereit,
+        { Port8899: true } f => f.LoggerSerie is null ? Zugang.SeriennummerFehlt : Zugang.Bereit,
         _ => Zugang.Gesperrt,
     };
 
     // Modbus TCP zuerst: Es braucht keine Seriennummer, und neue Logger beantworten nur diesen Port richtig.
-    public static async Task<Sitzung> OeffneAsync(Fund fund, uint? serieVonHand, byte adresse, Ausleser ausleser,
+    public static async Task<Sitzung> OeffneAsync(Fund fund, Verbindungsangaben angaben, Ausleser ausleser,
         CancellationToken ct, Suchports? ports = null, TimeSpan? frist = null)
     {
+        fund = angaben.Ergaenze(fund)!;
         ports ??= new Suchports();
         var dauer = frist ?? StandardFrist;
-        var serie = fund.LoggerSerie ?? serieVonHand;
+        var adresse = angaben.ModbusAdresse;
+        var serie = fund.LoggerSerie;
         Sitzung? unbekannt = null;
         VerbindungsFehler? fehler = null;
         try
@@ -66,6 +70,13 @@ public sealed class Sitzung : IAsyncDisposable
                 {
                     throw fehler ?? new VerbindungsFehler("Der Logger lässt keinen lokalen Zugriff zu.");
                 }
+            }
+
+            // Erst jetzt zählt das von Hand gewählte Modell, damit es kein Gerät verdeckt, das sich selbst meldet.
+            if (angaben.ModellId is { } modell)
+            {
+                var geraet = await ausleser.ErkenneAsync(ergebnis._leser, ct, modell);
+                ergebnis = new Sitzung(ergebnis._leser, ausleser, geraet, modell);
             }
 
             unbekannt = null;
@@ -116,7 +127,7 @@ public sealed class Sitzung : IAsyncDisposable
         }
     }
 
-    public Task<Auslesung> LiesAsync(CancellationToken ct) => _ausleser.LiesAsync(_leser, ct);
+    public Task<Auslesung> LiesAsync(CancellationToken ct) => _ausleser.LiesAsync(_leser, ct, _modellVonHand);
 
     public Task<Livewerte> LiveAsync(CancellationToken ct) => Geraet.ModellId is null
         ? throw new InvalidOperationException("Bei einem unbekannten Gerät gibt es keine Live-Werte.")

@@ -17,14 +17,15 @@ public sealed class Ausleser(Registerkarte karte, IReadOnlyList<Modell> modelle)
     private readonly Istwertleser _istwertleser = new(karte);
     private readonly IReadOnlyList<(ushort Start, ushort Anzahl)> _einstellungen = [.. Bloecke(karte), Klaerung];
 
-    public async Task<Geraet> ErkenneAsync(IRegisterLeser leser, CancellationToken ct) =>
-        Geraeteerkennung.Erkenne(await ErkennungAsync(leser, ct), modelle);
+    public async Task<Geraet> ErkenneAsync(IRegisterLeser leser, CancellationToken ct,
+        string? modellVonHand = null) =>
+        Geraeteerkennung.Erkenne(await ErkennungAsync(leser, ct), modelle, modellVonHand);
 
     // Ein unbekanntes Gerät wird nur erkannt, nicht weiter gelesen. Dann ist Werte leer.
-    public async Task<Auslesung> LiesAsync(IRegisterLeser leser, CancellationToken ct)
+    public async Task<Auslesung> LiesAsync(IRegisterLeser leser, CancellationToken ct, string? modellVonHand = null)
     {
         var register = await ErkennungAsync(leser, ct);
-        var geraet = Geraeteerkennung.Erkenne(register, modelle);
+        var geraet = Geraeteerkennung.Erkenne(register, modelle, modellVonHand);
         if (geraet.ModellId is null)
         {
             return new Auslesung(geraet, register, [], []);
