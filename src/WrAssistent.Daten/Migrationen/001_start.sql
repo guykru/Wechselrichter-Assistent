@@ -30,6 +30,7 @@ CREATE TABLE istwerte (
     sollwert_id TEXT NOT NULL,
     wert        TEXT NOT NULL,
     zeit        TEXT NOT NULL,
+    herkunft    TEXT NOT NULL CHECK (herkunft IN ('Abgetippt', 'Ausgelesen')),
     PRIMARY KEY (anlage_id, sollwert_id)
 ) STRICT;
 

@@ -36,7 +36,8 @@ public sealed class AnlagenSpeicherTests : IDisposable
     }
 
     private static Istwert Ist(Guid id, string wert, string sollwert = "spannung") =>
-        new(id, sollwert, wert, new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.FromHours(1)));
+        new(id, sollwert, wert, new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.FromHours(1)),
+            Herkunft.Abgetippt);
 
     [Fact]
     public void Anlage_speichern_und_laden()
@@ -131,9 +132,44 @@ public sealed class AnlagenSpeicherTests : IDisposable
     {
         var fremd = Guid.NewGuid();
 
-        Assert.Throws<SqliteException>(() => _speicher.SetzeSchritt(fremd, "batterie", Schrittstand.Erledigt));
-        Assert.Throws<SqliteException>(() => _speicher.SpeichereIstwert(Ist(fremd, "1")));
-        Assert.Throws<SqliteException>(() => _speicher.SpeichereEntscheidung(new(fremd, "x", Entscheid.Angenommen, "")));
+        Action[] schreibversuche =
+        [
+            () => _speicher.SetzeSchritt(fremd, "batterie", Schrittstand.Erledigt),
+            () => _speicher.SpeichereIstwert(Ist(fremd, "1")),
+            () => _speicher.SpeichereEntscheidung(new(fremd, "x", Entscheid.Angenommen, "")),
+        ];
+
+        foreach (var versuch in schreibversuche)
+        {
+            var fehler = Assert.Throws<AnlageUnbekannt>(versuch);
+            Assert.Contains("gibt es nicht", fehler.Message);
+        }
+        Assert.Empty(_speicher.Istwerte(fremd));
+    }
+
+    [Theory]
+    [InlineData(Herkunft.Abgetippt)]
+    [InlineData(Herkunft.Ausgelesen)]
+    public void Herkunft_des_Istwerts_bleibt_erhalten(Herkunft herkunft)
+    {
+        var anlage = Gespeichert();
+        var wert = Ist(anlage.Id, "43.6") with { Herkunft = herkunft };
+
+        _speicher.SpeichereIstwert(Ist(anlage.Id, "1") with { Herkunft = Herkunft.Ausgelesen });
+        _speicher.SpeichereIstwert(wert);
+
+        Assert.Equal(wert, Assert.Single(_speicher.Istwerte(anlage.Id)));
+        Assert.Equal(herkunft.ToString(), Testordner.Sql(_ordner.Datei(), "SELECT herkunft FROM istwerte"));
+    }
+
+    [Fact]
+    public void Unbekannte_Herkunft_wird_nicht_gespeichert()
+    {
+        var anlage = Gespeichert();
+
+        Assert.Throws<SqliteException>(() =>
+            _speicher.SpeichereIstwert(Ist(anlage.Id, "1") with { Herkunft = (Herkunft)7 }));
+        Assert.Empty(_speicher.Istwerte(anlage.Id));
     }
 
     [Fact]

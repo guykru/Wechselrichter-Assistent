@@ -8,6 +8,9 @@ public class DatenbankZuNeu(string meldung) : Exception(meldung);
 /// <summary>Die Datei ist keine SQLite-Datenbank oder beschädigt.</summary>
 public class DatenbankUnlesbar(string meldung, Exception? ursache = null) : Exception(meldung, ursache);
 
+/// <summary>SQLite hat den WAL-Modus abgelehnt, etwa auf einem Laufwerk, das ihn nicht unterstützt.</summary>
+public class DatenbankOhneWal(string meldung) : Exception(meldung);
+
 public sealed class Datenbank : IDisposable
 {
     private const int SqliteNurLesen = 8;
@@ -40,7 +43,16 @@ public sealed class Datenbank : IDisposable
         try
         {
             // Zuerst nur lesen: Eine fremde oder neuere Datei darf nicht verändert werden.
-            PruefeVorhandeneDatei(pfad, migrationen.Count);
+            var datei = new FileInfo(pfad);
+            if (!datei.Exists || datei.Length == 0)
+            {
+                PruefeAufReste(pfad);
+                LegeAn(pfad, migrationen);
+            }
+            else
+            {
+                PruefeVorhandeneDatei(pfad, migrationen.Count);
+            }
             db.Migriere(migrationen);
             return db;
         }
@@ -97,7 +109,7 @@ public sealed class Datenbank : IDisposable
     private void Migriere(IReadOnlyList<string> migrationen)
     {
         using (var verbindung = Verbinde())
-            Ausfuehren(verbindung, "PRAGMA journal_mode = WAL");
+            SchalteWalEin(verbindung);
 
         bool offen;
         do
@@ -117,12 +129,39 @@ public sealed class Datenbank : IDisposable
         while (offen);
     }
 
+    internal static void SchalteWalEin(SqliteConnection verbindung)
+    {
+        // Lehnt SQLite ab, kommt keine Ausnahme, sondern der bisherige Modus zurück.
+        using var befehl = verbindung.CreateCommand();
+        befehl.CommandText = "PRAGMA journal_mode = WAL";
+        var modus = befehl.ExecuteScalar() as string;
+        if (!string.Equals(modus, "wal", StringComparison.OrdinalIgnoreCase))
+            throw new DatenbankOhneWal(
+                $"Die Datenbank lässt sich nicht in den WAL-Modus schalten (Modus «{modus}»). " +
+                "Sie muss auf einem lokalen Laufwerk liegen.");
+    }
+
+    // Entsteht unter anderem Namen und wird erst fertig umbenannt: Fällt beim allerersten Start der Strom
+    // aus, liegt unter «pfad» nichts Halbes, das den nächsten Start blockiert.
+    private static void LegeAn(string pfad, IReadOnlyList<string> migrationen)
+    {
+        var neu = pfad + ".neu";
+        foreach (var endung in new[] { "", "-wal", "-shm", "-journal" })
+            File.Delete(neu + endung);
+
+        using (var db = new Datenbank(neu))
+            db.Migriere(migrationen);
+
+        // Erst ohne WAL steht alles in der Datei selbst.
+        if (File.Exists(neu + "-wal"))
+            throw new IOException($"Die neue Datenbank «{neu}» liess sich nicht sauber schliessen.");
+
+        // Überschrieben wird höchstens die leere Datei, die vorher schon da war.
+        File.Move(neu, pfad, overwrite: File.Exists(pfad) && new FileInfo(pfad).Length == 0);
+    }
+
     private static void PruefeVorhandeneDatei(string pfad, int bekannt)
     {
-        var datei = new FileInfo(pfad);
-        if (!datei.Exists || datei.Length == 0)
-            return;
-
         // SQLite hält sehr kurze Dateien für leer und würde sie überschreiben.
         Span<byte> kopf = stackalloc byte[16];
         using (var strom = new FileStream(pfad, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
@@ -140,6 +179,18 @@ public sealed class Datenbank : IDisposable
         {
             // Nach einem Absturz muss SQLite erst aufräumen, und das braucht Schreibrecht.
             PruefeVersion(LiesVersion(pfad, SqliteOpenMode.ReadWrite), bekannt);
+        }
+    }
+
+    // Ohne Datenbank daneben würde SQLite WAL oder Journal verwerfen, und darin können Daten stecken.
+    private static void PruefeAufReste(string pfad)
+    {
+        foreach (var rest in new[] { pfad + "-wal", pfad + "-journal" })
+        {
+            if (File.Exists(rest))
+                throw new DatenbankUnlesbar(
+                    $"Die Datenbank «{pfad}» fehlt oder ist leer, aber «{Path.GetFileName(rest)}» liegt noch daneben. " +
+                    "Darin können Daten stecken. Es wurde nichts verändert.");
         }
     }
 

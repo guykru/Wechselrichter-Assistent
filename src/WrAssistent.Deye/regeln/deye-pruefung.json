@@ -1,0 +1,216 @@
+{
+  "version": "1.0",
+  "pruefungen": [
+    {
+      "id": "batterie.kapazitaet",
+      "vergleich": "zahl",
+      "stufe": "fehler",
+      "grund": "Die Kapazität richtet sich nach der Batterie: bei Niedervolt Modulzahl mal Ah je Modul, bei Hochvolt ein fester Wert.",
+      "wirkung": "Der Wechselrichter rechnet mit einer falschen Batteriegrösse."
+    },
+    {
+      "id": "batterie.ladestrom",
+      "vergleich": "zahl",
+      "stufe": "fehler",
+      "grund": "Für diese Anlage ist ein tieferer Ladestrom festgelegt.",
+      "wirkung": "Die Batterie wird stärker belastet als vorgesehen.",
+      "darunter": {
+        "stufe": "optimierung",
+        "grund": "Der Ladestrom liegt unter dem Wert für diese Anlage.",
+        "wirkung": "Die Batterie lädt langsamer. Bewusst tiefer kann richtig sein, etwa wegen teurer Leistungsspitzen."
+      }
+    },
+    {
+      "id": "batterie.entladestrom",
+      "vergleich": "zahl",
+      "stufe": "fehler",
+      "grund": "Für diese Anlage ist ein tieferer Entladestrom festgelegt.",
+      "wirkung": "Die Batterie wird stärker belastet als vorgesehen.",
+      "darunter": {
+        "stufe": "optimierung",
+        "grund": "Der Entladestrom liegt unter dem Wert für diese Anlage.",
+        "wirkung": "Die Batterie gibt weniger Leistung ab. Bewusst tiefer kann richtig sein, etwa wegen teurer Leistungsspitzen."
+      }
+    },
+    {
+      "id": "batterie.typ",
+      "vergleich": "text",
+      "stufe": "fehler",
+      "grund": "Angeschlossen ist eine Lithiumbatterie.",
+      "wirkung": "Die Batterieeinstellungen passen nicht zur Batterie."
+    },
+    {
+      "id": "batterie.aktivieren",
+      "vergleich": "schalter",
+      "stufe": "fehler",
+      "grund": "Die Batterie wird nicht von Hand aktiviert.",
+      "wirkung": "Die Einstellung weicht von der Vorgabe ab."
+    },
+    {
+      "id": "netzladung.aktiv",
+      "vergleich": "schalter",
+      "stufe": "fehler",
+      "grund": "Die Netzladung bleibt immer eingeschaltet.",
+      "wirkung": "Die Batterie wird nicht aus dem Netz nachgeladen."
+    },
+    {
+      "id": "netzladung.strom.betrieb",
+      "vergleich": "zahl",
+      "stufe": "fehler",
+      "grund": "Der Strom für die Netzladung im Betrieb liegt über dem Wert für diese Anlage.",
+      "wirkung": "Beim Laden aus dem Netz fliesst mehr Strom als vorgesehen, das kann teure Leistungsspitzen geben.",
+      "darunter": {
+        "stufe": "optimierung",
+        "grund": "Der Strom für die Netzladung im Betrieb liegt unter dem Wert für diese Anlage. Bei Hochvolt gilt der höhere Strom, sobald die Batterie einmal voll geladen ist.",
+        "wirkung": "Das Laden aus dem Netz dauert länger. Bewusst tiefer kann richtig sein, etwa wegen teurer Leistungsspitzen."
+      }
+    },
+    {
+      "id": "netzsignal",
+      "vergleich": "schalter",
+      "stufe": "fehler",
+      "grund": "Die Vorgabe lautet ein. Laut Deye-Handbuch ist Grid Signal für einen Generator gedacht.",
+      "wirkung": "Die Einstellung weicht von der Vorgabe ab. Was sie ohne Generator bewirkt, ist offen."
+    },
+    {
+      "id": "batterie.schwach",
+      "vergleich": "zahl",
+      "stufe": "fehler",
+      "grund": "Vorgesehen ist ein tiefer Wert, so wird die Batterie wirtschaftlich genutzt.",
+      "wirkung": "Die Grenze für schwache Batterie weicht von der Vorgabe ab.",
+      "abstand": {
+        "grund": "Zwischen der Grenze für schwache Batterie und der Untergrenze der Nutzungszeiten braucht es mindestens zwei Prozentpunkte.",
+        "wirkung": "Die beiden Grenzen kommen sich in die Quere."
+      }
+    },
+    {
+      "id": "arbeitsmodus",
+      "vergleich": "text",
+      "stufe": "fehler",
+      "grund": "Massgebend soll der Stromwandler am Netzanschluss sein, damit Batteriestrom im Haus bleibt.",
+      "wirkung": "Ohne diesen Modus ist nicht sichergestellt, dass Batteriestrom im Haus bleibt und das ganze Haus versorgt wird."
+    },
+    {
+      "id": "solarverkauf",
+      "vergleich": "schalter",
+      "stufe": "fehler",
+      "grund": "Solarüberschuss darf verkauft werden.",
+      "wirkung": "Die Einstellung zum Verkauf von Solarstrom weicht von der Vorgabe ab."
+    },
+    {
+      "id": "lastzuerst",
+      "vergleich": "schalter",
+      "stufe": "fehler",
+      "grund": "Das Haus wird vor der Batterie versorgt.",
+      "wirkung": "Die Reihenfolge zwischen Haus und Batterie weicht von der Vorgabe ab."
+    },
+    {
+      "id": "solar.max",
+      "vergleich": "zahl",
+      "stufe": "fehler",
+      "grund": "Einzutragen ist die Modulleistung der direkt angeschlossenen Strings.",
+      "wirkung": "Das Schattenmanagement rechnet mit einer falschen Leistung."
+    },
+    {
+      "id": "nutzungszeiten.soc",
+      "vergleich": "zahl",
+      "stufe": "fehler",
+      "grund": "Die Untergrenze liegt unter der Vorgabe. Der Eigenverbrauch des Wechselrichters kommt aus der Batterie.",
+      "wirkung": "Die Batterie wird tiefer entladen als vorgesehen.",
+      "darueber": {
+        "stufe": "optimierung",
+        "grund": "Die Untergrenze liegt über der Vorgabe, die das ganze Jahr gleich gilt.",
+        "wirkung": "Ein grösserer Teil der Batterie bleibt ungenutzt. Im Winter kann ein höherer Wert gewollt sein."
+      },
+      "abstand": {
+        "grund": "Zwischen der Grenze für schwache Batterie und der Untergrenze der Nutzungszeiten braucht es mindestens zwei Prozentpunkte.",
+        "wirkung": "Die beiden Grenzen kommen sich in die Quere."
+      }
+    },
+    {
+      "id": "nutzungszeiten.netz",
+      "vergleich": "alle-ein",
+      "stufe": "fehler",
+      "grund": "Bei den Nutzungszeiten sind alle Haken bei Grid Charge gesetzt.",
+      "wirkung": "In Zeitfenstern ohne Haken wird nicht aus dem Netz geladen."
+    },
+    {
+      "id": "wochentage",
+      "vergleich": "alle-ein",
+      "stufe": "fehler",
+      "grund": "Alle Wochentage sind angehakt.",
+      "wirkung": "Die Nutzungszeiten wirken nur an den angehakten Tagen."
+    },
+    {
+      "id": "netzcode",
+      "vergleich": "netzcode",
+      "stufe": "sicherheit",
+      "grund": "Für die Schweiz gilt dieser Netzcode. Er passt die übrigen Netzwerte selbst an.",
+      "wirkung": "Die Netzwerte passen nicht zur Vorgabe. Stellt nur der Installateur am Gerät ein, die App ändert nichts."
+    },
+    {
+      "id": "netz.phase",
+      "vergleich": "folge",
+      "stufe": "fehler",
+      "grund": "Die Phasenfolge wird nach der Wahl des Netzcodes am Gerät kontrolliert.",
+      "wirkung": "Die Netzeinstellung weicht von der Vorgabe ab. Stellt nur der Installateur am Gerät ein, die App ändert nichts."
+    },
+    {
+      "id": "netz.spannung",
+      "vergleich": "folge",
+      "stufe": "fehler",
+      "grund": "Die Netzspannung wird nach der Wahl des Netzcodes am Gerät kontrolliert.",
+      "wirkung": "Die Netzeinstellung weicht von der Vorgabe ab. Stellt nur der Installateur am Gerät ein, die App ändert nichts."
+    },
+    {
+      "id": "pf",
+      "vergleich": "zahl",
+      "stufe": "fehler",
+      "grund": "Der feste Leistungsfaktor bleibt unverändert. Der cos φ wird über die Blindleistungsregelung umgesetzt.",
+      "wirkung": "Der Wechselrichter arbeitet nicht mit der vorgesehenen Blindleistung."
+    },
+    {
+      "id": "qu.aktiv",
+      "vergleich": "schalter",
+      "stufe": "fehler",
+      "grund": "Die Vorgabe des Netzbetreibers zum cos φ wird über die Blindleistungsregelung nach Spannung umgesetzt.",
+      "wirkung": "Die Vorgabe zum cos φ wird nicht umgesetzt."
+    },
+    {
+      "id": "qu.q1",
+      "vergleich": "zahl",
+      "stufe": "fehler",
+      "grund": "Der Wert folgt aus dem cos φ, den der Netzbetreiber vorgibt.",
+      "wirkung": "Die Blindleistung entspricht nicht der Vorgabe.",
+      "vorzeichen": {
+        "grund": "Das Vorzeichen ist vertauscht: Q1 ist positiv, Q4 negativ.",
+        "wirkung": "Die Blindleistung wirkt in die falsche Richtung."
+      }
+    },
+    {
+      "id": "qu.q4",
+      "vergleich": "zahl",
+      "stufe": "fehler",
+      "grund": "Der Wert folgt aus dem cos φ, den der Netzbetreiber vorgibt.",
+      "wirkung": "Die Blindleistung entspricht nicht der Vorgabe.",
+      "vorzeichen": {
+        "grund": "Das Vorzeichen ist vertauscht: Q1 ist positiv, Q4 negativ.",
+        "wirkung": "Die Blindleistung wirkt in die falsche Richtung."
+      }
+    },
+    {
+      "id": "signalinsel",
+      "vergleich": "schalter",
+      "stufe": "sicherheit",
+      "grund": "Bei Netzausfall verbindet das Gerät damit den Neutralleiter mit der Erde.",
+      "wirkung": "Im Notstrombetrieb ist der Neutralleiter nicht geerdet. Der Installateur schaltet das am Gerät ein, die App ändert nichts."
+    },
+    {
+      "id": "modbus.adresse",
+      "vergleich": "adresse",
+      "stufe": "optimierung",
+      "grund": "Die Adresse darf nicht 0 sein.",
+      "wirkung": "Werte lassen sich nicht aus der Ferne verstellen."
+    }
+  ]
+}
