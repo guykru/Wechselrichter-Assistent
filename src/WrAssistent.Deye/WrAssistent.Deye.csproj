@@ -7,6 +7,7 @@
   <ItemGroup>
     <EmbeddedResource Include="regeln/deye-regeln.json" LogicalName="deye-regeln.json" />
     <EmbeddedResource Include="regeln/deye-schritte.json" LogicalName="deye-schritte.json" />
+    <EmbeddedResource Include="regeln/deye-pruefung.json" LogicalName="deye-pruefung.json" />
   </ItemGroup>
 
 </Project>
