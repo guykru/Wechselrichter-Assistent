@@ -25,7 +25,7 @@ public sealed class Testumgebung : IDisposable
                 (_, _) => new Platzhalter(), a => a is { Art: Anlagenart.Neu, EinrichtungMoeglich: true });
         }
 
-        Haupt = (HauptModell)Anwendungsstart.Starte(Pfad, Register);
+        Haupt = Starte();
     }
 
     public Ansichtsregister Register { get; }
@@ -58,13 +58,21 @@ public sealed class Testumgebung : IDisposable
         return Haupt.Gewaehlt!;
     }
 
+    // Scheitert der Start, soll der Testlauf den Grund nennen und nicht nur den falschen Typ.
+    private HauptModell Starte() => Anwendungsstart.Starte(Pfad, Register) switch
+    {
+        HauptModell haupt => haupt,
+        StartfehlerModell fehler => throw new InvalidOperationException($"{fehler.Titel}: {fehler.Einzelheiten}"),
+        var anderes => throw new InvalidOperationException($"Unerwartet: {anderes}"),
+    };
+
     // Wie ein Neustart der App auf derselben Datenbank.
     public void StarteNeu()
     {
         Fenster?.Close();
         Fenster = null;
         Haupt.Dispose();
-        Haupt = (HauptModell)Anwendungsstart.Starte(Pfad, Register);
+        Haupt = Starte();
     }
 
     public Window Zeige(double breite = 1360, double hoehe = 900)
