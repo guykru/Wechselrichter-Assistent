@@ -75,7 +75,7 @@ Der Bau beginnt erst, wenn alle vier erfüllt sind:
 
 | Was | Grund |
 | --- | --- |
-| lastzuerst, Register 141 | Quellen widersprechen sich: P nennt 3 für Load First, S nennt 1. Der Rohwert im Testbericht klärt es |
+| lastzuerst, Register 141 | Quellen widersprechen sich: P nennt 3 für Load First, S nennt 1. Der Rohwert im Testbericht zeigt, welche Schreibweise das Gerät verwendet |
 | arbeitsmodus, Register 142 | Bestimmt, ob und wie eingespeist wird. Was beim Umschalten im laufenden Betrieb geschieht, ist nicht belegt |
 | batterie.typ, Register 98 | Hängt mit Register 111 zusammen, Umschalten löste an einem Gerät die Meldung F13 aus ([Bericht](https://github.com/Developer089/deye-modbus-ha/issues/7)) |
 | Alle Register bei Hochvolt | Beim SUN-50K-SG01HP3 enthalten 166 bis 171 zwei Werte je Register, und ein bestätigter Befehl auf 132 blieb ohne Wirkung ([Bericht](https://github.com/davidrapan/ha-solarman/issues/1202)) |
@@ -211,6 +211,7 @@ class Schreibplan(Schreibkarte karte, IReadOnlyList<Modell> modelle, bool testve
 - [ ] Test `Grenzen`: lv-15 mit 280 A ist `Schreibbar`, 281 A und −1 sind `Gesperrt`.
 - [ ] Test `Abstand_stimmt_auch_dazwischen`: Gerät 117 = 20, 166 bis 171 = 30, Ziel 10 und 12. Zuerst ist nur 117 schreibbar, die Nutzungszeiten sind `Gesperrt` mit «Zuerst Batterie schwach ändern». Gerät 5 und 8, Ziel 10 und 12: umgekehrt.
 - [ ] Test `Rueckweg`: 146 von 255 zurück auf 62 geht, obwohl nur 255 neu geschrieben wird. 172 mit Bit 5, inzwischen am Display gesetzt, behält dieses Bit. Ohne Freigabe `Gesperrt`.
+- [ ] Test `Nur_bestaetigte_Leseregister`: Jede Id einer Modellfreigabe ist in der Lesekarte für dieses Modell «bestätigt» (`Registereintrag.Bestaetigung(modellId)`).
 - [ ] Test `Gleicher_Wert`: `SchonRichtig`, wird nicht angeboten.
 - [ ] Rot, umsetzen, grün, Commit.
 
