@@ -13,7 +13,11 @@ public class AbhaengigkeitTests
         "WrAssistent.Protokoll",
         "WrAssistent.App",
         "WrAssistent.DeyeLesen",
+        SchreibProjekt,
     ];
+
+    // Einziges Projekt, das Schreibbefehle baut.
+    private const string SchreibProjekt = "WrAssistent.DeyeSchreiben";
 
     // Einziges Projekt mit Netzwerkcode. Dass es nur liest, prüft Verbindung_kann_nur_lesen.
     private const string NetzwerkProjekt = "WrAssistent.Verbindung";
@@ -55,6 +59,15 @@ public class AbhaengigkeitTests
 
         Assert.Empty(verstoesse);
     }
+
+#if !SCHREIBTEST
+    // Das normale Setup enthält keinen Code, der auf ein Gerät schreiben kann. Kern.Tests sieht DeyeSchreiben nur
+    // direkt, nicht über die App.
+    [Fact]
+    public void Normale_App_kann_nicht_schreiben() =>
+        Assert.All(EigeneAssemblies.Except([SchreibProjekt]).Append(NetzwerkProjekt),
+            eigene => Assert.DoesNotContain(SchreibProjekt, Verweise(eigene)));
+#endif
 
     // Ordner unter src/ mit einer Projektdatei, gesucht ab dem Ordner der Projektmappe.
     private static List<string> Projektordner()
