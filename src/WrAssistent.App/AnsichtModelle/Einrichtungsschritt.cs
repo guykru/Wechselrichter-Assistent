@@ -20,7 +20,7 @@ public sealed partial class Einrichtungsschritt : ObservableObject
     /// <param name="geaendert">Wann die Anlage zuletzt geändert wurde.</param>
     public Einrichtungsschritt(Schritt schritt, int anzahl, Sollwertsatz satz, IReadOnlyList<Istwert> istwerte,
         IReadOnlyList<Entscheidung> entscheidungen, int hoechstensA, bool erledigt, bool nachpruefen,
-        DateTimeOffset geaendert, Fotoliste fotos)
+        DateTimeOffset geaendert, IReadOnlyDictionary<string, Vorgabe> vorgaben, Fotoliste fotos)
     {
         _schritt = schritt;
         Nachpruefen = nachpruefen;
@@ -28,7 +28,7 @@ public sealed partial class Einrichtungsschritt : ObservableObject
         var ist = istwerte.ToDictionary(i => i.SollwertId);
         Felder = [.. schritt.Felder.Select(f => new Feldeingabe(f, satz.Werte.FirstOrDefault(w => w.Id == f.SollwertId),
             ist.GetValueOrDefault(f.SollwertId), entscheidungen.FirstOrDefault(e => e.SollwertId == f.SollwertId),
-            hoechstensA, IstVeraltet(ist.GetValueOrDefault(f.SollwertId))))];
+            hoechstensA, IstVeraltet(ist.GetValueOrDefault(f.SollwertId)), vorgaben.GetValueOrDefault(f.SollwertId)))];
         OffeneFelder = [.. Felder.Where(f => f.IstOffen)];
 
         Kopf = $"Schritt {schritt.Nr} von {anzahl}";
@@ -75,8 +75,14 @@ public sealed partial class Einrichtungsschritt : ObservableObject
 
     public bool HatOffene => OffeneFelder.Count > 0;
 
-    public string OffeneFrage => (OffeneFelder.Count == 1 ? "Dieser Sollwert ist" : "Diese Sollwerte sind")
-        + " noch offen. Was hast du eingestellt?";
+    public string OffeneFrage => !OffeneFelder.Any(f => Vorgabewerte.Passt(f.Soll))
+            ? (OffeneFelder.Count == 1 ? "Dieser Sollwert ist" : "Diese Sollwerte sind") + " noch offen. Was hast du eingestellt?"
+        : OffeneFelder.Count == 1
+            ? "Welchen Wert stellst du ein? Für diese Kombination hat die App keinen bestätigten Wert aus der Anleitung."
+        : "Welche Werte stellst du ein? Für diese Kombination hat die App keine bestätigten Werte aus der Anleitung.";
+
+    /// <summary>Kündigt an, dass die App sich die Werte merkt.</summary>
+    public bool MerktWerte => OffeneFelder.Any(f => Vorgabewerte.Passt(f.Soll));
 
     /// <summary>Bestätigt, aber seither haben sich die Sollwerte geändert.</summary>
     public bool Nachpruefen { get; }

@@ -19,12 +19,18 @@ public sealed partial class SollwertZeile : ObservableObject
     // Der zuletzt übernommene Text.
     private string _uebernommen;
 
+    /// <param name="alt">Der Istwert ist für andere Eckdaten getippt. Dann steht er nur daneben.</param>
     /// <param name="speichere">Bekommt Sollwert-Id und Zahl, liefert eine Fehlermeldung oder null.</param>
-    public SollwertZeile(Sollwertinhalt inhalt, Istwert? ist, int hoechstensA, Func<string, string, string?> speichere)
+    public SollwertZeile(Sollwertinhalt inhalt, Istwert? ist, int hoechstensA, bool alt, Func<string, string, string?> speichere)
     {
         Inhalt = inhalt;
         HoechstensA = hoechstensA;
         _speichere = speichere;
+        AlterWert = alt && ist is not null
+            ? $"Mit anderen Eckdaten gespeichert: {Anzeige.Wert(ist.Wert, Einheit.Length > 0 ? Einheit : null)}. Prüfe ihn und tippe ihn neu ein."
+            : "";
+        IstAlt = AlterWert.Length > 0;
+        ist = alt ? null : ist;
         _gespeichert = ist?.Wert;
         Eingabe = _uebernommen = ist?.Wert ?? "";
         Zustand = ist is null ? "" : $"Gespeichert am {ist.Zeit.ToLocalTime():dd.MM.yyyy, HH:mm}";
@@ -50,6 +56,12 @@ public sealed partial class SollwertZeile : ObservableObject
     public string Einheit => Inhalt.Offen?.Einheit ?? "";
 
     public string EingabeName => $"{Feld}, eingestellter Wert" + (Einheit.Length > 0 ? $" in {Einheit}" : "");
+
+    /// <summary>Was für andere Eckdaten gespeichert ist, leer wenn nichts.</summary>
+    public string AlterWert { get; }
+
+    [ObservableProperty]
+    public partial bool IstAlt { get; private set; }
 
     [ObservableProperty]
     public partial string Eingabe { get; set; }
@@ -96,6 +108,7 @@ public sealed partial class SollwertZeile : ObservableObject
             if (fehler is null)
             {
                 _gespeichert = zahl;
+                IstAlt = false;
             }
             else
             {

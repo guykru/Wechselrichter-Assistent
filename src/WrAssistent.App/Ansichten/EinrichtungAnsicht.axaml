@@ -147,6 +147,11 @@
                       <TextBox Text="{Binding Eingabe}" MaxLength="60"
                                Classes.ungueltig="{Binding Fehler, Converter={x:Static ObjectConverters.IsNotNull}}"
                                AutomationProperties.Name="{Binding Beschriftung, StringFormat='{}{0}, eingestellter Wert'}" />
+                      <FlexPanel Wrap="Wrap" ColumnSpacing="16" AlignItems="Center" IsVisible="{Binding ZeigtVorgabe}">
+                        <TextBlock Classes="text" Text="{Binding VorgabeText}" />
+                        <Button Classes="link" Content="Übernehmen" Command="{Binding UebernimmVorgabeCommand}"
+                                AutomationProperties.Name="{Binding VorgabeName}" />
+                      </FlexPanel>
                       <TextBlock Classes="text klein" Text="{Binding OffenerHinweis}"
                                  IsVisible="{Binding OffenerHinweis, Converter={x:Static ObjectConverters.IsNotNull}}" />
                       <TextBlock Classes="fehler" Text="{Binding Fehler}" AutomationProperties.LiveSetting="Polite"
@@ -155,6 +160,8 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <TextBlock Classes="text klein" IsVisible="{Binding MerktWerte}"
+                         Text="Nach dem Bestätigen merkt sich die App die Werte und schlägt sie bei der nächsten gleichen Anlage vor." />
               <TextBlock Classes="text klein" Text="Ohne Wert geht es mit «Später» weiter. Im Protokoll steht er dann als offen." />
             </StackPanel>
           </Border>
