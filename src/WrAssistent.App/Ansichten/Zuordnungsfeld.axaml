@@ -13,7 +13,7 @@
                   PlaceholderText="Kunde wählen" IsVisible="{Binding HatKunden}" AutomationProperties.Name="{Binding Frage}">
           <ComboBox.ItemTemplate>
             <DataTemplate x:DataType="d:Kunde">
-              <TextBlock Text="{Binding Name}" />
+              <TextBlock><Run Text="{Binding Name, Mode=OneWay}" /><Run FontWeight="Normal" Text="{Binding Zusatz, StringFormat='  {0}', Mode=OneWay}" /></TextBlock>
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>

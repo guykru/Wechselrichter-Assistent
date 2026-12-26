@@ -50,7 +50,7 @@ public sealed partial class KundeModell : ObservableObject, IUngespeichert, IMit
             .. haupt.Anlagen.Where(z => z.Kunde?.Id == _gespeichert.Id)
                 .Select(z => new Kundenanlage(z, new Zuordnung(haupt, z))),
         ];
-        BesuchAnlagen = [new Kundenwahl(null, "Keine bestimmte"), .. Anlagen.Select(a => new Kundenwahl(a.Zeile.Anlage.Id, a.Zeile.Name))];
+        BesuchAnlagen = [new Kundenwahl(null, "Keine bestimmte"), .. Anlagen.Select(a => new Kundenwahl(a.Zeile.Anlage.Id, a.Zeile.Name, a.Zeile.Ort))];
         Arten =
         [
             new NavigationsEintrag("alles", "Alles", ZeigeArt) { IstAktiv = true },
@@ -150,6 +150,7 @@ public sealed partial class KundeModell : ObservableObject, IUngespeichert, IMit
 
     public string? Ungespeichert =>
         Fehler is not null ? "Die letzte Änderung am Kontakt liess sich nicht speichern."
+        : NameFehler is not null && IstGespeichert ? $"Der Name fehlt. Gespeichert bleibt «{_gespeichert.Name}»."
         : NameFehler is not null || (!IstGespeichert && HatEingaben) ? "Der Name fehlt. Ohne Namen ist der Kunde nicht gespeichert."
         : _getippt ? "Die letzte Eingabe ist noch nicht gespeichert."
         : NotiertBesuch && !string.IsNullOrWhiteSpace(BesuchText) ? "Der Besuch ist noch nicht gespeichert."
@@ -265,8 +266,7 @@ public sealed partial class KundeModell : ObservableObject, IUngespeichert, IMit
     private void Loesche() => _haupt.Frage($"«{_gespeichert.Name}» löschen?",
         (Anlagen.Count == 0 ? "Kontakt und Verlauf werden gelöscht."
             : $"Kontakt und {Kundengruppe.Anzahl(Anlagen.Count)} mit Einstellungen, Fotos und Verlauf werden gelöscht.")
-        + " Das lässt sich nicht rückgängig machen. In älteren Backups, in Kopien unter «Datenschutz» und in weitergegebenen "
-        + "PDF bleiben die Daten.",
+        + " Das lässt sich nicht rückgängig machen. " + HauptModell.BleibtNochStehen,
         "Kunde löschen", () => _haupt.LoescheKunde(_gespeichert));
 
     [RelayCommand]
@@ -357,13 +357,16 @@ public sealed partial class KundeModell : ObservableObject, IUngespeichert, IMit
         }
     }
 
-    private void FrageLoeschen(Verlaufseintrag eintrag) => _haupt.Frage("Besuch löschen?",
-        "Die Notiz lässt sich danach nicht zurückholen.", "Besuch löschen", () =>
+    private void FrageLoeschen(Verlaufseintrag eintrag) => _haupt.Frage(
+        eintrag.Art == Verlaufsart.Besuch ? "Besuch löschen?" : $"{Verlaufszeile.Name(eintrag.Art)} löschen?",
+        eintrag.Art == Verlaufsart.Besuch ? "Die Notiz lässt sich danach nicht zurückholen."
+            : "Das PDF verschwindet aus der App. Die Anlage und ihre Werte bleiben. " + HauptModell.BleibtNochStehen,
+        eintrag.Art == Verlaufsart.Besuch ? "Besuch löschen" : "PDF löschen", () =>
         {
             try
             {
                 _dienste.Verlauf.Loesche(eintrag.Id);
-                Verlaufsfehler = null;
+                Verlaufsfehler = _pdf.Raeume() ? null : Pdfansicht.NochOffen;
                 LiesVerlauf();
             }
             catch (Exception e) when (HauptModell.IstSpeicherfehler(e))

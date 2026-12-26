@@ -19,6 +19,10 @@ public sealed record StartfehlerModell(string Titel, string Text, string Einzelh
             _ when DatenbankUnlesbar.Trifft(e) => ("Die Daten lassen sich nicht lesen",
                 "Die Datei ist beschädigt oder gehört nicht zu dieser App. Die App hat nichts verändert. " +
                 "Hast du ein Backup, stelle es wieder her. Lösche die Datei nicht, vielleicht lassen sich Daten daraus retten."),
+            UmstellungFehler u => ("Deine Daten sind noch im alten Stand",
+                "Die neue Version konnte sie nicht umstellen. Deine Daten sind unverändert. Meist fehlt Platz: Mach auf der " +
+                "Festplatte etwas frei und versuche es noch einmal. Hilft das nicht, installiere wieder die vorherige Version." +
+                (u.Kopie is { } kopie ? $" Eine Kopie von vorher liegt in «{kopie}»." : "")),
             DatenbankOhneWal => ("Die Daten liegen am falschen Ort",
                 "Der Ordner mit den Daten muss auf einem lokalen Laufwerk liegen, nicht auf einem Netzlaufwerk."),
             WiederherstellungFehler => ("Das Wiederherstellen ist noch nicht abgeschlossen", e.Message),

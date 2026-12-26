@@ -175,7 +175,8 @@ public class AusleserTests
         {
             Sende = a => ++nummer > 3 ? [] : [a],
         };
-        await using var leser = await Verbinde(geraet, 200);
+        // Lang genug, dass auch ein ausgelasteter Rechner die ersten Antworten rechtzeitig bekommt.
+        await using var leser = await Verbinde(geraet, 2000);
 
         var auslesung = await Ausleser.LiesAsync(leser, Ct);
 

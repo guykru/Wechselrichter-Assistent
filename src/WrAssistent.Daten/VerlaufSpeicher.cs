@@ -47,14 +47,15 @@ public class VerlaufSpeicher(Datenbank db)
         t.Wert("SELECT pdf FROM verlauf WHERE id = $id", ("$id", Text(id)))) as byte[];
 
     public void Loesche(Guid id) =>
-        db.Transaktion(t => t.Fuehre("DELETE FROM verlauf WHERE id = $id", ("$id", Text(id))));
+        db.Loesche(t => t.Fuehre("DELETE FROM verlauf WHERE id = $id", ("$id", Text(id))));
 
     private void Speichere(Action<SqliteTransaction> arbeit)
     {
         const int Fremdschluessel = 787; // SQLITE_CONSTRAINT_FOREIGNKEY
         try
         {
-            db.Transaktion(t =>
+            // Ein neues Protokoll ersetzt oft ein altes.
+            db.Loesche(t =>
             {
                 arbeit(t);
                 return true;

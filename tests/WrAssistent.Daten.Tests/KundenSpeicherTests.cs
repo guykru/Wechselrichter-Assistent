@@ -125,6 +125,61 @@ public sealed class KundenSpeicherTests : IDisposable
     }
 
     [Fact]
+    public void Neue_Anlage_mit_neuem_Kunden_entsteht_ganz_oder_gar_nicht()
+    {
+        var neuer = new Kunde(Guid.NewGuid(), "Familie Beispiel", "", "", "", "");
+        var anlage = Anlage() with { Id = Guid.NewGuid(), Name = "Neu" };
+
+        Assert.Throws<KundeUnbekannt>(() => _kunden.LegeAn(anlage, neuer, Guid.NewGuid()));
+        Assert.Throws<AnlageUnbekannt>(() => _kunden.OrdneZu(Guid.NewGuid(), neuer.Id, neuer));
+        Assert.Empty(_kunden.Alle());
+        Assert.Single(_anlagen.Alle());
+
+        _kunden.LegeAn(anlage, neuer, neuer.Id);
+
+        Assert.Equal(neuer.Id, _kunden.Zuordnung()[anlage.Id]);
+        Assert.Contains(anlage, _anlagen.Alle());
+    }
+
+    // Gelöschte Zeilen blieben sonst als lesbare Bytes in der Datei, im WAL und in jedem neuen Backup.
+    [Theory]
+    [InlineData("kunde")]
+    [InlineData("anlage")]
+    [InlineData("protokoll")]
+    [InlineData("ersetzt")]
+    public void Geloeschtes_steht_nirgends_mehr(string was)
+    {
+        var kunde = Kunde("Geheimname Beispiel");
+        var anlage = Anlage(kunde, "Geheimname Haus");
+        var pdf = new byte[60_000];
+        for (var i = 0; i + 16 < pdf.Length; i += 16)
+            "Geheimname PDF  "u8.CopyTo(pdf.AsSpan(i));
+        var id = Guid.NewGuid();
+        _verlauf.SpeichereProtokoll(new Verlaufseintrag(id, null, anlage.Id, Verlaufsart.Pruefbericht, Zeit, "", "p.pdf"), pdf);
+        Assert.True(Steht("Geheimname PDF"));
+
+        switch (was)
+        {
+            case "kunde": _kunden.Loesche(kunde.Id); break;
+            case "anlage": _anlagen.Loesche(anlage.Id); break;
+            case "protokoll": _verlauf.Loesche(id); break;
+            default: Protokoll(anlage.Id, Zeit, Verlaufsart.Pruefbericht); break;
+        }
+
+        Assert.False(Steht("Geheimname PDF"));
+        Assert.Equal(was is not ("kunde" or "anlage"), Steht("Geheimname Haus"));
+        Assert.Equal(was != "kunde", Steht("Geheimname Beispiel"));
+        var kopie = _ordner.Datei("kopie.db");
+        _db.Schnappschuss(kopie);
+        Assert.False(Enthaelt(kopie, "Geheimname PDF"));
+    }
+
+    private bool Steht(string text) => new[] { "", "-wal" }.Any(e => Enthaelt(_ordner.Datei() + e, text));
+
+    private static bool Enthaelt(string pfad, string text) => File.Exists(pfad)
+        && Testordner.Lies(pfad).AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes(text)) >= 0;
+
+    [Fact]
     public void Verlauf_steht_mit_dem_Neusten_zuerst()
     {
         var kunde = Kunde();

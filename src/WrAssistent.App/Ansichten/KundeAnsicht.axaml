@@ -102,7 +102,8 @@
                                 AutomationProperties.Name="{Binding Zeile.WeiterName}" />
                       </StackPanel>
                     </FlexPanel>
-                    <a:Fortschrittszellen DataContext="{Binding Zeile.Fortschritt}" Height="34" Abstand="6" AufNacht="True" />
+                    <a:Fortschrittszellen DataContext="{Binding Zeile.Fortschritt}" Height="34" Abstand="6" AufNacht="True"
+                                          IsVisible="{Binding $parent[Border].((m:Kundenanlage)DataContext).Zeile.ZeigtFortschritt}" />
                     <Button Classes="link auf-nacht" Content="Anderer Kunde" Command="{Binding Zuordnung.UmschaltenCommand}"
                             AutomationProperties.Name="{Binding Zuordnung.KnopfName}" />
                     <a:Zuordnungsfeld DataContext="{Binding Zuordnung}" />
@@ -135,7 +136,7 @@
                               AutomationProperties.Name="Anlage">
                       <ComboBox.ItemTemplate>
                         <DataTemplate x:DataType="m:Kundenwahl">
-                          <TextBlock Text="{Binding Name}" />
+                          <TextBlock><Run Text="{Binding Name, Mode=OneWay}" /><Run FontWeight="Normal" Text="{Binding Zusatz, StringFormat='  {0}', Mode=OneWay}" /></TextBlock>
                         </DataTemplate>
                       </ComboBox.ItemTemplate>
                     </ComboBox>
@@ -177,8 +178,7 @@
                       <TextBlock Classes="feld" Text="{Binding Datum}" />
                       <StackPanel Grid.Column="1" Spacing="2">
                         <TextBlock Classes="text">
-                          <Run FontWeight="Bold" Text="{Binding Titel, Mode=OneWay}" />
-                          <Run Foreground="{StaticResource TinteNeben}" Text="{Binding Anlage, Mode=OneWay}" />
+                          <Run FontWeight="Bold" Text="{Binding Titel, Mode=OneWay}" /><Run Foreground="{StaticResource TinteNeben}" Text="{Binding AnlageText, Mode=OneWay}" />
                         </TextBlock>
                         <TextBlock Classes="text" Text="{Binding Text}" IsVisible="{Binding HatText}" />
                         <ItemsControl ItemsSource="{Binding Fotos}" IsVisible="{Binding HatFotos}" Margin="0,8,0,0">
@@ -205,12 +205,12 @@
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
                       </StackPanel>
-                      <Panel Grid.Column="2">
+                      <StackPanel Grid.Column="2">
                         <Button Classes="link" Content="PDF öffnen" Command="{Binding OeffnePdf}" IsVisible="{Binding HatPdf}"
                                 AutomationProperties.Name="{Binding PdfName}" />
                         <Button Classes="link gefahr" Content="Löschen" Command="{Binding Loesche}"
-                                IsVisible="{Binding LaesstSichLoeschen}" AutomationProperties.Name="Besuch löschen" />
-                      </Panel>
+                                IsVisible="{Binding LaesstSichLoeschen}" AutomationProperties.Name="{Binding LoeschenName}" />
+                      </StackPanel>
                     </Grid>
                   </Border>
                 </DataTemplate>

@@ -20,7 +20,7 @@
                       AutomationProperties.Name="Kunde">
               <ComboBox.ItemTemplate>
                 <DataTemplate x:DataType="m:Kundenwahl">
-                  <TextBlock Text="{Binding Name}" />
+                  <TextBlock><Run Text="{Binding Name, Mode=OneWay}" /><Run FontWeight="Normal" Text="{Binding Zusatz, StringFormat='  {0}', Mode=OneWay}" /></TextBlock>
                 </DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>

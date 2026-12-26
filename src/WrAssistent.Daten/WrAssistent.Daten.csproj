@@ -15,6 +15,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Migrationen/*.sql" LogicalName="Migrationen/%(Filename).sql" />
     <InternalsVisibleTo Include="WrAssistent.Daten.Tests" />
+    <InternalsVisibleTo Include="WrAssistent.App.Tests" />
   </ItemGroup>
 
 </Project>

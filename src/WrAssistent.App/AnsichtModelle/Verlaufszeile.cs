@@ -28,22 +28,28 @@ public sealed record Verlaufszeile(DateTimeOffset? Zeit, string Titel, string An
 
     public bool LaesstSichLoeschen => Loesche is not null;
 
+    public string AnlageText => Anlage.Length > 0 ? $", {Anlage}" : "";
+
+    public string LoeschenName => $"{Titel} vom {Datum} löschen";
+
     public string PdfName => $"{Titel} vom {Datum} öffnen";
+
+    public static string Name(Verlaufsart art) => art switch
+    {
+        Verlaufsart.Einstellprotokoll => "Einstellprotokoll",
+        Verlaufsart.Pruefbericht => "Prüfbericht",
+        _ => "Besuch",
+    };
 
     /// <summary>Der ganze Verlauf eines Kunden, das Neuste zuerst.</summary>
     public static IReadOnlyList<Verlaufszeile> Baue(Dienste dienste, Guid kundeId, IReadOnlyList<Anlagenzeile> anlagen,
         Func<Verlaufseintrag, Task> oeffnePdf, Action<Verlaufseintrag> loesche)
     {
         var namen = anlagen.ToDictionary(z => z.Anlage.Id, z => z.Name);
-        var zeilen = dienste.Verlauf.Kunde(kundeId).Select(e => new Verlaufszeile(e.Zeit, e.Art switch
-            {
-                Verlaufsart.Einstellprotokoll => "Einstellprotokoll",
-                Verlaufsart.Pruefbericht => "Prüfbericht",
-                _ => "Besuch",
-            }, e.AnlageId is { } id ? namen.GetValueOrDefault(id, "") : "", e.Text)
+        var zeilen = dienste.Verlauf.Kunde(kundeId).Select(e => new Verlaufszeile(e.Zeit, Name(e.Art), e.AnlageId is { } id ? namen.GetValueOrDefault(id, "") : "", e.Text)
             {
                 OeffnePdf = e.Art == Verlaufsart.Besuch ? null : new AsyncRelayCommand(() => oeffnePdf(e)),
-                Loesche = e.Art == Verlaufsart.Besuch ? new RelayCommand(() => loesche(e)) : null,
+                Loesche = new RelayCommand(() => loesche(e)),
             }).ToList();
         foreach (var anlage in anlagen)
         {

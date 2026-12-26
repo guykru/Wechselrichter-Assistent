@@ -7,7 +7,8 @@ using WrAssistent.Kern;
 namespace WrAssistent.App.AnsichtModelle;
 
 /// <summary>Ein Eintrag der Kundenauswahl. Ohne Id ist es «Neuer Kunde».</summary>
-public sealed record Kundenwahl(Guid? Id, string Name);
+/// <param name="Zusatz">Unterscheidet gleiche Namen.</param>
+public sealed record Kundenwahl(Guid? Id, string Name, string Zusatz = "");
 
 /// <summary>Womit eine neue Anlage beginnt: leer oder mit den Eckdaten einer anderen.</summary>
 public sealed partial class Vorlage(Anlagenzeile? anlage, Action<Vorlage> gewaehlt) : ObservableObject
@@ -51,6 +52,7 @@ public sealed partial class NeueAnlageModell : ObservableObject, IUngespeichert
     private readonly Anlagenart _art;
     private readonly Guid? _herkunft;
     private readonly Guid _neueKundenId = Guid.NewGuid();
+    private readonly Guid _neueId = Guid.NewGuid();
     private bool _zeigtAlle;
     private bool _verlaesst;
 
@@ -60,7 +62,7 @@ public sealed partial class NeueAnlageModell : ObservableObject, IUngespeichert
         _haupt = haupt;
         _art = art;
         _herkunft = fuer;
-        Kunden = [new Kundenwahl(null, "Neuer Kunde"), .. haupt.Kunden.Select(k => new Kundenwahl(k.Id, k.Name))];
+        Kunden = [new Kundenwahl(null, "Neuer Kunde"), .. haupt.Kunden.Select(k => new Kundenwahl(k.Id, k.Name, k.Zusatz))];
         // Ohne Vorauswahl, wo es etwas zu wählen gibt: Die Anlage landete sonst unbemerkt beim falschen Kunden.
         Kunde = fuer is not null ? Kunden.FirstOrDefault(k => k.Id == fuer) : Kunden.Count == 1 ? Kunden[0] : null;
         BaueVorlagen();
@@ -183,9 +185,9 @@ public sealed partial class NeueAnlageModell : ObservableObject, IUngespeichert
         }
 
         // Ohne Vorlage auch ohne Vorauswahl: Bliebe sie unbemerkt stehen, wären die Sollwerte falsch.
-        var anlage = new Anlage(Guid.NewGuid(), string.IsNullOrWhiteSpace(Name) ? NameVorschlag : Name.Trim(), Ort.Trim(),
+        var anlage = new Anlage(_neueId, string.IsNullOrWhiteSpace(Name) ? NameVorschlag : Name.Trim(), Ort.Trim(),
             _art, Von?.Anlage.Eckdaten ?? Auswahl.Leer, "", "", "", _haupt.Dienste.Jetzt);
-        // Immer dieselbe Id: Scheitert das Speichern der Anlage, legt der zweite Versuch keinen zweiten Kunden an.
+        // Immer dieselben Ids: Ein zweiter Versuch legt nichts doppelt an.
         var neuer = IstNeuerKunde ? new Kunde(_neueKundenId, NeuerName.Trim(), "", "", "", "") : null;
         var pruefen = Uebernommen.Where(u => u.Pruefen).Select(u => u.Name == "Solarmodule" ? u.Name : "cos φ").ToList();
         Fehler = null;

@@ -65,6 +65,16 @@ Den neuen Installer starten, gleich wie beim ersten Mal. Vorher nichts deinstall
 
 Ab der Version mit Kunden stehen die bisherigen Anlagen auf der Startseite unter «Noch ohne Kunde». Mit «Kunde zuordnen» gibst du jeder ihren Kunden, das eilt nicht. Bevor die App die Daten umstellt, legt sie im Datenordner unter `vor-umstellung` eine Kopie der Datenbank an. Diese Kopie ist nicht mit einem Passwort geschützt. Läuft alles, löschst du sie unter «Datenschutz».
 
+Meldet die App nach dem Update «Deine Daten sind noch im alten Stand», ist nichts verloren. Schaffe Platz auf der Festplatte und starte sie nochmals. Geht es weiterhin nicht, installiere die vorherige Version, sie öffnet die unveränderten Daten.
+
+Die Kopie brauchst du nur, wenn du nach einem gelungenen Update zur vorherigen Version zurückwillst. Was du seither eingegeben hast, fehlt dann:
+
+1. Zuerst ein Backup machen, dann die App schliessen.
+2. In `%LOCALAPPDATA%\Wechselrichter-Assistent` die Datei `daten.db` in `daten-neu.db` umbenennen. Liegen `daten.db-wal` und `daten.db-shm` daneben, läuft die App noch.
+3. Aus `vor-umstellung` die Datei `stand-….db` mit dem neusten Datum in den Datenordner kopieren und in `daten.db` umbenennen. Die Fotos bleiben, wo sie sind.
+4. Die vorherige Version installieren und prüfen, ob alles da ist.
+5. `daten-neu.db` löschen, sobald du sie nicht mehr brauchst. Sie hat kein Passwort.
+
 Schliesse die App vorher selbst. Ist sie noch offen, schliesst der Installer sie, und eine angefangene, noch nicht bestätigte Eingabe geht verloren.
 
 Installiere keine ältere Version über eine neuere. Kennt sie die Daten nicht, öffnet sie sie nicht, verändert aber auch nichts. Dann die neue Version wieder installieren.

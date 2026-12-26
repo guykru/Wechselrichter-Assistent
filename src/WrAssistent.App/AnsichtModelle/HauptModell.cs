@@ -191,16 +191,10 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
         () => ZeigeSeite(() => new NeueAnlageModell(this, Anlagenart.Bestand, null)));
 
     /// <summary>Speichert die Anlage bei ihrem Kunden und öffnet sie. Fehler gehen an die Seite zurück.</summary>
-    /// <param name="neuer">Ein neuer Kunde, der zuerst gespeichert wird.</param>
+    /// <param name="neuer">Ein neuer Kunde, der dabei entsteht.</param>
     internal void LegeAn(Anlage anlage, Kunde? neuer, Guid kundeId, string? hinweis)
     {
-        if (neuer is not null)
-        {
-            Dienste.Kunden.Speichere(neuer);
-        }
-
-        Dienste.Anlagen.Speichere(anlage);
-        Dienste.Kunden.OrdneZu(anlage.Id, kundeId);
+        Dienste.Kunden.LegeAn(anlage, neuer, kundeId);
         ZeigeAnlage(anlage.Id, ReiterId.Anlage);
         if (hinweis is not null)
         {
@@ -211,12 +205,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     /// <summary>Gibt der Anlage einen Kunden. Ein neuer entsteht dabei, und seine Seite geht zum Ergänzen auf.</summary>
     internal void OrdneZu(Anlage anlage, Kunde kunde, bool istNeu = false) => Versuche(() =>
     {
-        if (istNeu)
-        {
-            Dienste.Kunden.Speichere(kunde);
-        }
-
-        Dienste.Kunden.OrdneZu(anlage.Id, kunde.Id);
+        Dienste.Kunden.OrdneZu(anlage.Id, kunde.Id, istNeu ? kunde : null);
         if (istNeu)
         {
             ZeigeKunde(kunde.Id, bearbeiten: true);
@@ -232,14 +221,17 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     /// <summary>Löscht den Kunden samt Anlagen, Fotos und Verlauf. Die Rückfrage kommt vorher.</summary>
     internal void LoescheKunde(Kunde kunde) => Versuche(() =>
     {
-        var anlagen = Dienste.Kunden.Zuordnung().Where(z => z.Value == kunde.Id).Select(z => z.Key).ToList();
-        var reste = anlagen.Select(LoescheFotos).OfType<string>().ToList();
-        Dienste.Kunden.Loesche(kunde.Id);
-        anlagen.ForEach(Vergiss);
-        ZeigeBereich(BereichId.Anlagen);
-        if (reste.Count > 0)
+        var (anlagen, fotos) = Dienste.Kunden.Loesche(kunde.Id);
+        var rest = LoescheDateien(fotos);
+        foreach (var anlage in anlagen)
         {
-            Meldung = string.Join(" ", reste);
+            Vergiss(anlage);
+        }
+
+        ZeigeBereich(BereichId.Anlagen);
+        if (rest is not null)
+        {
+            Meldung = rest;
         }
         else
         {
@@ -257,10 +249,14 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
             },
             () => Rueckfrage = null);
 
+    /// <summary>Was ein Löschen nicht erreicht, für die Rückfragen.</summary>
+    internal const string BleibtNochStehen =
+        "In älteren Backups, in Kopien unter «Datenschutz» und in weitergegebenen PDF bleiben die Daten.";
+
     public void FrageLoeschen(AnlageModell anlage) => Frage(
         $"«{anlage.Name}» löschen?",
         "Eckdaten, Fortschritt, abgetippte Werte, Fotos und Verlauf dieser Anlage werden gelöscht. " +
-        "Das lässt sich nicht rückgängig machen.",
+        "Das lässt sich nicht rückgängig machen. " + BleibtNochStehen,
         "Anlage löschen", () => Loesche(anlage.Id));
 
     /// <summary>Ruft das <see cref="AnlageModell"/> nach jeder Änderung auf.</summary>
@@ -286,25 +282,27 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
 
     private void Loesche(Guid id) => Versuche(() =>
     {
-        var rest = LoescheFotos(id);
-        Dienste.Anlagen.Loesche(id);
+        var rest = LoescheDateien(Dienste.Anlagen.Loesche(id));
         Vergiss(id);
         ZeigeBereich(BereichId.Anlagen);
         Meldung = rest;
     });
 
-    private string? LoescheFotos(Guid anlageId)
+    // Die Datenbank kommt zuerst: Scheitert sie, sind noch alle Fotos da. Was von den Dateien bleibt, nennt der Text.
+    private string? LoescheDateien(IReadOnlyList<string> fotos)
     {
+        string? rest = null;
         try
         {
-            Dienste.Fotos.LoescheAlle(anlageId);
-            return null;
+            Dienste.Fotos.LoescheDateien(fotos);
         }
         catch (FotoFehler e)
         {
-            // Die Einträge sind weg, nur Dateien blieben liegen. Der Text nennt sie.
-            return e.Message;
+            rest = e.Message;
         }
+
+        return new Pdfansicht(Dienste).Raeume() ? rest
+            : string.Join(" ", new[] { rest, Pdfansicht.NochOffen }.OfType<string>());
     }
 
     private void Vergiss(Guid anlageId)

@@ -59,7 +59,7 @@ Im Datenordner entstehen dabei:
 | --- | --- |
 | `vor-wiederherstellung/JJJJ-MM-TT_HHMMSS/` | der Stand davor: `daten.db` und `fotos`. Die neuesten 3 bleiben. War die Datenbank beschädigt, liegen ihre Dateien unverändert da. |
 | `vor-umstellung/stand-N_JJJJ-MM-TT_HHMMSS.db` | nicht vom Wiederherstellen: Kopie der Datenbank im Schema N, bevor eine neue Version sie umstellt. Die neuesten 2 bleiben. Ohne Passwort, löschbar unter «Datenschutz». |
-| `vor-wiederherstellung/doppelt-1/` | nur nach einer Störung: Dateien, die doppelt waren oder nicht zum Stand gehörten. Die App löscht sie nie. |
+| `vor-wiederherstellung/doppelt-1/` | nur nach einer Störung: Dateien, die doppelt waren oder nicht zum Stand gehörten. Die App löscht sie nie von selbst, nur auf Wunsch unter «Datenschutz». |
 | `wiederherstellung-arbeit/` | Arbeitskopie, verschwindet am Ende. Lässt sie sich nicht löschen, versucht es jeder Start wieder, und bis dahin beginnt kein neues Wiederherstellen. |
 | `wiederherstellung-zurueck.marke` | Tausch läuft. Nach einem Stromausfall holt der nächste Start den alten Stand zurück. |
 | `wiederherstellung-fertigstellen.marke` | Tausch läuft. Der nächste Start stellt den neuen Stand fertig. |

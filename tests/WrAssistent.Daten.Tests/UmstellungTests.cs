@@ -116,10 +116,64 @@ public sealed class UmstellungTests : IDisposable
         var pfad = Stand4();
         File.WriteAllText(Kopienordner, "Hier liegt eine Datei statt des Ordners.");
 
-        var fehler = Assert.Throws<IOException>(() => Datenbank.Oeffne(pfad));
+        var fehler = Assert.Throws<UmstellungFehler>(() => Datenbank.Oeffne(pfad));
 
+        Assert.Null(fehler.Kopie);
         Assert.Contains("Es wurde nichts verändert", fehler.Message);
         Assert.Equal(4L, Testordner.Sql(pfad, "PRAGMA user_version"));
+    }
+
+    [Fact]
+    public void Scheitert_die_Umstellung_bleibt_alles_und_die_Kopie_ist_genannt()
+    {
+        var pfad = Stand4();
+
+        var fehler = Assert.Throws<UmstellungFehler>(() =>
+            Datenbank.Oeffne(pfad, [.. Datenbank.Migrationen.Take(4), "CREATE TABLE halb (x); UNSINN;"]));
+
+        Assert.Equal(Kopienordner, fehler.Kopie);
+        Assert.Contains("Es wurde nichts verändert", fehler.Message);
+        Assert.Single(Kopien);
+        Assert.Equal(4L, Testordner.Sql(pfad, "PRAGMA user_version"));
+        Assert.Equal(0L, Testordner.Sql(pfad, "SELECT count(*) FROM sqlite_master WHERE name = 'halb'"));
+    }
+
+    [Fact]
+    public void Reste_einer_abgebrochenen_Kopie_verschwinden()
+    {
+        Directory.CreateDirectory(Kopienordner);
+        File.WriteAllText(Path.Combine(Kopienordner, "neu.tmp-journal"), "halb");
+        File.WriteAllText(Path.Combine(Kopienordner, "neu.tmp"), "halb");
+        Assert.Equal(2, new Altkopien(Path.GetDirectoryName(Kopienordner)!).Alle().Count);
+
+        Datenbank.Oeffne(Stand4()).Dispose();
+
+        Assert.StartsWith("stand-4_", Path.GetFileName(Assert.Single(Kopien)));
+    }
+
+    // Nur Windows sperrt eine offene Datei.
+    [Fact]
+    public void Was_sich_nicht_loeschen_laesst_haelt_den_Rest_nicht_auf()
+    {
+        Directory.CreateDirectory(Kopienordner);
+        var alt = Path.Combine(Kopienordner, "stand-3_2026-01-01_120000.db");
+        var neu = Path.Combine(Kopienordner, "stand-4_2026-02-01_120000.db");
+        File.WriteAllText(alt, "alt");
+        File.WriteAllText(neu, "neu");
+        using var gesperrt = new FileStream(neu, FileMode.Open, FileAccess.Read, FileShare.None);
+        var kopien = new Altkopien(Path.GetDirectoryName(Kopienordner)!);
+
+        if (OperatingSystem.IsWindows())
+        {
+            var fehler = Assert.Throws<IOException>(kopien.LoescheAlle);
+            Assert.Contains("stand-4", fehler.Message);
+            Assert.Equal([neu], Kopien);
+        }
+        else
+        {
+            kopien.LoescheAlle();
+            Assert.Empty(Kopien);
+        }
     }
 
     [Fact]
@@ -128,11 +182,12 @@ public sealed class UmstellungTests : IDisposable
         Datenbank.Oeffne(Stand4()).Dispose();
         var vorher = Directory.CreateDirectory(Path.Combine(_ordner.Datei(Wiederherstellung.VorherName), "2026-01-02_030405"));
         File.WriteAllText(Path.Combine(vorher.FullName, "daten.db"), "x");
+        Directory.CreateDirectory(Path.Combine(vorher.Parent!.FullName, "doppelt-1"));
         var fremd = Directory.CreateDirectory(Path.Combine(_ordner.Datei(Wiederherstellung.VorherName), "eigener Ordner"));
         var kopien = new Altkopien(Path.GetDirectoryName(_ordner.Datei())!);
 
         var alle = kopien.Alle();
-        Assert.Equal([Altkopieart.VorUmstellung, Altkopieart.VorWiederherstellung], alle.Select(k => k.Art).Order());
+        Assert.Equal([Altkopieart.VorUmstellung, Altkopieart.VorWiederherstellung, Altkopieart.VorWiederherstellung], alle.Select(k => k.Art).Order());
         Assert.Contains(alle, k => k.Zeit == new DateTime(2026, 1, 2, 3, 4, 5));
 
         kopien.LoescheAlle();

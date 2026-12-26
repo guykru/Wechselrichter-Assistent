@@ -72,9 +72,14 @@ public class FotoSpeicher(Datenbank db, TimeProvider? uhr = null)
     // Zuerst die Einträge, dann die Dateien: Ein Abbruch hinterlässt höchstens eine Datei ohne Eintrag.
     private void LoescheWo(string spalte, Guid id)
     {
-        var namen = db.Transaktion(t => t.Lies(z => z.GetString(0),
-            $"DELETE FROM fotos WHERE {spalte} = $id RETURNING dateiname", ("$id", Text(id))));
+        LoescheDateien(db.Transaktion(t => t.Lies(z => z.GetString(0),
+            $"DELETE FROM fotos WHERE {spalte} = $id RETURNING dateiname", ("$id", Text(id)))));
+    }
 
+    /// <summary>Löscht Bilddateien, deren Einträge schon weg sind.</summary>
+    /// <exception cref="FotoFehler">Eine Datei liess sich nicht löschen. Die anderen sind weg.</exception>
+    public void LoescheDateien(IEnumerable<string> namen)
+    {
         var geblieben = new List<string>();
         Exception? ursache = null;
         foreach (var pfad in namen.Select(Datei))

@@ -30,7 +30,7 @@
           <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="6" AlignItems="Center">
             <StackPanel Flex.Basis="420" Flex.Grow="3">
               <TextBlock Classes="feld" Text="Festplatte" />
-              <TextBlock Classes="neben" Text="Windows verschlüsselt die ganze Festplatte, auch gespeicherte Protokolle." />
+              <TextBlock Classes="neben" Text="Ist die Verschlüsselung ein, schützt sie alles auf diesem Laufwerk, auch dort gespeicherte Protokolle." />
             </StackPanel>
             <StackPanel Flex.Basis="220" Flex.Grow="1">
               <TextBlock Classes="feld" Classes.gefahr="{Binding IstSchlecht}" Text="{Binding Festplatte}" />
@@ -63,7 +63,7 @@
           <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="6" AlignItems="Center">
             <StackPanel Flex.Basis="420" Flex.Grow="3">
               <TextBlock Classes="feld" Text="Protokolle als PDF" />
-              <TextBlock Classes="neben" Text="Ein PDF kann jeder öffnen, der es bekommt. Prüfe vor dem Weitergeben, an wen es geht." />
+              <TextBlock Classes="neben" Text="Ein PDF kann jeder öffnen, der es bekommt. Prüfe vor dem Weitergeben, an wen es geht. Öffnest du es im Verlauf, legt die App dafür eine Kopie in den Datenordner. Sie löscht sie beim Schliessen, spätestens beim nächsten Start." />
             </StackPanel>
             <StackPanel Flex.Basis="220" Flex.Grow="1">
               <TextBlock Classes="feld" Text="Ohne Passwort" />

@@ -204,6 +204,7 @@ public sealed class KundenTests : IDisposable
 
         Assert.True(seite.Bearbeitet);
         Assert.NotNull(seite.NameFehler);
+        Assert.Contains("bleibt «Familie Beispiel»", seite.Ungespeichert);
         Assert.Equal(kunde with { Notiz = "Neue Notiz" }, Haupt.Dienste.Kunden.Alle().Single());
         Assert.Equal("Familie Beispiel", seite.Titel);
     }
@@ -362,6 +363,117 @@ public sealed class KundenTests : IDisposable
         var eintrag = Assert.Single(Haupt.Dienste.Verlauf.Kunde(kunde.Id));
         Assert.Equal(Verlaufsart.Pruefbericht, eintrag.Art);
         Assert.Matches("^Keine Vorschläge, [0-9]+ Werte nicht geprüft\\.$", eintrag.Text);
+    }
+
+    [AvaloniaFact]
+    public async Task Ein_Protokoll_laesst_sich_samt_geoeffneter_Kopie_loeschen()
+    {
+        var kunde = _t.LegeKunde();
+        var anlage = _t.Lege(kunde: kunde);
+        var seite = await MitGeoeffnetemPdf(kunde, anlage);
+        var dialoge = (Testdialoge)Haupt.Dialoge!;
+        Assert.True(File.Exists(dialoge.Geoeffnet));
+
+        seite.Verlauf[0].Loesche!.Execute(null);
+        Assert.Contains("PDF", Haupt.Rueckfrage!.Text);
+        Haupt.Rueckfrage.Ja.Execute(null);
+
+        Assert.Empty(seite.Verlauf);
+        Assert.Null(seite.Verlaufsfehler);
+        Assert.False(File.Exists(dialoge.Geoeffnet));
+        Assert.Single(_t.Speicher.Alle());
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Geoeffnete_PDF_verschwinden_mit_Kunde_oder_Anlage(bool ganzerKunde)
+    {
+        var kunde = _t.LegeKunde();
+        var anlage = _t.Lege(kunde: kunde);
+        var seite = await MitGeoeffnetemPdf(kunde, anlage);
+
+        if (ganzerKunde)
+        {
+            seite.LoescheCommand.Execute(null);
+        }
+        else
+        {
+            Haupt.FrageLoeschen(_t.Oeffne(anlage));
+            Assert.Contains("älteren Backups", Haupt.Rueckfrage!.Text);
+        }
+
+        Haupt.Rueckfrage!.Ja.Execute(null);
+
+        Assert.False(File.Exists(((Testdialoge)Haupt.Dialoge!).Geoeffnet));
+    }
+
+    private async Task<KundeModell> MitGeoeffnetemPdf(Kunde kunde, Anlage anlage)
+    {
+        Haupt.Dienste.Verlauf.SpeichereProtokoll(new Verlaufseintrag(Guid.NewGuid(), null, anlage.Id,
+            Verlaufsart.Pruefbericht, Haupt.Dienste.Jetzt, "", "bericht.pdf"), [1]);
+        Haupt.Dialoge = new Testdialoge();
+        var seite = Seite(kunde);
+        await seite.Verlauf[0].OeffnePdf!.ExecuteAsync(null);
+        return seite;
+    }
+
+    // Der Name könnte aus einem fremden Backup kommen. Windows startet nach der Endung.
+    [Theory]
+    [InlineData("Protokoll_Haus-Süd 1.pdf", "Protokoll_Haus-Süd 1.pdf")]
+    [InlineData("boese.bat", "boese.bat.pdf")]
+    [InlineData("../boese.bat:x.pdf", ".._boese.bat_x.pdf")]
+    [InlineData("", ".pdf")]
+    public void Geoeffnet_wird_immer_ein_PDF(string name, string erwartet) =>
+        Assert.Equal(erwartet, Pdfansicht.Name(name));
+
+    // Zuerst die Datenbank: Scheitert sie, darf kein Foto fehlen.
+    [Fact]
+    public void Scheitert_das_Loeschen_sind_alle_Fotos_noch_da()
+    {
+        var kunde = _t.LegeKunde();
+        var anlage = _t.Lege(kunde: kunde);
+        var foto = Haupt.Dienste.Fotos.Importiere(anlage.Id, "netzcode",
+            Testbild.Schreibe(_t.Ordner, "foto.jpg", SKColors.SteelBlue));
+        using (var verbindung = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={_t.Pfad};Pooling=False"))
+        {
+            verbindung.Open();
+            using var befehl = verbindung.CreateCommand();
+            befehl.CommandText = "CREATE TRIGGER halt BEFORE DELETE ON kunden BEGIN SELECT RAISE(ABORT, 'Testfehler'); END";
+            befehl.ExecuteNonQuery();
+        }
+
+        Seite(kunde).LoescheCommand.Execute(null);
+        Haupt.Rueckfrage!.Ja.Execute(null);
+
+        Assert.Contains("Testfehler", Haupt.Meldung);
+        Assert.True(File.Exists(Haupt.Dienste.Fotos.Pfad(foto)));
+        Assert.Single(Haupt.Dienste.Fotos.Fotos(anlage.Id));
+    }
+
+    [Fact]
+    public void Gleiche_Namen_unterscheidet_die_Adresse()
+    {
+        _t.LegeKunde();
+        var zweite = _t.LegeKunde("Familie Beispiel", "");
+
+        var neu = Neu();
+
+        Assert.Equal(["", "Musterweg 1, 8706 Meilen", zweite.Telefon],
+            neu.Kunden.Select(k => k.Zusatz).OrderBy(z => z.Length == 0 ? 0 : z == zweite.Telefon ? 2 : 1));
+    }
+
+    [AvaloniaFact]
+    public void Nur_eine_Einrichtung_zeigt_Schritte()
+    {
+        var kunde = _t.LegeKunde();
+        _t.Lege(kunde: kunde, erledigt: 5);
+        _t.Lege(name: "Haus Bestand", kunde: kunde, art: Anlagenart.Bestand);
+        Seite(kunde);
+
+        var fenster = _t.Zeige();
+
+        Assert.Single(fenster.Sichtbar<WrAssistent.App.Ansichten.Fortschrittszellen>());
     }
 
     // ---- Neue Anlage ----

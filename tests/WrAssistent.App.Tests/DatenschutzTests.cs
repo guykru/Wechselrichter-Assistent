@@ -44,6 +44,8 @@ public sealed class DatenschutzTests
 
         Assert.Contains(titel, fenster.Texte());
         Assert.Contains(zeile, fenster.Texte());
+        // Behauptet wird der Schutz nur, wenn er sicher ist.
+        Assert.DoesNotContain(fenster.Texte(), x => x.StartsWith("Windows verschlüsselt die ganze", StringComparison.Ordinal));
         Assert.Equal(schutz != Plattenschutz.Geschuetzt,
             fenster.Sichtbar<Button>().Any(k => k.Content as string == "Windows-Einstellungen öffnen"));
     }
