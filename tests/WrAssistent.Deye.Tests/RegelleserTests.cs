@@ -78,6 +78,7 @@ public class RegelleserTests
                 "solarverkauf | ein |  | PDF S. 4 | Bestaetigt",
                 "lastzuerst | ein |  | PDF S. 4 | Bestaetigt",
                 "solar.max | Wp der Eckdaten | Wp | PDF S. 4 | Bestaetigt",
+                "nutzungszeiten.aktiv | ein |  | PDF S. 5 | Bestaetigt",
                 "nutzungszeiten.soc | 12 | % | PDF S. 5, Antwort 6 | Bestaetigt",
                 "nutzungszeiten.netz | alle ein |  | PDF S. 5 | Bestaetigt",
                 "wochentage | alle ein |  | PDF S. 5 | Bestaetigt",

@@ -157,6 +157,16 @@ public class SchritteTests
     }
 
     [Fact]
+    public void Nutzungszeiten_mit_Time_Of_Use()
+    {
+        var schritt = Schritt(Niedervolt, "nutzungszeiten");
+
+        Assert.Equal("Time Of Use",
+            schritt.Felder.Single(f => f.SollwertId == "nutzungszeiten.aktiv").Name);
+        Assert.Contains("Gen", schritt.Grund);
+    }
+
+    [Fact]
     public void Menuenamen_sind_offen()
     {
         Assert.All(Modul.Schritte(Hochvolt with { WeitererWechselrichter = true }),

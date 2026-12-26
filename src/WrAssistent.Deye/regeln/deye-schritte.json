@@ -75,9 +75,10 @@
       "menue": "System Work Mode",
       "seite": "Work Mode2",
       "menueStatus": "offen",
-      "grund": "Der Eigenverbrauch des Wechselrichters kommt aus der Batterie, darum bleibt die Untergrenze den ganzen Tag gleich und alle Haken sind gesetzt, auch Time Of Use. Die Untergrenze liegt mindestens zwei Prozentpunkte über der Grenze für schwache Batterie. Im Winter kann man sie höher setzen.",
+      "grund": "Der Eigenverbrauch des Wechselrichters kommt aus der Batterie, darum bleibt die Untergrenze den ganzen Tag gleich. Angehakt sind Time Of Use und alle Kästchen der Spalte Grid Charge, die Spalte Gen bleibt leer. Die Untergrenze liegt mindestens zwei Prozentpunkte über der Grenze für schwache Batterie. Im Winter kann man sie höher setzen.",
       "sicherheitsrelevant": false,
       "felder": [
+        {"name": "Time Of Use", "sollwert": "nutzungszeiten.aktiv"},
         {"name": "Grid Charge", "sollwert": "nutzungszeiten.netz"},
         {"name": "Batt", "sollwert": "nutzungszeiten.soc"}
       ]
@@ -129,7 +130,7 @@
       "menue": "Gen Port Use",
       "seite": "Gen Port Use",
       "menueStatus": "offen",
-      "grund": "So nutzt der Hybridwechselrichter den Überschuss des AC-gekoppelten Geräts zum Laden der Batterie, egal ob es am Generatoreingang oder am Netz hängt.",
+      "grund": "So nutzt der Hybridwechselrichter den Überschuss des AC-gekoppelten Geräts zum Laden der Batterie. Er hängt am Generatoreingang oder am Netzanschluss, dort zwischen dem Stromwandler (CT) und dem Deye-Wechselrichter.",
       "sicherheitsrelevant": false,
       "nurBei": "weiterer-wechselrichter",
       "felder": [
@@ -142,7 +143,7 @@
       "menue": "Advanced Function",
       "seite": "Func Set1",
       "menueStatus": "offen",
-      "grund": "Bei Netzausfall verbindet das Gerät damit den Neutralleiter mit der Erde. Ohne diese Brücke ist der Neutralleiter im Notstrombetrieb nicht geerdet. Die Bezeichnung am Gerät führt in die Irre.",
+      "grund": "Bei Netzausfall verbindet das Gerät damit den Neutralleiter mit der Erde. Ohne diese Brücke ist der Neutralleiter im Notstrombetrieb nicht geerdet. Die Bezeichnung «Signal island mode» führt in die Irre.",
       "sicherheitsrelevant": true,
       "felder": [
         {"name": {"niedervolt": "Neutral to earth bonding / Signal island mode", "hochvolt": "Signal island mode / Neutral to earth bonding"}, "sollwert": "signalinsel"}
@@ -154,7 +155,7 @@
       "menue": "Advanced Function",
       "seite": "Paral. Set3",
       "menueStatus": "offen",
-      "grund": "Die Adresse darf nicht 0 sein, sonst lassen sich Werte aus der Ferne nicht verstellen. Meldet das Gerät beim Ändern einen Netzmoduswechsel und piept, hört das meist nach kurzer Zeit auf.",
+      "grund": "Die Adresse darf nicht 0 sein, sonst lassen sich die Werte dieser Seite aus der Ferne nicht mehr ändern. Meldet das Gerät beim Ändern einen Netzmoduswechsel und piept, hört das meist nach kurzer Zeit auf.",
       "sicherheitsrelevant": false,
       "felder": [
         {"name": "Modbus SN", "sollwert": "modbus.adresse"}

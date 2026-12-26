@@ -14,7 +14,7 @@
 | 6. Nutzungszeiten | System Work Mode, Work Mode2 | Time Of Use, Grid Charge, Batt | Gleich |
 | 7. Wochentage | System Work Mode, Work Mode4 | Mon bis Sun | Gleich |
 | 8. Netzcode | Grid Setting, Grid Set1 | Grid Mode, Phase Type, Grid Level | Gleich |
-| 9. Cosinus phi | Grid Setting, Grid Set5 | V(Q), Q1, Q4 | Gleich |
+| 9. Cosinus phi | Grid Setting, Grid Set2 und Grid Set5 | PF (Grid Set2), V(Q), Q1, Q4 (Grid Set5) | Gleich |
 | 10. Signalinsel-Modus | Advanced Function, Func Set1 | **Neutral to earth bonding**, bei älterer Firmware Signal island mode | Signal Island Mode |
 | 11. Modbus-Adresse | Advanced Function, Paral. Set3 | Modbus SN | Gleich |
 | Zusatz: weiterer Wechselrichter | Gen Port Use | Micro Inv Input | Gleich |
