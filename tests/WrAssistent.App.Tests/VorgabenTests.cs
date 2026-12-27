@@ -51,7 +51,7 @@ public sealed class VorgabenTests : IDisposable
         m = Oeffne(Fuenfzehn);
         var feld = Feld(m, "Max A Charge");
         Assert.Equal(("", "offen"), (feld.Eingabe, feld.Anzeigewert));
-        Assert.Contains("Zuletzt von dir eingestellt am 15.06.2026: 180 A", _t.Zeige().Texte());
+        Assert.Contains("Dein gemerkter Wert vom 15.06.2026: 180 A", _t.Zeige().Texte());
         Assert.Null(m.Ungespeichert);
         m.Bestaetige();
         Assert.Equal("batterie", m.Aktuell.Id);
@@ -142,7 +142,7 @@ public sealed class VorgabenTests : IDisposable
         var m = (PruefungModell)_t.Haupt.Inhalt!;
 
         Assert.Contains(_t.Zeige().Texte(),
-            x => x.Contains("Zuletzt von dir eingestellt am 15.06.2026: 180 A") && x.Contains("kein Sollwert"));
+            x => x.Contains("Dein gemerkter Wert vom 15.06.2026: 180 A") && x.Contains("kein Sollwert"));
         Assert.Equal("", PruefungTests.Feld(m, "batterie.ladestrom").Eingabe);
         Assert.Contains("batterie.ladestrom", m.NichtGeprueft);
 

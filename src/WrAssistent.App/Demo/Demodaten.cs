@@ -18,6 +18,7 @@ internal static class Demodaten
     public static void LegeAn(string pfad, IHerstellerModul modul, TimeProvider uhr)
     {
         using var dienste = new Dienste(Datenbank.Oeffne(pfad), modul, uhr, new Sitzungstresor()) { IstDemo = true };
+        dienste.Firma.Speichere(new Firma("Muster Solar AG", "Beispielstrasse 0\n8000 Zürich", "000 000 00 00", null));
         LegeFertige(dienste);
         LegeLaufende(dienste);
         LegeBestehende(dienste);

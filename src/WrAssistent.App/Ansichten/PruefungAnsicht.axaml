@@ -53,7 +53,7 @@
         <ItemsControl ItemsSource="{Binding Gruppen}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="m:Pruefgruppe">
-              <Border BorderBrush="{StaticResource Linie}" BorderThickness="0,1,0,0" Padding="0,14,0,0">
+              <Border BorderBrush="{DynamicResource Linie}" BorderThickness="0,1,0,0" Padding="0,14,0,0">
                 <StackPanel>
                   <TextBlock Classes="titel-app" Margin="0,0,0,10" Text="{Binding Titel}" TextWrapping="Wrap"
                              AutomationProperties.HeadingLevel="3" />
@@ -73,7 +73,11 @@
       <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="12" AlignItems="Center" JustifyContent="SpaceBetween">
         <TextBlock Name="Ergebnis" Classes="titel-schritt" Text="{Binding Titel}"
                    AutomationProperties.HeadingLevel="2" AutomationProperties.LiveSetting="Polite" />
-        <Button Name="Bericht" Classes="sekundaer" Content="{Binding BerichtText}" Command="{Binding BerichtCommand}" />
+        <WrapPanel ItemSpacing="20" LineSpacing="4">
+          <Button Name="Bericht" Classes="sekundaer" Content="{Binding BerichtText}" Command="{Binding BerichtCommand}" />
+          <Button Name="BerichtWoanders" Classes="link" Content="An einem anderen Ort speichern" Command="{Binding BerichtCommand}"
+                  CommandParameter="woanders" IsVisible="{Binding HatFestenOrdner}" />
+        </WrapPanel>
       </FlexPanel>
       <TextBlock Classes="neben" Text="{Binding Zusammenfassung}" />
 
@@ -94,7 +98,7 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="m:Vorschlagskarte">
-            <Border Background="{StaticResource Flaeche}" CornerRadius="14">
+            <Border Background="{DynamicResource Flaeche}" CornerRadius="14">
               <StackPanel>
                 <Button Classes="aufklappen" Command="{Binding KlappeCommand}"
                         AutomationProperties.Name="{Binding KopfName}">

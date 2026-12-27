@@ -6,6 +6,188 @@
   <StackPanel Spacing="24">
     <TextBlock Classes="titel-seite" Text="Einstellungen" AutomationProperties.HeadingLevel="1" />
 
+    <TextBlock Classes="fehler" Text="{Binding Laptopfehler}" AutomationProperties.LiveSetting="Assertive"
+               IsVisible="{Binding Laptopfehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+    <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="24" AlignItems="FlexStart">
+
+      <StackPanel Flex.Basis="480" Flex.Grow="1.4" Spacing="24">
+
+        <!-- Firmendaten -->
+        <Border Classes="karte" Padding="32,28">
+          <StackPanel Spacing="16" DataContext="{Binding Firma}">
+            <TextBlock Classes="titel-abschnitt" Text="Firmendaten" AutomationProperties.HeadingLevel="2" />
+            <TextBlock Classes="text" Text="Sie stehen oben auf jedem neuen Protokoll und Prüfbericht. Was leer bleibt, fehlt dort einfach." />
+            <StackPanel Spacing="6">
+              <TextBlock Classes="feld" Text="Name" />
+              <TextBox Name="Firmenname" Text="{Binding Name}" MaxLength="120" AutomationProperties.Name="Name der Firma" />
+            </StackPanel>
+            <StackPanel Spacing="6">
+              <TextBlock Classes="feld" Text="Adresse" />
+              <TextBox Name="Firmenadresse" Classes="mehrzeilig" MinHeight="78" Text="{Binding Adresse}" MaxLength="240"
+                       AutomationProperties.Name="Adresse der Firma" />
+            </StackPanel>
+            <StackPanel Spacing="6">
+              <TextBlock Classes="feld" Text="Telefon" />
+              <TextBox Name="Firmentelefon" Text="{Binding Telefon}" MaxLength="60" AutomationProperties.Name="Telefon der Firma" />
+            </StackPanel>
+            <WrapPanel ItemSpacing="20" LineSpacing="8">
+              <Button Name="LogoWaehlen" Classes="sekundaer" Content="{Binding LogoKnopf}" Command="{Binding LogoWaehlenCommand}" />
+              <Button Classes="link gefahr" Content="Logo entfernen" Command="{Binding LogoEntfernenCommand}"
+                      IsVisible="{Binding HatLogo}" />
+            </WrapPanel>
+            <TextBlock Classes="fehler" Text="{Binding Fehler}" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding Fehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+            <!-- Der Kopf der Seite, wie er gedruckt aussieht. Papier bleibt auch in der dunklen Ansicht weiss. -->
+            <StackPanel Spacing="8" IsVisible="{Binding !IstLeer}">
+              <TextBlock Classes="neben" Text="So beginnt die erste Seite:" />
+              <ThemeVariantScope RequestedThemeVariant="Light">
+                <Border Name="Briefkopf" Classes="blatt" Padding="24,20" BorderBrush="{DynamicResource Linie}" BorderThickness="1"
+                        TextElement.Foreground="{DynamicResource Tinte}" AutomationProperties.Name="Vorschau des Briefkopfs">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                    <StackPanel>
+                      <TextBlock Classes="feld" FontWeight="Bold" Text="{Binding Name}" IsVisible="{Binding Name.Length}" />
+                      <TextBlock Classes="text klein" Text="{Binding Adresse}" IsVisible="{Binding Adresse.Length}" />
+                      <TextBlock Classes="text klein" Text="{Binding Telefon}" IsVisible="{Binding Telefon.Length}" />
+                    </StackPanel>
+                    <Image Grid.Column="1" Source="{Binding Logobild}" MaxWidth="190" MaxHeight="76" Stretch="Uniform"
+                           StretchDirection="DownOnly" VerticalAlignment="Top" AutomationProperties.Name="Logo" />
+                  </Grid>
+                </Border>
+              </ThemeVariantScope>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- Eigene Standardwerte -->
+        <Border Classes="karte" Padding="32,28">
+          <StackPanel Spacing="14">
+            <TextBlock Classes="titel-abschnitt" Text="Eigene Standardwerte" AutomationProperties.HeadingLevel="2" />
+            <TextBlock Classes="text"
+                       Text="Wo die Anleitung keinen bestätigten Wert hat, merkt sich die App, was du in der Einrichtung einstellst. Bei derselben Kombination schlägt sie es wieder vor. Im Protokoll bleibt der Wert als «offen» gekennzeichnet." />
+            <TextBlock Classes="neben" IsVisible="{Binding !HatStandardwerte}"
+                       Text="Noch keine. Der erste kommt dazu, wenn du in der Einrichtung einen offenen Wert bestätigst." />
+            <ItemsControl Name="Standardwerte" Classes="tabelle" ItemsSource="{Binding Standardwerte}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="m:Vorgabezeile">
+                  <Border Classes="zeile" Padding="0,12">
+                    <StackPanel Spacing="8">
+                      <FlexPanel Wrap="Wrap" ColumnSpacing="20" RowSpacing="2" AlignItems="Center">
+                        <StackPanel Flex.Basis="260" Flex.Grow="1">
+                          <TextBlock Classes="feld" Text="{Binding Titel}" />
+                          <TextBlock Classes="neben klein" Text="{Binding Text}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="20">
+                          <Button Classes="link" Content="Ändern" Command="{Binding AendernCommand}" IsVisible="{Binding ZeigtAendern}"
+                                  AutomationProperties.Name="{Binding AendernName}" />
+                          <Button Classes="link gefahr" Content="Löschen" Command="{Binding LoeschenCommand}"
+                                  AutomationProperties.Name="{Binding LoeschName}" />
+                        </StackPanel>
+                      </FlexPanel>
+                      <TextBlock Classes="neben klein" Text="{Binding Hinweis}" IsVisible="{Binding Hinweis, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      <StackPanel Spacing="8" IsVisible="{Binding Bearbeitet}">
+                        <TextBlock Classes="feld" Text="{Binding Einheit}" />
+                        <FlexPanel Wrap="Wrap" ColumnSpacing="10" RowSpacing="10" AlignItems="Center">
+                          <TextBox Width="150" Text="{Binding Eingabe}" MaxLength="40" AutomationProperties.Name="{Binding Einheit}"
+                                   Classes.ungueltig="{Binding Fehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                          <Button Classes="primaer" Content="Speichern" Command="{Binding SpeichernCommand}" />
+                          <Button Classes="sekundaer" Content="Abbrechen" Command="{Binding AbbrechenCommand}" />
+                        </FlexPanel>
+                        <TextBlock Classes="fehler" Text="{Binding Fehler}" AutomationProperties.LiveSetting="Polite"
+                                   IsVisible="{Binding Fehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <StackPanel Flex.Basis="380" Flex.Grow="1" Spacing="24">
+
+        <!-- Ansicht -->
+        <Border Classes="karte" Padding="32,28">
+          <StackPanel Spacing="16">
+            <TextBlock Classes="titel-abschnitt" Text="Ansicht" AutomationProperties.HeadingLevel="2" />
+            <ItemsControl Name="Ansichten" ItemsSource="{Binding Ansichten}" AutomationProperties.Name="Helle oder dunkle Ansicht">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Rows="1" ColumnSpacing="8" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <RadioButton Classes="wahl" GroupName="Ansicht" MinHeight="62" Padding="4" IsChecked="{Binding Gewaehlt}"
+                               AutomationProperties.Name="{Binding Name}">
+                    <StackPanel>
+                      <TextBlock FontWeight="Bold" TextAlignment="Center" Text="{Binding Titel}" />
+                      <TextBlock FontSize="15" FontWeight="Medium" TextAlignment="Center" Text="{Binding Untertitel}" />
+                    </StackPanel>
+                  </RadioButton>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Spacing="6">
+              <TextBlock Classes="feld" Text="Schriftgrösse" />
+              <ItemsControl Name="Schriften" ItemsSource="{Binding Schriften}" AutomationProperties.Name="Schriftgrösse">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <UniformGrid Rows="1" ColumnSpacing="8" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <RadioButton Classes="wahl" GroupName="Schrift" Padding="4,0" IsChecked="{Binding Gewaehlt}" Content="{Binding Titel}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <TextBlock Classes="neben klein" Text="Gilt nur auf diesem Laptop." />
+          </StackPanel>
+        </Border>
+
+        <!-- PDF -->
+        <Border Name="Pdfkarte" Classes="karte" Padding="32,28" IsVisible="{Binding ZeigtPdf}">
+          <StackPanel Spacing="16">
+            <TextBlock Classes="titel-abschnitt" Text="PDF ablegen" AutomationProperties.HeadingLevel="2" />
+            <StackPanel Spacing="6">
+              <TextBlock Classes="feld" Text="Fester Ordner" />
+              <TextBox Name="PdfOrdner" IsReadOnly="True" Text="{Binding PdfOrdner, Mode=OneWay}" PlaceholderText="keiner, die App fragt jedes Mal"
+                       ToolTip.Tip="{Binding PdfOrdner}" AutomationProperties.Name="Fester Ordner für PDF" />
+              <WrapPanel ItemSpacing="20" LineSpacing="4" Margin="0,4,0,0">
+                <Button Classes="sekundaer" Content="Ordner wählen" Command="{Binding OrdnerWaehlenCommand}" />
+                <Button Classes="link" Content="Jedes Mal fragen" Command="{Binding OrdnerVergessenCommand}" IsVisible="{Binding HatOrdner}" />
+              </WrapPanel>
+            </StackPanel>
+            <Border Classes="hinweis" IsVisible="{Binding Ordnerhinweis, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Classes="text" Text="{Binding Ordnerhinweis}" />
+            </Border>
+            <StackPanel Spacing="6">
+              <TextBlock Classes="feld" Text="Dateiname" />
+              <ItemsControl Name="Namensformen" ItemsSource="{Binding Namensformen}" AutomationProperties.Name="Aufbau des Dateinamens">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="8" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <RadioButton Classes="wahl" GroupName="Dateiname" IsChecked="{Binding Gewaehlt}" Content="{Binding Titel}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Name="Beispielname" Classes="neben klein" Text="{Binding Beispielname, StringFormat='Zum Beispiel {0}'}" />
+            </StackPanel>
+            <TextBlock Classes="neben klein" Text="Gibt es eine Datei schon, bekommt die neue eine Nummer. Gilt nur auf diesem Laptop." />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </FlexPanel>
+
+    <!-- Demo-Modus -->
     <Border Classes="karte" Padding="32,28">
       <StackPanel Spacing="14">
         <FlexPanel Wrap="Wrap" ColumnSpacing="16" RowSpacing="4" AlignItems="Center">

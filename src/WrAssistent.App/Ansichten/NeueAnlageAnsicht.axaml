@@ -84,7 +84,7 @@
                   <Border Classes="nachtzeile" Padding="0,12">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                       <TextBlock Classes="text" VerticalAlignment="Center">
-                        <Run Text="{Binding Name, Mode=OneWay}" /><Run Foreground="{StaticResource NachtNeben}" Text="{Binding PruefenText, Mode=OneWay}" />
+                        <Run Text="{Binding Name, Mode=OneWay}" /><Run Foreground="{DynamicResource NachtNeben}" Text="{Binding PruefenText, Mode=OneWay}" />
                       </TextBlock>
                       <TextBlock Grid.Column="1" Classes="wert auf-nacht" Classes.offen="{Binding !Pruefen}"
                                  Text="{Binding Wert}" />
@@ -102,7 +102,7 @@
             </Border>
           </StackPanel>
           <Border Classes="warnung" IsVisible="{Binding Fehler, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive">
-            <TextBlock Classes="text" Foreground="{StaticResource Tinte}" Text="{Binding Fehler}" />
+            <TextBlock Classes="text" Foreground="{DynamicResource Tinte}" Text="{Binding Fehler}" />
           </Border>
           <Button Name="Anlegen" Classes="akzent" HorizontalAlignment="Left" Content="Anlage anlegen"
                   Command="{Binding AnlegenCommand}" />

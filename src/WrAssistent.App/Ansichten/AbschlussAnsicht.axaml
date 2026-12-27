@@ -37,6 +37,8 @@
 
       <Button Name="PdfSpeichern" Classes="primaer gross" MinHeight="60" HorizontalAlignment="Stretch"
               Content="Protokoll als PDF speichern" Command="{Binding SpeicherePdfCommand}" />
+      <Button Name="PdfWoanders" Classes="link" HorizontalAlignment="Left" Content="An einem anderen Ort speichern"
+              Command="{Binding SpeicherePdfCommand}" CommandParameter="woanders" IsVisible="{Binding HatFestenOrdner}" />
 
       <TextBlock Classes="neben" Text="Das PDF wird geschrieben …" AutomationProperties.LiveSetting="Polite"
                  IsVisible="{Binding SpeicherePdfCommand.IsRunning}" />

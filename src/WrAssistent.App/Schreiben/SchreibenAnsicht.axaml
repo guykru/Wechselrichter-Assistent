@@ -34,8 +34,8 @@
 
     <StackPanel Name="Ablauf" Spacing="10" IsVisible="{Binding Laeuft}">
       <TextBlock Classes="feld" Text="{Binding Taetigkeit}" AutomationProperties.LiveSetting="Polite" />
-      <ProgressBar IsIndeterminate="{Binding Laeuft}" Height="6" MinWidth="0" Foreground="{StaticResource Sonne}"
-                   Background="{StaticResource Linie}" AutomationProperties.Name="{Binding Taetigkeit}" />
+      <ProgressBar IsIndeterminate="{Binding Laeuft}" Height="6" MinWidth="0" Foreground="{DynamicResource Sonne}"
+                   Background="{DynamicResource Linie}" AutomationProperties.Name="{Binding Taetigkeit}" />
     </StackPanel>
 
     <Border Name="Ergebnis" Classes.hinweis="{Binding ErgebnisIstGut}" Classes.warnung="{Binding !ErgebnisIstGut}"

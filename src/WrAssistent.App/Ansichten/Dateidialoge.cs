@@ -51,6 +51,13 @@ public sealed class Dateidialoge(TopLevel fenster) : IDateidialoge
             FileTypeFilter = [new FilePickerFileType("Sicherung") { Patterns = ["*.wrsicherung"] }],
         })).FirstOrDefault());
 
+    public async Task<string?> WaehleLogo() => Pfad((await fenster.StorageProvider
+        .OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Logo wählen",
+            FileTypeFilter = [new FilePickerFileType("Bild (PNG, JPEG)") { Patterns = ["*.png", "*.jpg", "*.jpeg"] }],
+        })).FirstOrDefault());
+
     // Ein Handy am USB-Kabel hat keinen Pfad. Abgebrochen wäre dafür die falsche Antwort.
     private static string? Pfad(IStorageItem? element) => element is null ? null
         : element.TryGetLocalPath() ?? throw new IOException("Dieser Ort lässt sich nicht verwenden. Wähle einen normalen Ordner.");

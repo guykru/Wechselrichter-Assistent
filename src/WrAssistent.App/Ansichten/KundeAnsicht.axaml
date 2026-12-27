@@ -91,7 +91,7 @@
                 <Border Classes="zeile" Padding="0,12">
                   <StackPanel Spacing="2">
                     <TextBlock Classes="feld">
-                      <Run Text="{Binding Datum, Mode=OneWay}" /><Run Foreground="{StaticResource FehlerText}" Text="{Binding FaelligText, Mode=OneWay}" />
+                      <Run Text="{Binding Datum, Mode=OneWay}" /><Run Foreground="{DynamicResource FehlerText}" Text="{Binding FaelligText, Mode=OneWay}" />
                     </TextBlock>
                     <TextBlock Classes="text" Text="{Binding Text}" />
                     <StackPanel Orientation="Horizontal" Spacing="20">
@@ -175,7 +175,7 @@
               <Button Grid.Column="1" Classes="sekundaer" Content="Besuch notieren" Command="{Binding BesuchNotierenCommand}" />
             </Grid>
 
-            <Border Name="Besuch" Background="{StaticResource Grund}" CornerRadius="12" Padding="20,18"
+            <Border Name="Besuch" Background="{DynamicResource Grund}" CornerRadius="12" Padding="20,18"
                     IsVisible="{Binding NotiertBesuch}">
               <StackPanel Spacing="12">
                 <FlexPanel Wrap="Wrap" ColumnSpacing="12" RowSpacing="12">
@@ -231,7 +231,7 @@
                       <TextBlock Classes="feld" Text="{Binding Datum}" />
                       <StackPanel Grid.Column="1" Spacing="2">
                         <TextBlock Classes="text">
-                          <Run FontWeight="Bold" Text="{Binding Titel, Mode=OneWay}" /><Run Foreground="{StaticResource TinteNeben}" Text="{Binding AnlageText, Mode=OneWay}" />
+                          <Run FontWeight="Bold" Text="{Binding Titel, Mode=OneWay}" /><Run Foreground="{DynamicResource TinteNeben}" Text="{Binding AnlageText, Mode=OneWay}" />
                         </TextBlock>
                         <TextBlock Classes="text" Text="{Binding Text}" IsVisible="{Binding HatText}" />
                         <ItemsControl ItemsSource="{Binding Fotos}" IsVisible="{Binding HatFotos}" Margin="0,8,0,0">

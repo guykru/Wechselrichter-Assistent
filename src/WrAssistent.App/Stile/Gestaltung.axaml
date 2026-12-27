@@ -7,27 +7,9 @@
   <Styles.Resources>
     <ResourceDictionary>
 
-      <!-- Farben -->
-      <SolidColorBrush x:Key="Tinte" Color="#10173A" />
-      <SolidColorBrush x:Key="TinteNeben" Color="#4A5478" />
-      <SolidColorBrush x:Key="Grund" Color="#EEF1F8" />
-      <SolidColorBrush x:Key="Flaeche" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="Nacht" Color="#10194F" />
-      <SolidColorBrush x:Key="NachtNeben" Color="#C3CCF0" />
-      <SolidColorBrush x:Key="NachtLinie" Color="#3B4889" />
-      <SolidColorBrush x:Key="Blau" Color="#2440D6" />
-      <SolidColorBrush x:Key="BlauDunkel" Color="#1B31AB" />
-      <SolidColorBrush x:Key="BlauHell" Color="#E6EAFF" />
-      <SolidColorBrush x:Key="Sonne" Color="#FFB81C" />
-      <SolidColorBrush x:Key="SonneHell" Color="#FFC94F" />
-      <SolidColorBrush x:Key="Rahmen" Color="#8792B3" />
-      <SolidColorBrush x:Key="Linie" Color="#DCE1EE" />
-      <SolidColorBrush x:Key="LinieKopf" Color="#D5DBEA" />
-      <SolidColorBrush x:Key="HinweisGrund" Color="#FFF0CC" />
-      <SolidColorBrush x:Key="WarnungGrund" Color="#FFE3DA" />
-      <SolidColorBrush x:Key="OffenText" Color="#9A5B00" />
-      <SolidColorBrush x:Key="FehlerText" Color="#B3301A" />
-      <SolidColorBrush x:Key="Schleier" Color="#10173A" Opacity="0.55" />
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://WrAssistent.App/Stile/Farben.axaml" />
+      </ResourceDictionary.MergedDictionaries>
 
       <!-- Erledigte Zellen sehen aus wie Solarmodule: alle 10 Pixel eine feine Linie. -->
       <LinearGradientBrush x:Key="Zellstreifen" StartPoint="0,0" EndPoint="10,0" SpreadMethod="Repeat">
@@ -44,44 +26,22 @@
       <!-- Doppelter Rahmen: Auf hellem wie auf dunklem Grund ist immer einer der beiden sichtbar. -->
       <FocusAdornerTemplate x:Key="Fokusrahmen">
         <Panel AdornerLayer.IsClipEnabled="False">
-          <Border Margin="-5" BorderBrush="{StaticResource Tinte}" BorderThickness="2" CornerRadius="14" />
-          <Border Margin="-3" BorderBrush="{StaticResource Flaeche}" BorderThickness="2" CornerRadius="12" />
+          <Border Margin="-5" BorderBrush="{DynamicResource Tinte}" BorderThickness="2" CornerRadius="14" />
+          <Border Margin="-3" BorderBrush="{DynamicResource Flaeche}" BorderThickness="2" CornerRadius="12" />
         </Panel>
       </FocusAdornerTemplate>
 
-      <!-- Fluent-Farben für Eingabefelder und Auswahllisten -->
+      <!-- Fluent-Masse für Eingabefelder und Auswahllisten -->
       <CornerRadius x:Key="ControlCornerRadius">10</CornerRadius>
       <Thickness x:Key="TextControlBorderThemeThickness">2</Thickness>
       <Thickness x:Key="TextControlBorderThemeThicknessFocused">3</Thickness>
-      <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="TextControlBorderBrush" Color="#8792B3" />
-      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#4A5478" />
-      <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#2440D6" />
-      <SolidColorBrush x:Key="TextControlForeground" Color="#10173A" />
-      <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#10173A" />
-      <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#10173A" />
       <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
-      <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#4A5478" />
-      <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#4A5478" />
-      <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#4A5478" />
       <Thickness x:Key="ComboBoxBorderThemeThickness">2</Thickness>
-      <SolidColorBrush x:Key="ComboBoxBackground" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushUnfocused" Color="#2440D6" />
-      <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#8792B3" />
-      <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#4A5478" />
-      <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#4A5478" />
-      <SolidColorBrush x:Key="ComboBoxPlaceHolderForeground" Color="#4A5478" />
-      <SolidColorBrush x:Key="SystemControlHighlightListAccentLowBrush" Color="#E6EAFF" />
 
       <!-- Ersetzt die Knopfvorlage von Fluent. Die Klassen unten setzen nur Farben und Masse. -->
       <ControlTheme x:Key="{x:Type Button}" TargetType="Button">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource Tinte}" />
+        <Setter Property="Foreground" Value="{DynamicResource Tinte}" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Cursor" Value="Hand" />
@@ -109,7 +69,7 @@
 
       <ControlTheme x:Key="{x:Type CheckBox}" TargetType="CheckBox">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource Tinte}" />
+        <Setter Property="Foreground" Value="{DynamicResource Tinte}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="MinHeight" Value="44" />
         <Setter Property="Cursor" Value="Hand" />
@@ -119,9 +79,9 @@
             <Border Background="{TemplateBinding Background}">
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                 <Border Name="Kasten" Width="24" Height="24" CornerRadius="4" VerticalAlignment="Center"
-                        Background="{StaticResource Flaeche}" BorderThickness="2"
-                        BorderBrush="{StaticResource Rahmen}">
-                  <Path Name="Haken" Data="M2,8 L7,13 L16,3" Stroke="{StaticResource Flaeche}" StrokeThickness="3"
+                        Background="{DynamicResource Flaeche}" BorderThickness="2"
+                        BorderBrush="{DynamicResource Rahmen}">
+                  <Path Name="Haken" Data="M2,8 L7,13 L16,3" Stroke="{DynamicResource AufDunkel}" StrokeThickness="3"
                         Stretch="Uniform" Margin="3" IsVisible="False" />
                 </Border>
                 <ContentPresenter Grid.Column="1" Name="PART_ContentPresenter"
@@ -136,11 +96,11 @@
           </ControlTemplate>
         </Setter>
         <Style Selector="^:pointerover /template/ Border#Kasten">
-          <Setter Property="BorderBrush" Value="{StaticResource TinteNeben}" />
+          <Setter Property="BorderBrush" Value="{DynamicResource TinteNeben}" />
         </Style>
         <Style Selector="^:checked /template/ Border#Kasten">
-          <Setter Property="Background" Value="{StaticResource Blau}" />
-          <Setter Property="BorderBrush" Value="{StaticResource Blau}" />
+          <Setter Property="Background" Value="{DynamicResource Blau}" />
+          <Setter Property="BorderBrush" Value="{DynamicResource Blau}" />
         </Style>
         <Style Selector="^:checked /template/ Path#Haken">
           <Setter Property="IsVisible" Value="True" />
@@ -154,8 +114,8 @@
   <Style Selector=":is(TemplatedControl).seite">
     <Setter Property="FontFamily" Value="{StaticResource SchriftText}" />
     <Setter Property="FontSize" Value="17" />
-    <Setter Property="Foreground" Value="{StaticResource Tinte}" />
-    <Setter Property="Background" Value="{StaticResource Grund}" />
+    <Setter Property="Foreground" Value="{DynamicResource Tinte}" />
+    <Setter Property="Background" Value="{DynamicResource Grund}" />
   </Style>
 
   <!-- Titel -->
@@ -207,7 +167,7 @@
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="TextBlock.neben">
-    <Setter Property="Foreground" Value="{StaticResource TinteNeben}" />
+    <Setter Property="Foreground" Value="{DynamicResource TinteNeben}" />
   </Style>
   <Style Selector="TextBlock.feld">
     <Setter Property="FontWeight" Value="SemiBold" />
@@ -224,37 +184,37 @@
     <Setter Property="FontSize" Value="15" />
     <Setter Property="LineHeight" Value="21.75" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{StaticResource FehlerText}" />
+    <Setter Property="Foreground" Value="{DynamicResource FehlerText}" />
   </Style>
   <Style Selector="TextBlock.wert">
     <Setter Property="FontSize" Value="21" />
   </Style>
   <Style Selector="TextBlock.wert.offen">
-    <Setter Property="Foreground" Value="{StaticResource OffenText}" />
+    <Setter Property="Foreground" Value="{DynamicResource OffenText}" />
   </Style>
   <Style Selector="TextBlock.auf-nacht">
-    <Setter Property="Foreground" Value="{StaticResource NachtNeben}" />
+    <Setter Property="Foreground" Value="{DynamicResource NachtNeben}" />
   </Style>
 
   <!-- Flächen -->
   <Style Selector="Border.karte">
-    <Setter Property="Background" Value="{StaticResource Flaeche}" />
+    <Setter Property="Background" Value="{DynamicResource Flaeche}" />
     <Setter Property="CornerRadius" Value="16" />
     <Setter Property="Padding" Value="26,24" />
   </Style>
   <Style Selector="Border.nacht">
-    <Setter Property="Background" Value="{StaticResource Nacht}" />
+    <Setter Property="Background" Value="{DynamicResource Nacht}" />
     <Setter Property="CornerRadius" Value="20" />
     <Setter Property="Padding" Value="40,36,40,40" />
-    <Setter Property="TextElement.Foreground" Value="{StaticResource Flaeche}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource AufDunkel}" />
   </Style>
   <Style Selector="Border.hinweis">
-    <Setter Property="Background" Value="{StaticResource HinweisGrund}" />
+    <Setter Property="Background" Value="{DynamicResource HinweisGrund}" />
     <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Padding" Value="18,14" />
   </Style>
   <Style Selector="Border.warnung">
-    <Setter Property="Background" Value="{StaticResource WarnungGrund}" />
+    <Setter Property="Background" Value="{DynamicResource WarnungGrund}" />
     <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Padding" Value="18,14" />
   </Style>
@@ -269,50 +229,51 @@
     <Setter Property="MinHeight" Value="48" />
   </Style>
   <Style Selector="Button.primaer">
-    <Setter Property="Background" Value="{StaticResource Blau}" />
-    <Setter Property="Foreground" Value="{StaticResource Flaeche}" />
+    <Setter Property="Background" Value="{DynamicResource Blau}" />
+    <Setter Property="Foreground" Value="{DynamicResource AufDunkel}" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="Padding" Value="24,0" />
   </Style>
   <Style Selector="Button.primaer:pointerover">
-    <Setter Property="Background" Value="{StaticResource BlauDunkel}" />
+    <Setter Property="Background" Value="{DynamicResource BlauDunkel}" />
   </Style>
   <Style Selector="Button.primaer.gross">
     <Setter Property="MinHeight" Value="56" />
     <Setter Property="FontSize" Value="18" />
   </Style>
   <Style Selector="Button.sekundaer">
-    <Setter Property="Background" Value="{StaticResource Flaeche}" />
-    <Setter Property="BorderBrush" Value="{StaticResource Rahmen}" />
+    <Setter Property="Background" Value="{DynamicResource Flaeche}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Rahmen}" />
     <Setter Property="BorderThickness" Value="2" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Padding" Value="20,0" />
   </Style>
   <Style Selector="Button.sekundaer:pointerover">
-    <Setter Property="Background" Value="{StaticResource BlauHell}" />
+    <Setter Property="Background" Value="{DynamicResource BlauHell}" />
   </Style>
   <Style Selector="Button.akzent">
-    <Setter Property="Background" Value="{StaticResource Sonne}" />
+    <Setter Property="Background" Value="{DynamicResource Sonne}" />
+    <Setter Property="Foreground" Value="{DynamicResource AufSonne}" />
     <Setter Property="FontSize" Value="19" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="MinHeight" Value="60" />
     <Setter Property="Padding" Value="30,0" />
   </Style>
   <Style Selector="Button.akzent:pointerover">
-    <Setter Property="Background" Value="{StaticResource SonneHell}" />
+    <Setter Property="Background" Value="{DynamicResource SonneHell}" />
   </Style>
   <Style Selector="Button.link">
-    <Setter Property="Foreground" Value="{StaticResource Blau}" />
+    <Setter Property="Foreground" Value="{DynamicResource BlauText}" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="MinHeight" Value="44" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
   </Style>
   <Style Selector="Button.link:pointerover">
-    <Setter Property="Foreground" Value="{StaticResource BlauDunkel}" />
+    <Setter Property="Foreground" Value="{DynamicResource BlauTextStark}" />
     <Setter Property="TextBlock.TextDecorations" Value="Underline" />
   </Style>
   <Style Selector="Button.link.gefahr">
-    <Setter Property="Foreground" Value="{StaticResource FehlerText}" />
+    <Setter Property="Foreground" Value="{DynamicResource FehlerText}" />
   </Style>
   <!-- «−» und «+» -->
   <Style Selector="Button.sekundaer.quadrat">
@@ -332,29 +293,29 @@
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="Button.bereich:pointerover">
-    <Setter Property="Background" Value="{StaticResource Grund}" />
+    <Setter Property="Background" Value="{DynamicResource Grund}" />
   </Style>
   <Style Selector="Button.bereich.aktiv">
-    <Setter Property="Background" Value="{StaticResource BlauHell}" />
-    <Setter Property="Foreground" Value="{StaticResource Blau}" />
+    <Setter Property="Background" Value="{DynamicResource BlauHell}" />
+    <Setter Property="Foreground" Value="{DynamicResource BlauText}" />
   </Style>
   <!-- Ansichten einer Anlage -->
   <Style Selector="Button.reiter">
     <Setter Property="FontSize" Value="18" />
     <Setter Property="FontWeight" Value="Medium" />
-    <Setter Property="Foreground" Value="{StaticResource TinteNeben}" />
+    <Setter Property="Foreground" Value="{DynamicResource TinteNeben}" />
     <Setter Property="MinHeight" Value="46" />
     <Setter Property="Padding" Value="2,4,2,0" />
     <Setter Property="BorderThickness" Value="0,0,0,4" />
     <Setter Property="BorderBrush" Value="Transparent" />
   </Style>
   <Style Selector="Button.reiter:pointerover">
-    <Setter Property="Foreground" Value="{StaticResource Tinte}" />
+    <Setter Property="Foreground" Value="{DynamicResource Tinte}" />
   </Style>
   <Style Selector="Button.reiter.aktiv">
     <Setter Property="FontWeight" Value="Bold" />
-    <Setter Property="Foreground" Value="{StaticResource Tinte}" />
-    <Setter Property="BorderBrush" Value="{StaticResource Blau}" />
+    <Setter Property="Foreground" Value="{DynamicResource Tinte}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BlauText}" />
   </Style>
 
   <!-- Kopf eines Vorschlags, klappt die Einzelheiten auf -->
@@ -366,23 +327,23 @@
     <Setter Property="Padding" Value="24,10" />
   </Style>
   <Style Selector="Button.aufklappen:pointerover">
-    <Setter Property="Background" Value="{StaticResource BlauHell}" />
+    <Setter Property="Background" Value="{DynamicResource BlauHell}" />
   </Style>
   <Style Selector="TextBlock.sicherheit">
-    <Setter Property="Foreground" Value="{StaticResource FehlerText}" />
+    <Setter Property="Foreground" Value="{DynamicResource FehlerText}" />
   </Style>
   <Style Selector="TextBlock.stufe-fehler">
-    <Setter Property="Foreground" Value="{StaticResource OffenText}" />
+    <Setter Property="Foreground" Value="{DynamicResource OffenText}" />
   </Style>
   <Style Selector="TextBlock.optimierung">
-    <Setter Property="Foreground" Value="{StaticResource Blau}" />
+    <Setter Property="Foreground" Value="{DynamicResource BlauText}" />
   </Style>
 
   <!-- Auswahl als Knopfgruppe, etwa Leistung oder Batteriemodul -->
   <Style Selector="RadioButton.wahl">
-    <Setter Property="Background" Value="{StaticResource Flaeche}" />
-    <Setter Property="Foreground" Value="{StaticResource Tinte}" />
-    <Setter Property="BorderBrush" Value="{StaticResource Rahmen}" />
+    <Setter Property="Background" Value="{DynamicResource Flaeche}" />
+    <Setter Property="Foreground" Value="{DynamicResource Tinte}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Rahmen}" />
     <Setter Property="BorderThickness" Value="2" />
     <Setter Property="CornerRadius" Value="10" />
     <Setter Property="MinHeight" Value="46" />
@@ -408,12 +369,12 @@
     </Setter>
   </Style>
   <Style Selector="RadioButton.wahl:pointerover">
-    <Setter Property="Background" Value="{StaticResource BlauHell}" />
+    <Setter Property="Background" Value="{DynamicResource BlauHell}" />
   </Style>
   <Style Selector="RadioButton.wahl:checked">
-    <Setter Property="Background" Value="{StaticResource Blau}" />
-    <Setter Property="BorderBrush" Value="{StaticResource Blau}" />
-    <Setter Property="Foreground" Value="{StaticResource Flaeche}" />
+    <Setter Property="Background" Value="{DynamicResource Blau}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Blau}" />
+    <Setter Property="Foreground" Value="{DynamicResource AufDunkel}" />
   </Style>
 
   <!-- Eingaben -->
@@ -423,32 +384,36 @@
     <Setter Property="Padding" Value="12,0" />
   </Style>
   <Style Selector="TextBox">
-    <Setter Property="PlaceholderForeground" Value="{StaticResource TinteNeben}" />
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource TinteNeben}" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
   <Style Selector="ComboBox">
-    <Setter Property="PlaceholderForeground" Value="{StaticResource TinteNeben}" />
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource TinteNeben}" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="FocusAdorner" Value="{StaticResource Fokusrahmen}" />
   </Style>
+  <!-- Die Liste liegt in einem eigenen Fenster und soll trotzdem mit der Schriftgrösse wachsen. -->
+  <Style Selector="ComboBox /template/ Popup#PART_Popup">
+    <Setter Property="InheritsTransform" Value="True" />
+  </Style>
   <Style Selector="TextBox.ungueltig /template/ Border#PART_BorderElement">
-    <Setter Property="BorderBrush" Value="{StaticResource FehlerText}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource FehlerText}" />
   </Style>
 
   <!-- Tabellen: ein Border.tabellenkopf, darunter ein ItemsControl.tabelle mit Border.zeile je Eintrag. -->
   <Style Selector="Border.tabellenkopf">
-    <Setter Property="BorderBrush" Value="{StaticResource Tinte}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Tinte}" />
     <Setter Property="BorderThickness" Value="0,0,0,2" />
     <Setter Property="Padding" Value="0,12,0,10" />
   </Style>
   <Style Selector="Border.tabellenkopf TextBlock">
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{StaticResource TinteNeben}" />
+    <Setter Property="Foreground" Value="{DynamicResource TinteNeben}" />
     <Setter Property="LineHeight" Value="24.65" />
   </Style>
   <Style Selector="Border.zeile">
-    <Setter Property="BorderBrush" Value="{StaticResource Linie}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Linie}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
     <Setter Property="Padding" Value="0,9" />
   </Style>
@@ -458,18 +423,21 @@
 
   <!-- Kunden: Anlagen in der Karte ihres Kunden, gelb ohne Kunde -->
   <Style Selector="Border.anlagenzeile">
-    <Setter Property="BorderBrush" Value="{StaticResource Linie}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Linie}" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
     <Setter Property="Padding" Value="0,10" />
   </Style>
   <Style Selector="Border.ohne-kunde">
-    <Setter Property="Background" Value="{StaticResource HinweisGrund}" />
+    <Setter Property="Background" Value="{DynamicResource HinweisGrund}" />
   </Style>
   <Style Selector="Border.ohne-kunde Border.anlagenzeile">
-    <Setter Property="BorderBrush" Value="#E6CF93" />
+    <Setter Property="BorderBrush" Value="{DynamicResource HinweisLinie}" />
+  </Style>
+  <Style Selector="Button.link.auf-sonne">
+    <Setter Property="Foreground" Value="{DynamicResource AufSonne}" />
   </Style>
   <Style Selector="Button.link.dunkel">
-    <Setter Property="Foreground" Value="{StaticResource Tinte}" />
+    <Setter Property="Foreground" Value="{DynamicResource Tinte}" />
   </Style>
   <Style Selector="RadioButton.wahl.links">
     <Setter Property="Template">
@@ -491,43 +459,43 @@
 
   <!-- Datenschutz: Zustand der Festplatte -->
   <Style Selector="Border.schutz">
-    <Setter Property="Background" Value="{StaticResource HinweisGrund}" />
+    <Setter Property="Background" Value="{DynamicResource HinweisGrund}" />
     <Setter Property="CornerRadius" Value="20" />
     <Setter Property="Padding" Value="40,36" />
   </Style>
   <Style Selector="Border.schutz.schlecht">
-    <Setter Property="Background" Value="{StaticResource WarnungGrund}" />
+    <Setter Property="Background" Value="{DynamicResource WarnungGrund}" />
   </Style>
   <Style Selector="Border.schutz.gut">
-    <Setter Property="Background" Value="{StaticResource Nacht}" />
-    <Setter Property="TextElement.Foreground" Value="{StaticResource Flaeche}" />
+    <Setter Property="Background" Value="{DynamicResource Nacht}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource AufDunkel}" />
   </Style>
   <Style Selector="TextBlock.feld.gefahr">
-    <Setter Property="Foreground" Value="{StaticResource FehlerText}" />
+    <Setter Property="Foreground" Value="{DynamicResource FehlerText}" />
   </Style>
 
   <!-- Fortschrittszellen: Border.zelle, dazu erledigt oder aktuell. Mit auf-nacht für dunklen Grund. -->
   <Style Selector="Border.zelle">
-    <Setter Property="BorderBrush" Value="#A9B3CE" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ZelleRahmen}" />
     <Setter Property="BorderThickness" Value="1.5" />
     <Setter Property="CornerRadius" Value="3" />
   </Style>
   <Style Selector="Border.zelle.auf-nacht">
-    <Setter Property="BorderBrush" Value="#5C69A8" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ZelleNachtRahmen}" />
     <Setter Property="BorderThickness" Value="2" />
     <Setter Property="CornerRadius" Value="5" />
   </Style>
   <Style Selector="Border.zelle.erledigt">
-    <Setter Property="Background" Value="{StaticResource Blau}" />
-    <Setter Property="BorderBrush" Value="{StaticResource Blau}" />
+    <Setter Property="Background" Value="{DynamicResource Blau}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Blau}" />
   </Style>
   <Style Selector="Border.zelle.auf-nacht.erledigt">
-    <Setter Property="Background" Value="#4A64F5" />
-    <Setter Property="BorderBrush" Value="#4A64F5" />
+    <Setter Property="Background" Value="{DynamicResource ZelleNacht}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ZelleNacht}" />
   </Style>
   <Style Selector="Border.zelle.aktuell">
-    <Setter Property="Background" Value="{StaticResource Sonne}" />
-    <Setter Property="BorderBrush" Value="{StaticResource Sonne}" />
+    <Setter Property="Background" Value="{DynamicResource Sonne}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Sonne}" />
   </Style>
   <Style Selector="Border.zelle > Border.streifen">
     <Setter Property="IsVisible" Value="False" />
@@ -552,27 +520,27 @@
     <Setter Property="VerticalContentAlignment" Value="Stretch" />
   </Style>
   <Style Selector="Button.schrittzelle:pointerover Border.zelle">
-    <Setter Property="BorderBrush" Value="{StaticResource TinteNeben}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource TinteNeben}" />
   </Style>
   <Style Selector="TextBlock.zellnummer">
     <Setter Property="FontFamily" Value="{StaticResource SchriftTitel}" />
     <Setter Property="FontWeight" Value="ExtraBold" />
     <Setter Property="FontSize" Value="19" />
-    <Setter Property="Foreground" Value="{StaticResource TinteNeben}" />
+    <Setter Property="Foreground" Value="{DynamicResource TinteNeben}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBlock.zellnummer.erledigt">
-    <Setter Property="Foreground" Value="{StaticResource Flaeche}" />
+    <Setter Property="Foreground" Value="{DynamicResource AufDunkel}" />
   </Style>
   <Style Selector="TextBlock.zellnummer.aktuell">
-    <Setter Property="Foreground" Value="{StaticResource Tinte}" />
+    <Setter Property="Foreground" Value="{DynamicResource AufSonne}" />
   </Style>
   <Style Selector="Border.nacht Border.karte">
-    <Setter Property="TextElement.Foreground" Value="{StaticResource Tinte}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource Tinte}" />
   </Style>
   <Style Selector="Border.nachtzeile">
-    <Setter Property="BorderBrush" Value="{StaticResource NachtLinie}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource NachtLinie}" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
     <Setter Property="Padding" Value="0,8" />
   </Style>
@@ -582,13 +550,13 @@
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="TextBlock.wert.auf-nacht">
-    <Setter Property="Foreground" Value="{StaticResource Sonne}" />
+    <Setter Property="Foreground" Value="{DynamicResource Sonne}" />
   </Style>
   <Style Selector="TextBlock.wert.auf-nacht.offen">
-    <Setter Property="Foreground" Value="{StaticResource Flaeche}" />
+    <Setter Property="Foreground" Value="{DynamicResource AufDunkel}" />
   </Style>
   <Style Selector="Button.link.auf-nacht">
-    <Setter Property="Foreground" Value="{StaticResource NachtNeben}" />
+    <Setter Property="Foreground" Value="{DynamicResource NachtNeben}" />
     <Setter Property="FontSize" Value="15" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="MinHeight" Value="28" />
@@ -596,14 +564,14 @@
     <Setter Property="TextBlock.TextDecorations" Value="Underline" />
   </Style>
   <Style Selector="Button.link.auf-nacht:pointerover">
-    <Setter Property="Foreground" Value="{StaticResource Flaeche}" />
+    <Setter Property="Foreground" Value="{DynamicResource AufDunkel}" />
   </Style>
   <Style Selector="Border.fotokachel">
     <Setter Property="Width" Value="112" />
     <Setter Property="Height" Value="84" />
     <Setter Property="CornerRadius" Value="8" />
     <Setter Property="ClipToBounds" Value="True" />
-    <Setter Property="Background" Value="{StaticResource Linie}" />
+    <Setter Property="Background" Value="{DynamicResource Linie}" />
   </Style>
 
   <!-- Protokoll: mehrzeilige Bemerkung und die Vorschau als Blatt Papier -->
@@ -617,13 +585,13 @@
     <Setter Property="VerticalContentAlignment" Value="Top" />
   </Style>
   <Style Selector="Border.blatt">
-    <Setter Property="Background" Value="{StaticResource Flaeche}" />
+    <Setter Property="Background" Value="{DynamicResource Flaeche}" />
     <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="BoxShadow" Value="0 2 0 0 #C5CDE0" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Blattschatten}" />
     <Setter Property="Padding" Value="44,40,44,34" />
   </Style>
   <Style Selector="Border.blattzeile">
-    <Setter Property="BorderBrush" Value="{StaticResource Linie}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Linie}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
     <Setter Property="Padding" Value="0,7" />
   </Style>

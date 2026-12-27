@@ -18,7 +18,7 @@
           <Button Classes="akzent" Content="Herunterladen und installieren" Command="{Binding InstalliereCommand}"
                   IsVisible="{Binding KannInstallieren}" />
         </FlexPanel>
-        <ProgressBar Maximum="1" Value="{Binding Fortschritt}" Height="6" MinWidth="0" Foreground="{StaticResource Sonne}"
+        <ProgressBar Maximum="1" Value="{Binding Fortschritt}" Height="6" MinWidth="0" Foreground="{DynamicResource Sonne}"
                      IsVisible="{Binding Laedt}" AutomationProperties.Name="Fortschritt des Downloads" />
       </StackPanel>
     </Border>

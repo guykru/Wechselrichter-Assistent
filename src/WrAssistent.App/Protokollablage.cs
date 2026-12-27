@@ -108,6 +108,10 @@ public static class Protokollablage
             [.. fotos.Select(f => new FotoDatei(f.Id, dienste.Fotos.Pfad(f)))])
         {
             Demo = dienste.IstDemo,
+            Firma = dienste.Firma.Lies(),
+            Kunde = dienste.Kunden.Zuordnung().TryGetValue(anlage.Id, out var kunde)
+                ? dienste.Kunden.Alle().FirstOrDefault(k => k.Id == kunde)?.Name : null,
+            Namensform = dienste.IstDemo ? Dateinamenform.Art : dienste.Laptop.Lies().Namensform,
             Aenderungen = dienste.Aenderungen.Alle(anlage.Id),
         };
     }
