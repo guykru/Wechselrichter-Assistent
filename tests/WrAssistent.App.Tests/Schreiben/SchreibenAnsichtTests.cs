@@ -30,6 +30,12 @@ public sealed class SchreibenAnsichtTests
 
         fenster.Finde<Button>("Auslesen").Command!.Execute(null);
         await LeseansichtenTests.Bis(() => modell.HatZeilen && !modell.Laeuft);
+        Testumgebung.Ruhe();
+        LeseansichtenTests.Halte(fenster, "schreiben-beginnen");
+        fenster.Finde<Button>("Beginnen").Command!.Execute(null);
+        Testumgebung.Ruhe();
+        fenster.Finde<Button>("Ja").Command!.Execute(null);
+        Testumgebung.Ruhe();
         Assert.Equal(3, fenster.Sichtbar<Button>().Count(b => b.Content as string == "Schreiben"));
         LeseansichtenTests.Halte(fenster, "schreiben-werte");
 
@@ -45,6 +51,9 @@ public sealed class SchreibenAnsichtTests
         await LeseansichtenTests.Bis(() => modell.ErgebnisIstGut);
         Assert.Contains("Alten Wert zurückschreiben", fenster.Sichtbar<Button>().Select(b => b.Content as string));
         LeseansichtenTests.Halte(fenster, "schreiben-geschrieben");
+        fenster.Finde<Button>("DisplayJa").Command!.Execute(null);
+        Testumgebung.Ruhe();
+        LeseansichtenTests.Halte(fenster, "schreiben-naechster");
 
         geraet.Sende = antwort => geraet.Anfragen.Count(a => a[0] == 0x10) > 1 ? [] : [antwort];
         modell.Zeilen.Single(z => z.SollwertId == "batterie.schwach").Schreibe.Execute(null);
@@ -54,6 +63,13 @@ public sealed class SchreibenAnsichtTests
         Testumgebung.Ruhe();
         Assert.Contains("Lies das Gerät neu aus, bevor du weitere Werte schreibst.", fenster.Texte());
         LeseansichtenTests.Halte(fenster, "schreiben-ungewiss");
+
+        fenster.Finde<Button>("DisplayNein").Command!.Execute(null);
+        Testumgebung.Ruhe();
+        fenster.Finde<Button>("Ja").Command!.Execute(null);
+        Testumgebung.Ruhe();
+        Assert.Contains("Schreibtest gestoppt", fenster.Texte());
+        LeseansichtenTests.Halte(fenster, "schreiben-gestoppt");
     }
 
     [AvaloniaFact]

@@ -21,6 +21,7 @@ public static class ReiterId
     public const string Pruefung = "pruefung";
     public const string Auslesen = "auslesen";
     public const string Geraeteinfo = "geraeteinfo";
+    public const string Kontrolle = "kontrolle";
     public const string Live = "live";
 }
 

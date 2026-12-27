@@ -1,0 +1,327 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             xmlns:d="using:WrAssistent.DeyeLesen"
+             xmlns:p="using:WrAssistent.Protokoll"
+             x:Class="WrAssistent.App.Ansichten.KontrolleAnsicht"
+             x:DataType="m:KontrolleModell">
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="d:Infozeile">
+      <Border Classes="zeile">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+          <TextBlock Classes="text" Text="{Binding Name}" />
+          <TextBlock Grid.Column="1" Classes="feld" TextAlignment="Right" Text="{Binding Wert}" />
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <StackPanel Spacing="24">
+
+    <!-- Anfang -->
+    <StackPanel Spacing="24" IsVisible="{Binding ZeigtStart}">
+      <Border Name="OhneVerbindung" Classes="karte" IsVisible="{Binding BrauchtVerbindung}">
+        <StackPanel Spacing="16">
+          <TextBlock Classes="titel-karte" Text="Noch kein Gerät verbunden" AutomationProperties.HeadingLevel="2" />
+          <TextBlock Classes="text" Text="Suche den Wechselrichter zuerst unter «Gerät auslesen». Danach liest die Kontrolle seine Einstellungen und vergleicht sie mit dem früheren Stand." />
+          <Button Name="ZumAuslesen" Classes="primaer" HorizontalAlignment="Left" Content="Gerät suchen" Command="{Binding ZumAuslesenCommand}" />
+        </StackPanel>
+      </Border>
+
+      <Border Name="Fertig" Classes="karte" Padding="22,14" AutomationProperties.LiveSetting="Polite"
+              IsVisible="{Binding Abgeschlossen, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock Classes="text" Text="{Binding Abgeschlossen}" />
+      </Border>
+
+      <Border Classes="nacht" Padding="40,28,40,32" IsVisible="{Binding !BrauchtVerbindung}">
+        <StackPanel Spacing="18">
+          <StackPanel>
+            <TextBlock Classes="text auf-nacht" Text="{Binding Anlagenname, StringFormat='Jahreskontrolle {0}'}" />
+            <TextBlock Classes="titel-gross" Margin="0,2,0,4" Text="Gerät lesen und mit früher vergleichen" />
+            <TextBlock Classes="text auf-nacht" Text="{Binding LetzteKontrolle}" />
+          </StackPanel>
+          <Button Name="Starten" Classes="akzent" HorizontalAlignment="Left" Content="Kontrolle starten" Command="{Binding LiesCommand}" />
+          <TextBlock Classes="text auf-nacht" Text="Die Kontrolle liest nur. Sie stellt nichts am Gerät um. Gespeichert wird erst beim Abschluss." />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="karte" IsVisible="{Binding Liest}">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="titel-karte" Text="Liest Einstellungen, Zustand und Zähler" AutomationProperties.LiveSetting="Polite" />
+          <ProgressBar IsIndeterminate="{Binding Liest}" Height="6" Foreground="{DynamicResource Sonne}"
+                       Background="{DynamicResource Linie}" AutomationProperties.Name="Liest das Gerät" />
+        </StackPanel>
+      </Border>
+
+      <Border Name="Hilfe" Classes="warnung" CornerRadius="16" Padding="26,24" AutomationProperties.LiveSetting="Assertive"
+              IsVisible="{Binding Hilfe, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="titel-karte" Text="{Binding Hilfe.Meldung, FallbackValue=''}" AutomationProperties.HeadingLevel="2" />
+          <TextBlock Classes="text" Text="Unter «Gerät auslesen» stehen die nächsten Schritte, dort kannst du auch die Angaben korrigieren." />
+          <Button Classes="sekundaer" HorizontalAlignment="Left" Content="Zu «Gerät auslesen»" Command="{Binding ZumAuslesenCommand}" />
+        </StackPanel>
+      </Border>
+
+      <Border Name="Sperre" Classes="warnung" AutomationProperties.LiveSetting="Assertive"
+              IsVisible="{Binding Sperre, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="text" Text="{Binding Sperre}" />
+          <Button Classes="sekundaer" HorizontalAlignment="Left" Content="Zu «Gerät auslesen»" Command="{Binding ZumAuslesenCommand}" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+
+    <!-- Kontrolle -->
+    <StackPanel Spacing="24" IsVisible="{Binding ZeigtErgebnis}">
+      <Border Classes="nacht" Padding="40,28,40,32">
+        <FlexPanel Wrap="Wrap" ColumnSpacing="32" RowSpacing="16" AlignItems="Center" JustifyContent="SpaceBetween">
+          <StackPanel Flex.Basis="420" Flex.Grow="1">
+            <TextBlock Classes="text auf-nacht" Text="Was hat sich geändert?" />
+            <TextBlock Name="Titel" Classes="titel-gross" Margin="0,2,0,4" Text="{Binding Titel}" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Classes="text auf-nacht" Text="{Binding Vergleichstext}" />
+          </StackPanel>
+          <Button Name="NeuLesen" Classes="akzent" Content="Neu auslesen" Command="{Binding LiesCommand}" />
+        </FlexPanel>
+      </Border>
+
+      <Border Classes="hinweis" IsVisible="{Binding OhneVergleich, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock Classes="text" Text="{Binding OhneVergleich}" />
+      </Border>
+
+      <Border Classes="hinweis" IsVisible="{Binding Unvollstaendig}">
+        <TextBlock Classes="text" Text="Einen Teil der Werte hat das Gerät nicht geliefert. Er steht als «nicht gelesen» da." />
+      </Border>
+
+      <ItemsControl Name="Aenderungen" ItemsSource="{Binding Aenderungen}" IsVisible="{Binding HatAenderungen}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="16" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="m:Aenderungskarte">
+            <Border Classes="karte" Classes.warnung="{Binding IstOffen}">
+              <StackPanel Spacing="14">
+                <FlexPanel Wrap="Wrap" ColumnSpacing="32" RowSpacing="12" AlignItems="Center" JustifyContent="SpaceBetween">
+                  <StackPanel Flex.Basis="260" Flex.Grow="1">
+                    <TextBlock Classes="titel-karte" Text="{Binding Name}" AutomationProperties.HeadingLevel="2" />
+                    <TextBlock Classes="neben" Text="{Binding Seite}" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="28">
+                    <StackPanel>
+                      <TextBlock Classes="neben" Text="Früher" />
+                      <TextBlock Classes="feld" Text="{Binding Frueher}" />
+                    </StackPanel>
+                    <StackPanel>
+                      <TextBlock Classes="neben" Text="Heute" />
+                      <TextBlock Classes="feld" Text="{Binding Heute}" />
+                    </StackPanel>
+                  </StackPanel>
+                </FlexPanel>
+                <FlexPanel Wrap="Wrap" ColumnSpacing="12" RowSpacing="12" IsVisible="{Binding IstOffen}">
+                  <Button Classes="sekundaer" Content="Ist so gewollt" Command="{Binding GewolltCommand}" />
+                  <Button Classes="sekundaer" Content="Stelle ich am Display zurück" Command="{Binding ZurueckCommand}" />
+                </FlexPanel>
+                <FlexPanel Wrap="Wrap" ColumnSpacing="20" RowSpacing="8" AlignItems="Center" IsVisible="{Binding IstBeurteilt}">
+                  <TextBlock Classes="feld" Text="{Binding Urteil}" />
+                  <Button Classes="link" Content="Ändern" Command="{Binding AendernCommand}" />
+                </FlexPanel>
+                <TextBlock Classes="text" Text="{Binding Hinweis}"
+                           IsVisible="{Binding Hinweis, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Border Classes="hinweis" IsVisible="{Binding HatFirmware}">
+        <TextBlock Classes="text" Text="{Binding Firmware}" />
+      </Border>
+
+      <Border Classes="karte">
+        <StackPanel Spacing="12">
+          <FlexPanel Wrap="Wrap" ColumnSpacing="20" RowSpacing="8" AlignItems="Center" JustifyContent="SpaceBetween">
+            <TextBlock Classes="titel-karte" Text="Alle Einstellungen im Vergleich" AutomationProperties.HeadingLevel="2" />
+            <Button Name="VergleichSchalter" Classes="link" Content="Zeigen oder verbergen" Command="{Binding SchalteVergleichCommand}" />
+          </FlexPanel>
+          <StackPanel IsVisible="{Binding ZeigtVergleich}">
+            <Border Classes="tabellenkopf">
+              <Grid ColumnDefinitions="*,120,120,170" ColumnSpacing="16">
+                <TextBlock Text="Einstellung" />
+                <TextBlock Grid.Column="1" Text="Früher" />
+                <TextBlock Grid.Column="2" Text="Heute" />
+                <TextBlock Grid.Column="3" Text="Ergebnis" />
+              </Grid>
+            </Border>
+            <ItemsControl Classes="tabelle" ItemsSource="{Binding Zeilen}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="m:Vergleichszeile">
+                  <Border Classes="zeile">
+                    <Grid ColumnDefinitions="*,120,120,170" ColumnSpacing="16">
+                      <StackPanel>
+                        <TextBlock Classes="feld" Text="{Binding Name}" TextWrapping="Wrap" />
+                        <TextBlock Classes="neben" Text="{Binding Seite}" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Classes="text" Text="{Binding Frueher}" />
+                      <TextBlock Grid.Column="2" Classes="text" Text="{Binding Heute}" />
+                      <TextBlock Grid.Column="3" Classes="text" Classes.feld="{Binding IstGeaendert}" Text="{Binding ErgebnisText}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Name="Meldungen" Classes="karte" Classes.warnung="{Binding HatMeldungen}" Classes.gross="{Binding HatMeldungen}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="titel-karte" Text="{Binding Meldungstitel}" AutomationProperties.HeadingLevel="2" />
+          <ItemsControl Classes="tabelle" ItemsSource="{Binding Meldungen}" IsVisible="{Binding HatMeldungen}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="d:Geraetemeldung">
+                <Border Classes="zeile">
+                  <Grid ColumnDefinitions="110,*" ColumnSpacing="20">
+                    <TextBlock Classes="feld" Text="{Binding Code}" />
+                    <StackPanel Grid.Column="1">
+                      <TextBlock Classes="feld" Text="{Binding Text}" />
+                      <TextBlock Classes="text" Text="{Binding Hinweis}" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <Border Name="UhrFalsch" Classes="hinweis" IsVisible="{Binding UhrFalsch}">
+        <TextBlock Classes="text" Text="{Binding Uhrvergleich, StringFormat='Die Uhr am Gerät {0}. Stelle sie am Display richtig, denn die Nutzungszeiten richten sich nach ihr.'}" />
+      </Border>
+
+      <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="24" AlignItems="FlexStart">
+        <Border Classes="karte" Flex.Basis="420" Flex.Grow="1">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="titel-karte" Text="Batterie" AutomationProperties.HeadingLevel="2" />
+            <ItemsControl Classes="tabelle" ItemsSource="{Binding Batterie}" />
+          </StackPanel>
+        </Border>
+        <Border Classes="karte" Flex.Basis="420" Flex.Grow="1">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="titel-karte" Text="Gerät" AutomationProperties.HeadingLevel="2" />
+            <ItemsControl Classes="tabelle" ItemsSource="{Binding Geraet}" />
+            <Border Classes="zeile">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="20">
+                <TextBlock Classes="text" Text="Uhr des Geräts" />
+                <TextBlock Grid.Column="1" Classes="feld" TextAlignment="Right" Text="{Binding Uhrvergleich}" />
+              </Grid>
+            </Border>
+          </StackPanel>
+        </Border>
+      </FlexPanel>
+
+      <Border Classes="karte" IsVisible="{Binding HatZaehler}">
+        <StackPanel>
+          <TextBlock Classes="titel-karte" Text="Zähler" AutomationProperties.HeadingLevel="2" />
+          <Border Classes="tabellenkopf">
+            <Grid ColumnDefinitions="*,150,150,150" ColumnSpacing="16">
+              <TextBlock Text="Zähler" />
+              <TextBlock Grid.Column="1" TextAlignment="Right" Text="Früher" />
+              <TextBlock Grid.Column="2" TextAlignment="Right" Text="Heute" />
+              <TextBlock Grid.Column="3" TextAlignment="Right" Text="Seither" />
+            </Grid>
+          </Border>
+          <ItemsControl Classes="tabelle" ItemsSource="{Binding Zaehler}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="p:Zaehlerzeile">
+                <Border Classes="zeile">
+                  <Grid ColumnDefinitions="*,150,150,150" ColumnSpacing="16">
+                    <TextBlock Classes="text" Text="{Binding Name}" />
+                    <TextBlock Grid.Column="1" Classes="text" TextAlignment="Right" Text="{Binding Frueher}" />
+                    <TextBlock Grid.Column="2" Classes="feld" TextAlignment="Right" Text="{Binding Heute}" />
+                    <TextBlock Grid.Column="3" Classes="feld" TextAlignment="Right" Text="{Binding Seither}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <Border Name="Punkte" Classes="karte">
+        <StackPanel Spacing="14">
+          <FlexPanel Wrap="Wrap" ColumnSpacing="20" RowSpacing="8" AlignItems="Center" JustifyContent="SpaceBetween">
+            <StackPanel Flex.Basis="320" Flex.Grow="1">
+              <TextBlock Classes="titel-karte" Text="Am Gerät ansehen" AutomationProperties.HeadingLevel="2" />
+              <TextBlock Classes="neben" Text="{Binding Punktestand}" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+            <Button Name="PunkteAendern" Classes="link" Content="Eigene Punkte ändern" Command="{Binding SchaltePunkteCommand}" />
+          </FlexPanel>
+          <TextBlock Classes="text" Text="Diese Einstellungen kann die App nicht sicher lesen. Sieh sie am Display an. Darunter stehen deine eigenen Punkte." />
+          <ItemsControl ItemsSource="{Binding Punkte}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="6" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="m:Punktzeile">
+                <CheckBox IsChecked="{Binding Abgehakt}">
+                  <TextBlock Classes="text" Text="{Binding Text}" />
+                </CheckBox>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Spacing="10" IsVisible="{Binding PunkteOffen}">
+            <TextBlock Classes="feld" Text="Eigene Punkte, einer je Zeile. Sie gelten für alle Anlagen." />
+            <TextBox Name="EigenePunkte" Classes="mehrzeilig" Text="{Binding EigenePunkteText}" MaxLength="2000"
+                     AutomationProperties.Name="Eigene Punkte, einer je Zeile" />
+            <Button Name="PunkteSpeichern" Classes="sekundaer" HorizontalAlignment="Left" Content="Liste speichern"
+                    Command="{Binding SpeicherePunkteCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Button Name="ZumAbschluss" Classes="primaer gross" MinHeight="60" HorizontalAlignment="Stretch"
+              Content="Weiter zum Abschluss" Command="{Binding ZumAbschlussCommand}" />
+      <TextBlock Classes="neben" Text="Diese Seite liest nur und stellt nichts am Gerät um." />
+    </StackPanel>
+
+    <!-- Abschluss -->
+    <StackPanel Spacing="24" IsVisible="{Binding ZeigtAbschluss}">
+      <Border Classes="karte">
+        <StackPanel Spacing="18">
+          <TextBlock Classes="titel-karte" Text="Kontrolle abschliessen" AutomationProperties.HeadingLevel="2" />
+          <StackPanel Spacing="8">
+            <TextBlock Classes="feld" Text="Ergebnis" />
+            <ComboBox Name="Ergebnis" ItemsSource="{Binding Ergebnisse}" SelectedItem="{Binding Ergebnis}"
+                      HorizontalAlignment="Left" MinWidth="320" AutomationProperties.Name="Ergebnis" />
+          </StackPanel>
+          <StackPanel Spacing="8">
+            <TextBlock Classes="feld" Text="Bemerkung für den Bericht" />
+            <TextBox Name="Bemerkung" Classes="mehrzeilig" Text="{Binding Bemerkung}" MaxLength="4000"
+                     AutomationProperties.Name="Bemerkung für den Bericht" />
+          </StackPanel>
+          <CheckBox Name="Erinnern" IsChecked="{Binding Erinnern}" IsVisible="{Binding KannErinnern}">
+            <TextBlock Classes="text" Text="{Binding Erinnerungstext}" />
+          </CheckBox>
+          <TextBlock Classes="neben" IsVisible="{Binding !KannErinnern}"
+                     Text="Diese Anlage hat noch keinen Kunden. Erinnerungen gehören zum Kunden, darum gibt es hier keine." />
+
+          <Button Name="Abschliessen" Classes="primaer gross" MinHeight="60" HorizontalAlignment="Stretch"
+                  Content="Abschliessen und Bericht als PDF speichern" Command="{Binding SchliesseAbCommand}" />
+          <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="8">
+            <Button Classes="link" Content="Zurück zur Kontrolle" Command="{Binding ZurKontrolleCommand}" />
+            <Button Classes="link" Content="An einem anderen Ort speichern" Command="{Binding SchliesseAbCommand}"
+                    CommandParameter="woanders" IsVisible="{Binding HatFestenOrdner}" />
+          </FlexPanel>
+          <TextBlock Classes="neben" Text="Der Bericht wird geschrieben …" AutomationProperties.LiveSetting="Polite"
+                     IsVisible="{Binding SchliesseAbCommand.IsRunning}" />
+          <TextBlock Name="Fehler" Classes="fehler" Text="{Binding Fehler}" AutomationProperties.LiveSetting="Assertive"
+                     IsVisible="{Binding Fehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock Classes="neben" Text="Der Bericht kommt als PDF in den Verlauf der Anlage. Die App merkt sich den Stand von heute für die nächste Kontrolle." />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

@@ -115,7 +115,7 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
 
     public bool HatVerlauf => Verlauf.Count > 0;
 
-    private bool Bereit => !Laeuft && !MussNeuAuslesen && Unvollstaendig is null && _haupt.Vorgang is null;
+    private bool Bereit => !Laeuft && !MussNeuAuslesen && Unvollstaendig is null && _haupt.Vorgang is null && TestErlaubt;
 
     private bool KannAuslesen => !Laeuft && !BrauchtVerbindung;
 
@@ -170,6 +170,11 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
         {
             zeile.Zurueck?.NotifyCanExecuteChanged();
         }
+
+        BeginneTestCommand.NotifyCanExecuteChanged();
+        DisplayStimmtCommand.NotifyCanExecuteChanged();
+        DisplayStimmtNichtCommand.NotifyCanExecuteChanged();
+        VergleicheCommand.NotifyCanExecuteChanged();
     }
 
     [RelayCommand]
@@ -243,6 +248,7 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
 
         Unvollstaendig = auslesung.Fehler.Count > 0 ? string.Join(" ", auslesung.Fehler) : null;
 
+        LiesTest(_haupt.Dienste.Aenderungen.Alle(_anlage.Id));
         var orte = Menueorte.Lies(_anlage.Schritte);
         var ziele = Ziele();
         var posten = _plan.Erstelle(auslesung, Bezug, [.. ziele.Values]).ToDictionary(p => p.Ziel.SollwertId);
@@ -262,7 +268,7 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
                 return new Schreibzeile(id, ort.Feld, stelle, roh.Count == eintrag.Anzahl ? eintrag.Text(roh) : "–", "offen", "",
                     GemeinsamerGrund is null
                         ? "Der Sollwert ist noch offen. Schreiben geht erst mit deiner Eingabe in der Einrichtung."
-                        : "", false, false, Nie);
+                        : "", false, false, Nie) { Teststand = Zeilenstand(id) };
             }
 
             var schreibbar = p.Stand == Postenstand.Schreibbar;
@@ -271,7 +277,7 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
                 p.Ziel.Status == RegelStatus.Offen
                     ? $"offen, vom Installateur {p.Ziel.Quelle.Stelle}" : Anzeige.Quelle(p.Ziel.Quelle),
                 GemeinsamerGrund is null ? p.Grund : "", p.Stand == Postenstand.SchonRichtig, schreibbar,
-                schreibbar ? new RelayCommand(() => Frage(p, ort, null), () => Bereit) : Nie);
+                schreibbar ? new RelayCommand(() => Frage(p, ort, null), () => Bereit) : Nie) { Teststand = Zeilenstand(id) };
         }
     }
 
@@ -533,6 +539,7 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
         Unterbrochen = alle.Any(a => a.Stand == Schreibstand.Begonnen && a.Id != laufend && a.IstUngeklaert(alle))
             ? "Eine frühere Änderung wurde unterbrochen, ihr Ergebnis ist nicht gespeichert. Lies das Gerät aus und prüfe den Wert am Display."
             : null;
+        LiesTest(alle);
 
         RelayCommand? Zurueck(Aenderung a)
         {

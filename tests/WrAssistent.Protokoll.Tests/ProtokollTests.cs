@@ -8,6 +8,8 @@ using WrAssistent.Kern;
 
 namespace WrAssistent.Protokoll.Tests;
 
+// PDFsharp teilt sich Schriften zwischen allen Dokumenten. Die Klassen mit PDF laufen darum nacheinander.
+[Collection("Pdf")]
 public sealed class ProtokollTests : IDisposable
 {
     private static readonly DeyeModul Modul = new();

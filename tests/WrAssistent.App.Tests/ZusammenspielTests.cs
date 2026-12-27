@@ -23,12 +23,11 @@ public sealed class ZusammenspielTests : IDisposable
         _t.Oeffne(_t.Lege());
         // «Werte schreiben» gibt es nur in der getrennten Testversion.
         string[] schreiben = Anwendung.KannSchreiben ? ["Werte schreiben"] : [];
-        Assert.Equal(["Anlage", "Einrichtung", "Prüfung", "Protokoll", "Gerät auslesen", "Geräteinfo", "Live",
-                .. schreiben],
+        Assert.Equal(["Anlage", "Einrichtung", "Prüfung", "Protokoll", "Gerät auslesen", "Geräteinfo", "Kontrolle", "Live", .. schreiben],
             _t.Haupt.Reiter.Select(r => r.Name));
 
         _t.Oeffne(_t.Lege(art: Anlagenart.Bestand));
-        Assert.Equal(["Anlage", "Prüfung", "Gerät auslesen", "Geräteinfo", "Live", .. schreiben],
+        Assert.Equal(["Anlage", "Prüfung", "Gerät auslesen", "Geräteinfo", "Kontrolle", "Live", .. schreiben],
             _t.Haupt.Reiter.Select(r => r.Name));
     }
 

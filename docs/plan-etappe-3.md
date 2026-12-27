@@ -374,6 +374,23 @@ Zuerst eine unabhängige Prüfung des ganzen Branches mit superpowers:requesting
 
 Nur was hier bestanden hat, wechselt in `deye-schreiben.json` für `lv-15` auf `Frei`, mit Datum und Protokollversion als Beleg. Der Rest wird aus der Freigabe entfernt.
 
+## Aufgabe 9: Geführter Schreibtest
+
+Damit der Ablauf aus Aufgabe 8 vor Ort nicht auf Papier steht, führt die Testversion durch den Test und hält ihn fest.
+
+**Dateien:** `src/WrAssistent.App/Schreiben/Testlauf.cs`, `Testblatt.cs`, `SchreibenModell.Test.cs`, `SchreibenAnsicht.axaml`, `Aenderungsbuch.Merke`
+
+- Ohne begonnenen Schreibtest schreibt die Testversion nichts. «Schreibtest beginnen» speichert alle gelesenen Register als Anfang, auch 141 und 178 bis 193.
+- Nach jeder Änderung fragt die App, ob das Display den neuen Wert zeigt. Vorher schreibt sie nichts weiter.
+- «Nein», oder ein zurückgelesener Wert, der weder alt noch neu ist, stoppt den Test. Dann schreibt die App nichts mehr, auch nicht zurück, und nennt die Werte vom Anfang zum Einstellen am Display. Weiter geht es nur mit einem neuen Schreibtest.
+- Reihenfolge nach dem Prüfbericht: Max Solarstrom, Prozentwerte und Kapazität, Schalter, Nutzungszeiten und Wochentage, Ströme zuletzt. Die App schlägt die nächste Einstellung vor, erzwingt sie aber nicht.
+- «Bestanden» heisst: geschrieben, am Display bestätigt, alter Wert zurückgeschrieben, am Display bestätigt.
+- «Mit dem Anfang vergleichen» liest neu aus und nennt jedes Register, das anders ist als am Anfang. Eine spätere Änderung macht den Vergleich ungültig.
+- Das Testblatt ist eine Textdatei ohne Seriennummer und IP-Adresse. Es enthält auch die Rohwerte vom Anfang und ersetzt damit den Testbericht mit Register 141.
+- Gespeichert wird ohne neue Migration: Gerätestände in `geraetestaende`, der Rest unter `schreibtest.<Anlage>` in `einstellungen`, dort nur Kennungen und Zeiten.
+
+- [ ] Tests in `TestlaufTests` und `SchreibtestTests`, dann umsetzen. Alle bisherigen Tests bleiben grün.
+
 ## Abnahme
 
 Etappe 3 ist fertig, wenn am 15-kW-Gerät jede freigegebene Einstellung geschrieben, zurückgelesen, am Display bestätigt und im Protokoll dokumentiert ist und Guy sie abgenommen hat.
