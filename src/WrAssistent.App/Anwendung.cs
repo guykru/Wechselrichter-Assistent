@@ -6,6 +6,9 @@ namespace WrAssistent.App;
 /// </summary>
 public static class Anwendung
 {
+    /// <summary>Die installierte Version, dreistellig wie beim Setup.</summary>
+    public static Version Version { get; } = new(typeof(Anwendung).Assembly.GetName().Version!.ToString(3));
+
 #if SCHREIBTEST
     public const string Name = "Wechselrichter-Assistent Schreibtest";
 

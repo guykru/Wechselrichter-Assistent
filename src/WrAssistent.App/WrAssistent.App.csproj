@@ -54,6 +54,7 @@
     <ProjectReference Include="../WrAssistent.DeyeLesen/WrAssistent.DeyeLesen.csproj" />
     <ProjectReference Include="../WrAssistent.Verbindung/WrAssistent.Verbindung.csproj" />
     <ProjectReference Include="../WrAssistent.Protokoll/WrAssistent.Protokoll.csproj" />
+    <ProjectReference Include="../WrAssistent.Update/WrAssistent.Update.csproj" />
   </ItemGroup>
 
   <!-- Nicht ausliefern: PdfSharp.WPFonts enthält Segoe-Schriften von Microsoft, die nicht unter der MIT-Lizenz

@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             x:Class="WrAssistent.App.Ansichten.UpdateAnsicht"
+             x:DataType="m:UpdateModell">
+  <StackPanel Spacing="24">
+
+    <Border Classes="nacht">
+      <StackPanel Spacing="18">
+        <FlexPanel Wrap="Wrap" ColumnSpacing="40" RowSpacing="20" AlignItems="Center" JustifyContent="SpaceBetween">
+          <StackPanel Flex.Basis="420" Flex.Grow="1" Spacing="6" AutomationProperties.LiveSetting="Polite">
+            <TextBlock Classes="titel-gross" FontSize="48" LineHeight="52" Text="{Binding Titel}"
+                       AutomationProperties.HeadingLevel="1" />
+            <TextBlock Classes="text gross auf-nacht" Text="{Binding Text}" />
+          </StackPanel>
+          <Button Classes="akzent" Content="Nach Update suchen" Command="{Binding SucheCommand}"
+                  IsVisible="{Binding KannSuchen}" />
+          <Button Classes="akzent" Content="Herunterladen und installieren" Command="{Binding InstalliereCommand}"
+                  IsVisible="{Binding KannInstallieren}" />
+        </FlexPanel>
+        <ProgressBar Maximum="1" Value="{Binding Fortschritt}" Height="6" MinWidth="0" Foreground="{StaticResource Sonne}"
+                     IsVisible="{Binding Laedt}" AutomationProperties.Name="Fortschritt des Downloads" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="warnung" IsVisible="{Binding Fehler, Converter={x:Static ObjectConverters.IsNotNull}}"
+            AutomationProperties.LiveSetting="Assertive">
+      <TextBlock Classes="text" Text="{Binding Fehler}" />
+    </Border>
+
+    <Border Classes="karte">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="titel-karte" Text="Was dabei übertragen wird" AutomationProperties.HeadingLevel="2" />
+        <TextBlock Classes="text"
+                   Text="Die App fragt GitHub nur nach der neusten Version und lädt das Setup, wenn du es willst. Von selbst sucht sie nie. Kunden, Anlagen und Gerätewerte bleiben auf diesem Laptop." />
+        <TextBlock Classes="neben"
+                   Text="Vor dem Installieren vergleicht die App das Setup mit der Prüfsumme von GitHub. Stimmt sie nicht, wird nichts installiert." />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>
