@@ -45,11 +45,13 @@ starte() {
 }
 
 beende() {
-  osascript -e "tell application \"$name\" to quit" || fehler "Die App lässt sich nicht beenden"
+  # Die Antwort allein sagt zu wenig: Es zählt, ob der Prozess danach weg ist.
+  osascript -e "tell application \"$name\" to quit" || echo "Die App meldet einen Abbruch"
   for _ in $(seq 20); do
     pgrep -f "$programm" > /dev/null || { ok "Die App schliesst sich"; return; }
     sleep 1
   done
+  screencapture -x "$bilder/offen-geblieben.png" || true
   fehler "Die App schliesst sich nicht"
 }
 
