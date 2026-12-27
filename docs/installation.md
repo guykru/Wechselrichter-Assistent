@@ -80,6 +80,12 @@ Auf der Seite eines Kunden notierst du, woran du ab einem Tag wieder denken will
 
 In der Einrichtung stellt «Später, und ab morgen daran erinnern» einen Schritt zurück und legt die Erinnerung gleich an. Das geht, wenn die Anlage einen Kunden hat.
 
+## Demo-Modus
+
+Zum Zeigen und Ausprobieren gibt es unter «Einstellungen» den Demo-Modus. Die App öffnet dann eigene Daten mit erfundenen Kunden, Anlagen und einem simulierten Wechselrichter. Oben steht auf jeder Seite ein gelbes Band.
+
+Die echten Daten bleiben unverändert. So lange macht das tägliche Backup Pause, und «Backup», «Datenschutz» und «Update» sind gesperrt. Mit «Demo-Modus beenden» im Band geht es zurück, dabei werden die Demo-Daten gelöscht. Der Modus bleibt auch nach einem Neustart an, bis du ihn beendest.
+
 ## Menünamen bestätigen
 
 Steht in der Einrichtung «Menüname noch nicht am Gerät bestätigt», vergleiche Menü und Felder mit dem Display. Stimmt alles, klicke auf «Stimmt so am Display». Das gilt für alle Anlagen mit diesem Modell und lässt sich mit «Stimmt nicht mehr» zurücknehmen.

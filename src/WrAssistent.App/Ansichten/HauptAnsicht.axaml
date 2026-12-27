@@ -25,7 +25,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <StackPanel Orientation="Horizontal" Spacing="9">
+          <StackPanel Orientation="Horizontal" Spacing="9" IsVisible="{Binding !IstDemo}">
             <Path Data="M2,9.5 L7,14 L16,4" Width="18" Height="18" VerticalAlignment="Center"
                   Stroke="{StaticResource Blau}" StrokeThickness="3" IsVisible="{Binding Sicherung.Gesichert}" />
             <Ellipse Width="12" Height="12" VerticalAlignment="Center" Stroke="{StaticResource OffenText}"
@@ -38,6 +38,15 @@
       <Border Name="Testversion" Classes="hinweis" DockPanel.Dock="Top" CornerRadius="0" Padding="40,8"
               IsVisible="{x:Static app:Anwendung.KannSchreiben}">
         <TextBlock Classes="text" Text="Testversion: Diese App kann Einstellungen am Wechselrichter ändern. Nur für den vereinbarten Schreibtest." />
+      </Border>
+
+      <Border Name="Demoband" DockPanel.Dock="Top" Background="{StaticResource Sonne}" Padding="40,4"
+              IsVisible="{Binding IstDemo}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+          <TextBlock Classes="text" VerticalAlignment="Center"
+                     Text="Demo-Modus: Alle Namen, Anlagen und Gerätewerte sind erfunden. Deine echten Daten sind unberührt." />
+          <Button Grid.Column="1" Classes="link dunkel" Command="{Binding BeendeDemoCommand}" Content="Demo-Modus beenden" />
+        </Grid>
       </Border>
 
       <ScrollViewer Name="Rolle" HorizontalScrollBarVisibility="Disabled">

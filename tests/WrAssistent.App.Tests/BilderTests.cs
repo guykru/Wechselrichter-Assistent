@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using SkiaSharp;
 using WrAssistent.App.AnsichtModelle;
+using WrAssistent.App.Demo;
 using WrAssistent.Daten;
 using WrAssistent.Kern;
 using WrAssistent.Update;
@@ -30,6 +31,7 @@ public sealed class BilderTests
                      "kunden", "kunden-zuordnen", "kunden-nichts", "kunde", "kunde-bearbeiten", "kunde-neu", "neue-anlage", "neue-anlage-leer",
                      "datenschutz", "datenschutz-aus", "datenschutz-unklar",
                      "update", "update-da", "update-laedt", "update-fehler",
+                     "einstellungen", "einstellungen-demo", "demo", "demo-kunde", "demo-gesperrt", "demo-auslesen", "demo-live",
                  })
         {
             faelle.Add(name, 1360, 900);
@@ -162,6 +164,14 @@ public sealed class BilderTests
                     update.InstalliereCommand.Execute(null);
                 }
 
+                break;
+            case "einstellungen":
+                t.Haupt.OeffneBereich(BereichId.Einstellungen);
+                break;
+            case "einstellungen-demo" or "demo" or "demo-kunde" or "demo-gesperrt" or "demo-auslesen" or "demo-live":
+                new Demomodus(t.Ordner).Baue(p => Demodaten.LegeAn(p, t.Haupt.Dienste.Modul, t.Haupt.Dienste.Uhr));
+                t.StarteNeu();
+                BereiteDemo(t, name);
                 break;
             case "datenschutz" or "datenschutz-aus" or "datenschutz-unklar":
                 if (name == "datenschutz-aus")
@@ -376,6 +386,42 @@ public sealed class BilderTests
         }
 
         return t.Zeige(breite, hoehe);
+    }
+
+    private static void BereiteDemo(Testumgebung t, string name)
+    {
+        switch (name)
+        {
+            case "einstellungen-demo":
+                t.Haupt.OeffneBereich(BereichId.Einstellungen);
+                break;
+            case "demo-kunde":
+                t.Haupt.OeffneKunde(t.Haupt.Kunden.Single(k => k.Name == "Familie Beispiel").Id);
+                break;
+            case "demo-gesperrt":
+                t.Haupt.OeffneBereich(BereichId.Backup);
+                break;
+            case "demo-auslesen":
+                t.Haupt.OeffneAnlage(t.Haupt.Anlagen.Single(a => a.Name == "Wohnhaus Vorlage").Anlage.Id, ReiterId.Auslesen);
+                ((AuslesenModell)t.Haupt.Inhalt!).SucheCommand.Execute(null);
+                Warte(() => ((AuslesenModell)t.Haupt.Inhalt!).HatZeilen);
+                break;
+            case "demo-live":
+                t.Haupt.OeffneAnlage(t.Haupt.Anlagen.Single(a => a.Name == "Haus Beispiel").Anlage.Id, ReiterId.Live);
+                Warte(() => ((LiveModell)t.Haupt.Inhalt!).HatWerte);
+                break;
+        }
+    }
+
+    private static void Warte(Func<bool> fertig)
+    {
+        for (var i = 0; i < 500 && !fertig(); i++)
+        {
+            Testumgebung.Ruhe();
+            Thread.Sleep(10);
+        }
+
+        Assert.True(fertig());
     }
 
     // Alles erfunden. Zurück kommt der Kunde mit zwei Anlagen.

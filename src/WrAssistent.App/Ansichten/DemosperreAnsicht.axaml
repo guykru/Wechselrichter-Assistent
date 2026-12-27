@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             x:Class="WrAssistent.App.Ansichten.DemosperreAnsicht"
+             x:DataType="m:DemosperreModell">
+  <Border Classes="karte" Padding="32,28">
+    <StackPanel Spacing="14">
+      <TextBlock Classes="titel-abschnitt" Text="Im Demo-Modus gesperrt" AutomationProperties.HeadingLevel="1" />
+      <TextBlock Classes="text" Text="{Binding Text}" />
+      <Button Classes="primaer" HorizontalAlignment="Left" Content="Zu den echten Daten" Command="{Binding BeendenCommand}" />
+    </StackPanel>
+  </Border>
+</UserControl>

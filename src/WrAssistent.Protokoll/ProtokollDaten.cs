@@ -24,4 +24,7 @@ public record ProtokollDaten(Berichtsart Art, Anlage Anlage, Sollwertsatz Soll,
 {
     /// <summary>Was die App am Gerät geändert hat, in beliebiger Reihenfolge.</summary>
     public IReadOnlyList<Aenderung> Aenderungen { get; init; } = [];
+
+    /// <summary>Aus dem Demo-Modus: Jede Seite und der Dateiname tragen «DEMO».</summary>
+    public bool Demo { get; init; }
 }

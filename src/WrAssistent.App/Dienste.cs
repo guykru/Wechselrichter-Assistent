@@ -1,4 +1,5 @@
 using WrAssistent.App.AnsichtModelle;
+using WrAssistent.App.Demo;
 using WrAssistent.Daten;
 using WrAssistent.Kern;
 
@@ -46,6 +47,12 @@ public sealed class Dienste(Datenbank db, IHerstellerModul modul, TimeProvider? 
 
     // Gefragt wird der Fotospeicher selbst: Ein falscher Ordner ergäbe Sicherungen ohne Fotos.
     private string Fotoordner => Path.GetDirectoryName(Fotos.Pfad(new Foto(Guid.Empty, Guid.Empty, "", "x", "")))!;
+
+    /// <summary>Das sind die erfundenen Daten des Demo-Modus, nicht die echten.</summary>
+    public bool IstDemo { get; init; }
+
+    /// <summary>Verwaltet die Demo neben den echten Daten, egal welche davon gerade offen sind.</summary>
+    public Demomodus Demo => new(IstDemo ? Path.GetDirectoryName(Datenordner)! : Datenordner);
 
     public void Dispose() => db.Dispose();
 }

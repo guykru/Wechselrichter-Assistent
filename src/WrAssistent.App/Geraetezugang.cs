@@ -10,17 +10,17 @@ public sealed record Verbindungsversuch(Sitzung? Sitzung, Hilfe? Hilfe);
 /// <summary>
 /// Der Weg der Oberfläche zum Gerät: suchen und verbinden. Die Sitzung selbst kann nur lesen.
 /// </summary>
-public sealed class Geraetezugang(Func<IReadOnlyList<Netz>>? netze = null, Suchports? ports = null,
+public class Geraetezugang(Func<IReadOnlyList<Netz>>? netze = null, Suchports? ports = null,
     TimeSpan? frist = null)
 {
     private readonly LoggerSuche _suche = new(ports);
     private readonly Ausleser _ausleser = new(Registerkarte.Eingebettet, Regelleser.LadeEingebettet().Modelle);
 
-    public Task<IReadOnlyList<Fund>> SucheAsync(CancellationToken ct) =>
+    public virtual Task<IReadOnlyList<Fund>> SucheAsync(CancellationToken ct) =>
         Task.Run(() => _suche.SucheAsync((netze ?? Netze.Eigene)(), ct), ct);
 
     /// <param name="fund">Ein frischer Fund der Suche. Ohne ihn wird die Adresse zuerst geprüft.</param>
-    public Task<Verbindungsversuch> VerbindeAsync(Fund? fund, Verbindungsangaben angaben, CancellationToken ct) =>
+    public virtual Task<Verbindungsversuch> VerbindeAsync(Fund? fund, Verbindungsangaben angaben, CancellationToken ct) =>
         Task.Run(async () =>
         {
             if (angaben.Ip is { } ip && !ip.Equals(fund?.Ip))

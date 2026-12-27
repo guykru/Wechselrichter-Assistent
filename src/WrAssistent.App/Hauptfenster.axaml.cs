@@ -3,6 +3,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using WrAssistent.App.Ansichten;
 using WrAssistent.App.AnsichtModelle;
+using WrAssistent.App.Demo;
 using WrAssistent.Daten;
 
 namespace WrAssistent.App;
@@ -17,7 +18,12 @@ public partial class Hauptfenster : Window
     // Was seit dem Backup dazukam, soll der Kopfzeile auch ohne Seitenwechsel gleich anzusehen sein.
     private readonly DispatcherTimer _vergleich = new() { Interval = TimeSpan.FromSeconds(3) };
     private bool _trotzdemSchliessen;
-    private bool _stelltWiederHer;
+
+    // Die Daten werden gerade getauscht: beim Wiederherstellen und beim Wechsel in die Demo und zurück.
+    private bool _tauscht;
+
+    // Gilt ein Backup-Passwort nur für diese Sitzung, soll es die Demo überstehen.
+    private string? _echtesPasswort;
 
     // Für den Designer.
     public Hauptfenster() => AvaloniaXamlLoader.Load(this);
@@ -64,7 +70,7 @@ public partial class Hauptfenster : Window
         (DataContext as HauptModell)?.UebernimmEingaben();
 
         // Fährt Windows herunter, hält die App nichts auf. Ein unterbrochener Tausch läuft beim nächsten Start fertig.
-        if (_stelltWiederHer && e.CloseReason != WindowCloseReason.OSShutdown)
+        if (_tauscht && e.CloseReason != WindowCloseReason.OSShutdown)
         {
             e.Cancel = true;
         }
@@ -101,6 +107,7 @@ public partial class Hauptfenster : Window
             haupt.Schliesse ??= Close;
             haupt.StelleWiederHer = (datei, passwort, fehlendeFotos) =>
                 _ = StelleWiederHer(haupt, haupt.Dienste.Datenordner, haupt.Dienste.Uhr, datei, passwort, fehlendeFotos);
+            haupt.SchalteDemo = schritt => _ = SchalteDemo(haupt, schritt);
             haupt.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(HauptModell.Inhalt) && haupt == DataContext)
@@ -131,41 +138,17 @@ public partial class Hauptfenster : Window
     private async Task StelleWiederHer(HauptModell? haupt, string ordner, TimeProvider uhr, string datei, string passwort,
         int fehlendeFotos)
     {
-        if (_stelltWiederHer)
+        if (_tauscht)
         {
             return;
         }
 
-        _stelltWiederHer = true;
         var backupPasswort = haupt?.Backup.Passwort;
-        Content = new WartenAnsicht();
-        string? fehler = null;
-        try
-        {
-            while (haupt is { Backup.Laeuft: true })
-            {
-                await haupt.Backup.WarteAuf();
-            }
-
-            DataContext = null;
-            haupt?.Dispose();
-            await Task.Run(() =>
-            {
-                // SQLite gibt die Datei erst frei, wenn auch vergessene Abfragen aufgeräumt sind.
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-                new Wiederherstellung(uhr).StelleWiederHer(datei, passwort, ordner);
-            });
-        }
-        // Jede Ausnahme muss hier enden, sonst bliebe die App auf der Warteseite stehen.
-        catch (Exception e)
-        {
-            // Welcher Stand danach gilt, sagt die Meldung selbst: Ein stecken gebliebener Tausch kann noch gelingen.
-            fehler = $"Beim Wiederherstellen gab es einen Fehler. {e.Message}";
-        }
-
-        _stelltWiederHer = false;
-        Starte();
+        // Welcher Stand danach gilt, sagt die Meldung selbst: Ein stecken gebliebener Tausch kann noch gelingen.
+        var fehler = await Tausche(haupt, new WartenAnsicht(),
+                () => new Wiederherstellung(uhr).StelleWiederHer(datei, passwort, ordner)) is { } e
+            ? $"Beim Wiederherstellen gab es einen Fehler. {e.Message}"
+            : null;
         if (DataContext is HauptModell neu)
         {
             var rest = neu.Meldung is { } m ? $" {m}" : "";
@@ -187,5 +170,89 @@ public partial class Hauptfenster : Window
         {
             DataContext = startfehler with { Einzelheiten = $"{fehler}\n{startfehler.Einzelheiten}" };
         }
+    }
+
+    private async Task SchalteDemo(HauptModell haupt, Demoschritt schritt)
+    {
+        if (_tauscht)
+        {
+            return;
+        }
+
+        var dienste = haupt.Dienste;
+        var demo = dienste.Demo;
+        if (!haupt.IstDemo)
+        {
+            _echtesPasswort = haupt.Backup.Passwort;
+        }
+
+        var ein = schritt != Demoschritt.Beenden;
+        var fehler = await Tausche(haupt, new WartenAnsicht(ein ? "Demo wird vorbereitet" : "Demo wird beendet",
+            "Das dauert nur einen Moment."), ein ? () => demo.Baue(p => Demodaten.LegeAn(p, dienste.Modul, dienste.Uhr))
+            : demo.Beende);
+        if (DataContext is not HauptModell neu)
+        {
+            return;
+        }
+
+        if (!neu.IstDemo)
+        {
+            neu.Backup.UebernimmSitzung(_echtesPasswort);
+            neu.Backup.Pruefe();
+        }
+
+        if (fehler is not null)
+        {
+            var was = schritt switch
+            {
+                Demoschritt.Einschalten => "Der Demo-Modus liess sich nicht einschalten",
+                Demoschritt.Beenden => "Der Demo-Modus liess sich nicht beenden",
+                _ => "Die Demo-Daten liessen sich nicht zurücksetzen",
+            };
+            neu.Meldung = $"{was}. Deine echten Daten sind unverändert. {fehler.Message}";
+        }
+        else if (neu.Meldung is null)
+        {
+            neu.MeldeErfolg(schritt switch
+            {
+                Demoschritt.Einschalten => "Der Demo-Modus ist eingeschaltet. Zum Ausprobieren liegen drei erfundene Kunden bereit.",
+                Demoschritt.Beenden => "Der Demo-Modus ist beendet. Du siehst wieder deine echten Daten.",
+                _ => "Die Demo-Daten sind neu angelegt.",
+            });
+        }
+    }
+
+    /// <summary>Schliesst die Daten, lässt die Arbeit laufen und startet neu. Der Aufrufer prüft vorher <see cref="_tauscht"/>.</summary>
+    private async Task<Exception?> Tausche(HauptModell? haupt, WartenAnsicht warten, Action arbeit)
+    {
+        _tauscht = true;
+        Content = warten;
+        Exception? fehler = null;
+        try
+        {
+            while (haupt is { Backup.Laeuft: true })
+            {
+                await haupt.Backup.WarteAuf();
+            }
+
+            DataContext = null;
+            haupt?.Dispose();
+            await Task.Run(() =>
+            {
+                // SQLite gibt die Datei erst frei, wenn auch vergessene Abfragen aufgeräumt sind.
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                arbeit();
+            });
+        }
+        // Jede Ausnahme muss hier enden, sonst bliebe die App auf der Warteseite stehen.
+        catch (Exception e)
+        {
+            fehler = e;
+        }
+
+        _tauscht = false;
+        Starte();
+        return fehler;
     }
 }
