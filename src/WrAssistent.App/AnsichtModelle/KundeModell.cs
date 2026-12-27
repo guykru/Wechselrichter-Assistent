@@ -276,8 +276,8 @@ public sealed partial class KundeModell : ObservableObject, IUngespeichert, IMit
 
     [RelayCommand]
     private void Loesche() => _haupt.Frage($"«{_gespeichert.Name}» löschen?",
-        (Anlagen.Count == 0 ? "Kontakt und Verlauf werden gelöscht."
-            : $"Kontakt und {Kundengruppe.Anzahl(Anlagen.Count)} mit Einstellungen, Fotos und Verlauf werden gelöscht.")
+        (Anlagen.Count == 0 ? "Kontakt, Verlauf und Erinnerungen werden gelöscht."
+            : $"Kontakt und {Kundengruppe.Anzahl(Anlagen.Count)} mit Einstellungen, Fotos, Verlauf und Erinnerungen werden gelöscht.")
         + " Das lässt sich nicht rückgängig machen. " + HauptModell.BleibtNochStehen,
         "Kunde löschen", () => _haupt.LoescheKunde(_gespeichert));
 
