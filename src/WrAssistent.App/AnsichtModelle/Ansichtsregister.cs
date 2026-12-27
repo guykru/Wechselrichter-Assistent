@@ -9,6 +9,7 @@ public static class BereichId
     public const string Backup = "backup";
     public const string Datenschutz = "datenschutz";
     public const string Update = "update";
+    public const string Einstellungen = "einstellungen";
 }
 
 /// <summary>Ids, die der Rahmen kennt: Dorthin führen Knöpfe, sobald der Reiter angemeldet ist.</summary>
@@ -24,11 +25,15 @@ public static class ReiterId
 }
 
 /// <summary>Ein Eintrag in der Kopfzeile.</summary>
-public sealed record Bereich(string Id, string Name, int Reihenfolge, Func<HauptModell, object> Modell);
+/// <param name="ImDemo">Falsch: Betrifft die echten Daten und ist im Demo-Modus gesperrt.</param>
+public sealed record Bereich(string Id, string Name, int Reihenfolge, Func<HauptModell, object> Modell,
+    bool ImDemo);
 
 /// <summary>Eine Ansicht zu einer Anlage. <paramref name="Sichtbar"/> entscheidet, für welche.</summary>
+/// <param name="ImDemo">Falsch: Fehlt im Demo-Modus.</param>
 public sealed record Reiter(string Id, string Name, int Reihenfolge,
-    Func<HauptModell, AnlageModell, object> Modell, Func<AnlageModell, bool> Sichtbar);
+    Func<HauptModell, AnlageModell, object> Modell, Func<AnlageModell, bool> Sichtbar,
+    bool ImDemo);
 
 /// <summary>
 /// Ein Ansichtsmodell mit Eingaben, die noch nicht gespeichert sind. Vor dem Verlassen fragt der
@@ -64,7 +69,7 @@ public sealed class Ansichtsregister
     public IReadOnlyCollection<IDataTemplate> Vorlagen => _vorlagen.Values;
 
     public Ansichtsregister Bereich<TModell, TAnsicht>(string id, string name, int reihenfolge,
-        Func<HauptModell, TModell> modell)
+        Func<HauptModell, TModell> modell, bool imDemo = true)
         where TModell : class
         where TAnsicht : Control, new()
     {
@@ -73,13 +78,14 @@ public sealed class Ansichtsregister
             throw new ArgumentException($"Der Bereich «{id}» ist schon angemeldet.", nameof(id));
         }
 
-        _bereiche.Add(new Bereich(id, name, reihenfolge, modell));
+        _bereiche.Add(new Bereich(id, name, reihenfolge, modell, imDemo));
         Vorlage<TModell, TAnsicht>();
         return this;
     }
 
     public Ansichtsregister Reiter<TModell, TAnsicht>(string id, string name, int reihenfolge,
-        Func<HauptModell, AnlageModell, TModell> modell, Func<AnlageModell, bool>? sichtbar = null)
+        Func<HauptModell, AnlageModell, TModell> modell, Func<AnlageModell, bool>? sichtbar = null,
+        bool imDemo = true)
         where TModell : class
         where TAnsicht : Control, new()
     {
@@ -88,7 +94,7 @@ public sealed class Ansichtsregister
             throw new ArgumentException($"Der Reiter «{id}» ist schon angemeldet.", nameof(id));
         }
 
-        _reiter.Add(new Reiter(id, name, reihenfolge, modell, sichtbar ?? (_ => true)));
+        _reiter.Add(new Reiter(id, name, reihenfolge, modell, sichtbar ?? (_ => true), imDemo));
         Vorlage<TModell, TAnsicht>();
         return this;
     }

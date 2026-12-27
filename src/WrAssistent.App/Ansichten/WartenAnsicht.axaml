@@ -5,8 +5,8 @@
   <Border Classes="nacht" MaxWidth="760" Margin="40" VerticalAlignment="Center"
           AutomationProperties.LiveSetting="Assertive">
     <StackPanel Spacing="14">
-      <TextBlock Classes="titel-schritt" Text="Sicherung wird wiederhergestellt" />
-      <TextBlock Classes="text gross auf-nacht" Text="Das kann einige Minuten dauern. Schalte den Laptop nicht aus." />
+      <TextBlock Classes="titel-schritt" Name="Titel" Text="Sicherung wird wiederhergestellt" />
+      <TextBlock Name="Hinweis" Classes="text gross auf-nacht" Text="Das kann einige Minuten dauern. Schalte den Laptop nicht aus." />
     </StackPanel>
   </Border>
 </UserControl>

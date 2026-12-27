@@ -700,6 +700,20 @@ public sealed class ProtokollTests : IDisposable
         Assert.Equal(120, datei.Length);
     }
 
+    // Sonst könnte ein Protokoll aus der Demo wie eines von einer echten Anlage aussehen.
+    [Fact]
+    public void Demo_steht_auf_jeder_Seite_und_im_Dateinamen()
+    {
+        var echt = Daten(name: "Haus Muster");
+        var demo = echt with { Demo = true, Bemerkung = string.Join('\n', Enumerable.Repeat("Zeile", 120)) };
+
+        using var pdf = PdfDocument.Open(Pdf(demo));
+        Assert.True(pdf.NumberOfPages > 1);
+        Assert.All(pdf.GetPages(), s => Assert.Contains("DEMO", s.Text));
+        Assert.Equal("DEMO_Protokoll_Haus-Muster_2026-12-26.pdf", ProtokollErsteller.Dateiname(demo));
+        Assert.DoesNotContain("DEMO", Text(echt));
+    }
+
     [Fact]
     public void Keine_scharfen_S_in_eigenen_Texten()
     {

@@ -31,6 +31,9 @@ public sealed record Tippzeile(string Text, bool HatFeld, IRelayCommand Eingeben
 public sealed partial class AuslesenModell : ObservableObject, IDisposable
 {
     private const string Berichtshinweis = "Alle gelesenen Werte als Textdatei, ohne IP-Adresse und Seriennummern.";
+
+    // Mit Testberichten werden Register bestätigt. Einer aus der Demo darf dafür nie durchgehen.
+    private const string Demohinweis = "DEMO: Dieses Gerät ist simuliert, alle Werte sind erfunden.\n\n";
     private const string Inbetriebnahme = "netzladung.strom.inbetriebnahme";
 
     private readonly HauptModell _haupt;
@@ -590,7 +593,7 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
 
             ct.ThrowIfCancellationRequested();
             _auslesung = auslesung;
-            Testbericht = DeyeLesen.Testbericht.Schreibe(auslesung, live, Registerkarte.Eingebettet,
+            Testbericht = (_haupt.IstDemo ? Demohinweis : "") + DeyeLesen.Testbericht.Schreibe(auslesung, live, Registerkarte.Eingebettet,
                 _haupt.Dienste.Jetzt, angaben, info);
         }
 

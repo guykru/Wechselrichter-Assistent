@@ -7,7 +7,13 @@
   <StackPanel Spacing="24">
 
     <!-- Ohne Backup liegen die Daten nur auf diesem Laptop. -->
-    <Border Name="Backupmahnung" Classes="hinweis" IsVisible="{Binding !Backup.IstEingerichtet}">
+    <Border Name="Backupmahnung" Classes="hinweis">
+      <Border.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.And}">
+          <Binding Path="!MahntNicht" />
+          <Binding Path="!Backup.IstEingerichtet" />
+        </MultiBinding>
+      </Border.IsVisible>
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
         <TextBlock Classes="text" VerticalAlignment="Center"
                    Text="Für das tägliche Backup fehlen noch Passwort oder Zielordner." />
@@ -21,7 +27,13 @@
       </Grid>
     </Border>
 
-    <Border Name="Schutzmahnung" Classes="warnung" IsVisible="{Binding Schutz.Mahnt}">
+    <Border Name="Schutzmahnung" Classes="warnung">
+      <Border.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.And}">
+          <Binding Path="!MahntNicht" />
+          <Binding Path="Schutz.Mahnt" />
+        </MultiBinding>
+      </Border.IsVisible>
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
         <TextBlock Classes="text" VerticalAlignment="Center"
                    Text="Die Kundendaten auf diesem Laptop sind nicht geschützt. Geht er verloren, könnte sie jemand lesen." />

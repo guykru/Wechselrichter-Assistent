@@ -40,6 +40,7 @@ public sealed partial class StartModell : ObservableObject
         _zeilen = haupt.Anlagen.ToDictionary(z => z.Anlage.Id,
             z => new Gruppenzeile(z, new Zuordnung(haupt, z), z.Kunde is null));
         Backup = haupt.Backup;
+        MahntNicht = haupt.IstDemo;
         Laufende = haupt.Anlagen
             .Where(z => z.ZeigtFortschritt && z.Fortschritt.Aktuell is not null)
             .OrderByDescending(z => z.Fortschritt.Begonnen)
@@ -55,6 +56,9 @@ public sealed partial class StartModell : ObservableObject
         Filter[0].Gewaehlt = true;
         LiesFaellige();
     }
+
+    /// <summary>Im Demo-Modus gibt es weder echte Daten zu sichern noch zu schützen.</summary>
+    public bool MahntNicht { get; }
 
     // Erinnerungen
 

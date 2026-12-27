@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WrAssistent.App.Demo;
 using WrAssistent.Daten;
 using WrAssistent.Kern;
 
@@ -38,7 +39,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
         Dienste = dienste;
         Register = register;
         _bereiche = register.BereicheSortiert;
-        _reiter = register.ReiterSortiert;
+        _reiter = [.. register.ReiterSortiert.Where(r => r.ImDemo || !dienste.IstDemo)];
         Bereiche = [.. _bereiche.Select(b => new NavigationsEintrag(b.Id, b.Name, OeffneBereich))];
         Schutz = new Schutzstand(dienste.Schutz, dienste.Datenordner);
         new Pdfansicht(dienste).Raeume();
@@ -68,6 +69,12 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
 
     /// <summary>Schliesst die App, setzt das Fenster. Für das Setup, das sie ersetzt und wieder öffnet.</summary>
     public Action? Schliesse { get; set; }
+
+    /// <summary>Wechselt zwischen echten Daten und Demo. Das macht das Fenster, weil dafür auch dieses Modell geschlossen wird.</summary>
+    public Action<Demoschritt>? SchalteDemo { get; set; }
+
+    /// <summary>Alles, was zu sehen ist, ist erfunden.</summary>
+    public bool IstDemo => Dienste.IstDemo;
 
     public Dienste Dienste { get; }
 
@@ -263,6 +270,30 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     internal const string BleibtNochStehen =
         "In älteren Backups, in Kopien unter «Datenschutz» und in weitergegebenen PDF bleiben die Daten.";
 
+    /// <summary>Fragt nach und wechselt dann, siehe <see cref="SchalteDemo"/>.</summary>
+    public void FrageDemo(Demoschritt schritt) => OhneVorgang(() =>
+    {
+        var (titel, text, ja) = schritt switch
+        {
+            Demoschritt.Einschalten => ("Demo-Modus einschalten?",
+                "Die App legt eine eigene Datenbank mit erfundenen Kunden und Anlagen an und wechselt dorthin. "
+                + "Deine echten Daten bleiben unverändert. Solange die Demo läuft, macht die App kein Backup.",
+                "Einschalten"),
+            Demoschritt.Beenden => ("Demo-Modus beenden?",
+                "Die Demo-Daten werden gelöscht, mit allem, was du darin eingegeben hast. Danach siehst du wieder "
+                + "deine echten Daten.",
+                "Beenden"),
+            _ => ("Demo-Daten zurücksetzen?",
+                "Die Beispiele werden neu angelegt. Was du in der Demo eingegeben hast, geht verloren. Deine echten "
+                + "Daten sind davon nicht betroffen.",
+                "Zurücksetzen"),
+        };
+        Frage(titel, text, ja, () => OhneVorgang(() => SchalteDemo?.Invoke(schritt)));
+    });
+
+    [RelayCommand]
+    private void BeendeDemo() => FrageDemo(Demoschritt.Beenden);
+
     public void FrageLoeschen(AnlageModell anlage) => Frage(
         $"«{anlage.Name}» löschen?",
         "Eckdaten, Fortschritt, abgetippte Werte, Fotos und Verlauf dieser Anlage werden gelöscht. " +
@@ -359,7 +390,8 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
         LadeAnlagen();
         Gewaehlt = null;
         Reiter = [];
-        ZeigeInhalt(() => _bereiche.First(b => b.Id == id).Modell(this));
+        var bereich = _bereiche.First(b => b.Id == id);
+        ZeigeInhalt(() => bereich.ImDemo || !IstDemo ? bereich.Modell(this) : new DemosperreModell(this, bereich.Name));
         Markiere(Bereiche, id);
     }
 
