@@ -74,15 +74,23 @@ public sealed class TypenschildTests : IDisposable
     [AvaloniaFact]
     public async Task Foto_unterwegs_beim_Verlassen_fragt_nach_und_meldet_Fehler()
     {
+        // Die Kopie wartet, bis die Seite verlassen ist. Sonst ist sie auf einem schnellen Rechner vorher fertig.
+        using var weiter = new ManualResetEventSlim();
+        _t.Haupt.Dienste.Fotos.VorDemEintrag = _ =>
+        {
+            weiter.Wait(TimeSpan.FromSeconds(30));
+            throw new IOException("Kein Platz");
+        };
         var m = _t.Oeffne(_t.Lege());
-        var kopie = m.FotosBatterie.Uebernimm([Path.Combine(_t.Ordner, "fehlt.jpg")]);
+        var kopie = m.FotosBatterie.Uebernimm([Bild("voll.jpg", SKColors.SteelBlue)]);
         Assert.NotNull(m.Ungespeichert);
         _t.Haupt.OeffneBereich(BereichId.Anlagen);
         _t.Haupt.Rueckfrage!.Ja.Execute(null);
 
+        weiter.Set();
         await kopie;
 
-        Assert.Contains("fehlt.jpg", _t.Haupt.Meldung);
+        Assert.Contains("voll.jpg", _t.Haupt.Meldung);
     }
 
     // Ein neues Typenschild gilt als Änderung seit dem Backup.
