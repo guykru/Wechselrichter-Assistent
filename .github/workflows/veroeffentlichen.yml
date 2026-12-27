@@ -5,7 +5,7 @@ name: Setup veröffentlichen
 # Nie für die Testversion, die auf ein Gerät schreiben kann.
 on:
   push:
-    branches: [claude/project-thread-wwqmy9]
+    branches: [etappe-1]
     paths: [freigabe/setup.json]
 
 permissions:
