@@ -5,6 +5,7 @@ using WrAssistent.Kern;
 
 namespace WrAssistent.Protokoll.Tests;
 
+[Collection("Pdf")]
 public sealed class KontrollberichtTests
 {
     private static readonly DeyeModul Modul = new();
