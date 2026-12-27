@@ -3,7 +3,7 @@ name: Mac-Installer
 # Gleiche Regel wie beim Windows-Setup: vor dem Push das Repository auf fremden Code prüfen.
 on:
   push:
-    branches: [etappe-1, claude/project-thread-fwrbry]
+    branches: [etappe-1]
     paths:
       - src/**
       - tests/**
