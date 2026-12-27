@@ -68,7 +68,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     /// </summary>
     public Action<string, string, int>? StelleWiederHer { get; set; }
 
-    /// <summary>Schliesst die App, setzt das Fenster. Für das Setup, das sie ersetzt und wieder öffnet.</summary>
+    /// <summary>Schliesst die App, setzt das Fenster. Für das Update, das sie ersetzt und wieder öffnet.</summary>
     public Action? Schliesse { get; set; }
 
     /// <summary>Wechselt zwischen echten Daten und Demo. Das macht das Fenster, weil dafür auch dieses Modell geschlossen wird.</summary>

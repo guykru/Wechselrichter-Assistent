@@ -190,14 +190,15 @@ public sealed class Testupdates : IUpdates
         return new Updatedatei("setup.exe", new Freigabe(() => Freigegeben++));
     }
 
-    public void Starte(Updatedatei datei)
+    public Task Starte(Updatedatei datei)
     {
         if (Startfehler is { } e)
         {
-            throw e;
+            return Task.FromException(e);
         }
 
         Gestartet++;
+        return Task.CompletedTask;
     }
 
     private sealed class Freigabe(Action melde) : IDisposable

@@ -3,6 +3,7 @@
   <!-- Keine Verweise auf andere Projekte: Wer ins Internet geht, kennt keine Kundendaten. -->
   <ItemGroup>
     <InternalsVisibleTo Include="WrAssistent.App.Tests" />
+    <EmbeddedResource Include="*.sh" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

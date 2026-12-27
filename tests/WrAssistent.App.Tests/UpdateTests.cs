@@ -71,7 +71,7 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
-    public async Task Ohne_Windows_wird_die_neue_Version_nur_genannt()
+    public async Task Kann_sich_die_App_nicht_ersetzen_wird_die_neue_Version_nur_genannt()
     {
         _updates.KannInstallieren = false;
         var m = Oeffne();
@@ -81,8 +81,8 @@ public sealed class UpdateTests : IDisposable
         Assert.Contains("von Hand", m.Text);
         Assert.False(m.KannInstallieren);
         Assert.False(m.InstalliereCommand.CanExecute(null));
-        Assert.False(m.LaedtSetup);
-        Assert.DoesNotContain("Setup", m.Uebertragung);
+        Assert.False(m.LaedtUpdate);
+        Assert.DoesNotContain("lädt", m.Uebertragung);
     }
 
     [Fact]
