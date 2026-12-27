@@ -81,6 +81,8 @@ public sealed class UpdateTests : IDisposable
         Assert.Contains("von Hand", m.Text);
         Assert.False(m.KannInstallieren);
         Assert.False(m.InstalliereCommand.CanExecute(null));
+        Assert.False(m.LaedtSetup);
+        Assert.DoesNotContain("Setup", m.Uebertragung);
     }
 
     [Fact]

@@ -14,6 +14,11 @@ public class App : Application
         // So heisst die App in der Menüleiste des Mac.
         Name = Anwendung.Name;
         AvaloniaXamlLoader.Load(this);
+        // Schon hier: Beim Öffnen des ersten Fensters steht das Menü fest.
+        if (OperatingSystem.IsMacOS())
+        {
+            NativeMenu.SetMenu(this, Macmenue());
+        }
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -23,11 +28,6 @@ public class App : Application
             var fenster = new Hauptfenster(() =>
                 Anwendungsstart.Starte(Anwendungsstart.Standardpfad, Registrierung.Standard()));
             desktop.MainWindow = fenster;
-            if (OperatingSystem.IsMacOS())
-            {
-                NativeMenu.SetMenu(this, Macmenue(desktop));
-            }
-
             Program.Instanz?.BeiWeiteremStart(() => Dispatcher.UIThread.Post(() => HoleNachVorn(fenster)));
         }
 
@@ -35,10 +35,10 @@ public class App : Application
     }
 
     // Neben dem Apfel. Ohne eigenes Menü stünde dort «About Avalonia» und der Rest auf Englisch.
-    internal static NativeMenu Macmenue(IClassicDesktopStyleApplicationLifetime desktop)
+    private NativeMenu Macmenue()
     {
         var beenden = new NativeMenuItem($"{Anwendung.Name} beenden") { Gesture = new KeyGesture(Key.Q, KeyModifiers.Meta) };
-        beenden.Click += (_, _) => desktop.TryShutdown();
+        beenden.Click += (_, _) => (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.TryShutdown();
         return [beenden];
     }
 

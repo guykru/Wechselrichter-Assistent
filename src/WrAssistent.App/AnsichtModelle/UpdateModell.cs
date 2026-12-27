@@ -49,6 +49,13 @@ public sealed partial class UpdateModell(HauptModell haupt, IUpdates updates) : 
 
     public bool KannSuchen => Lage is Stand.Ruhe or Stand.Aktuell;
 
+    /// <summary>Ob die App auf diesem System ein Setup laden kann. Auf dem Mac nennt sie nur die neue Version.</summary>
+    public bool LaedtSetup => updates.KannInstallieren;
+
+    public string Uebertragung => "Die App fragt GitHub nur nach der neusten Version"
+        + (LaedtSetup ? " und lädt das Setup, wenn du es willst" : "")
+        + ". Von selbst sucht sie nie. Kunden, Anlagen und Gerätewerte bleiben auf diesem Laptop.";
+
     public bool KannInstallieren => Lage == Stand.Gefunden && updates.KannInstallieren;
 
     public bool Laedt => Lage == Stand.Laedt;
