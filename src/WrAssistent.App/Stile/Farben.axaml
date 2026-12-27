@@ -1,0 +1,127 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- Die Farben der hellen und der dunklen Ansicht. Beide haben dieselben Namen, ein Test misst den Kontrast.
+       «AufDunkel» und «AufSonne» sind Text auf Blau, Nacht und Gelb. Diese Flächen bleiben in beiden Ansichten
+       dunkel oder gelb, darum drehen sich ihre Texte nicht mit. Verwenden immer mit DynamicResource. -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="Tinte" Color="#10173A" />
+      <SolidColorBrush x:Key="TinteNeben" Color="#4A5478" />
+      <SolidColorBrush x:Key="Grund" Color="#EEF1F8" />
+      <SolidColorBrush x:Key="Flaeche" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Nacht" Color="#10194F" />
+      <SolidColorBrush x:Key="NachtNeben" Color="#C3CCF0" />
+      <SolidColorBrush x:Key="NachtLinie" Color="#3B4889" />
+      <SolidColorBrush x:Key="Blau" Color="#2440D6" />
+      <SolidColorBrush x:Key="BlauDunkel" Color="#1B31AB" />
+      <SolidColorBrush x:Key="BlauHell" Color="#E6EAFF" />
+      <SolidColorBrush x:Key="BlauText" Color="#2440D6" />
+      <SolidColorBrush x:Key="BlauTextStark" Color="#1B31AB" />
+      <SolidColorBrush x:Key="Sonne" Color="#FFB81C" />
+      <SolidColorBrush x:Key="SonneHell" Color="#FFC94F" />
+      <SolidColorBrush x:Key="AufDunkel" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="AufSonne" Color="#10173A" />
+      <SolidColorBrush x:Key="Rahmen" Color="#8792B3" />
+      <SolidColorBrush x:Key="Linie" Color="#DCE1EE" />
+      <SolidColorBrush x:Key="LinieKopf" Color="#D5DBEA" />
+      <SolidColorBrush x:Key="HinweisGrund" Color="#FFF0CC" />
+      <SolidColorBrush x:Key="HinweisLinie" Color="#E6CF93" />
+      <SolidColorBrush x:Key="WarnungGrund" Color="#FFE3DA" />
+      <SolidColorBrush x:Key="OffenText" Color="#9A5B00" />
+      <SolidColorBrush x:Key="FehlerText" Color="#B3301A" />
+      <SolidColorBrush x:Key="ZelleRahmen" Color="#A9B3CE" />
+      <SolidColorBrush x:Key="ZelleNachtRahmen" Color="#5C69A8" />
+      <SolidColorBrush x:Key="ZelleNacht" Color="#4A64F5" />
+      <SolidColorBrush x:Key="Schleier" Color="#10173A" Opacity="0.55" />
+      <BoxShadows x:Key="Blattschatten">0 2 0 0 #C5CDE0</BoxShadows>
+
+      <!-- Fluent-Farben für Eingabefelder und Auswahllisten -->
+      <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="TextControlBorderBrush" Color="#8792B3" />
+      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#4A5478" />
+      <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#2440D6" />
+      <SolidColorBrush x:Key="TextControlForeground" Color="#10173A" />
+      <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#10173A" />
+      <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#10173A" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#4A5478" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#4A5478" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#4A5478" />
+      <SolidColorBrush x:Key="ComboBoxBackground" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushUnfocused" Color="#2440D6" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#8792B3" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#4A5478" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#4A5478" />
+      <SolidColorBrush x:Key="ComboBoxPlaceHolderForeground" Color="#4A5478" />
+      <SolidColorBrush x:Key="ComboBoxForeground" Color="#10173A" />
+      <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#8792B3" />
+      <SolidColorBrush x:Key="ComboBoxItemForeground" Color="#10173A" />
+      <SolidColorBrush x:Key="SystemControlHighlightListAccentLowBrush" Color="#E6EAFF" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="Tinte" Color="#EDF0FC" />
+      <SolidColorBrush x:Key="TinteNeben" Color="#B3BDE0" />
+      <SolidColorBrush x:Key="Grund" Color="#0C1233" />
+      <SolidColorBrush x:Key="Flaeche" Color="#182150" />
+      <SolidColorBrush x:Key="Nacht" Color="#27357F" />
+      <SolidColorBrush x:Key="NachtNeben" Color="#CDD5F5" />
+      <SolidColorBrush x:Key="NachtLinie" Color="#5463AD" />
+      <SolidColorBrush x:Key="Blau" Color="#4259E8" />
+      <SolidColorBrush x:Key="BlauDunkel" Color="#5468EC" />
+      <SolidColorBrush x:Key="BlauHell" Color="#2A3672" />
+      <SolidColorBrush x:Key="BlauText" Color="#A9B8FF" />
+      <SolidColorBrush x:Key="BlauTextStark" Color="#CBD5FF" />
+      <SolidColorBrush x:Key="Sonne" Color="#FFB81C" />
+      <SolidColorBrush x:Key="SonneHell" Color="#FFC94F" />
+      <SolidColorBrush x:Key="AufDunkel" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="AufSonne" Color="#10173A" />
+      <SolidColorBrush x:Key="Rahmen" Color="#7C89BD" />
+      <SolidColorBrush x:Key="Linie" Color="#303B72" />
+      <SolidColorBrush x:Key="LinieKopf" Color="#303B72" />
+      <SolidColorBrush x:Key="HinweisGrund" Color="#443510" />
+      <SolidColorBrush x:Key="HinweisLinie" Color="#77612A" />
+      <SolidColorBrush x:Key="WarnungGrund" Color="#54231F" />
+      <SolidColorBrush x:Key="OffenText" Color="#FFCB66" />
+      <SolidColorBrush x:Key="FehlerText" Color="#FFA898" />
+      <SolidColorBrush x:Key="ZelleRahmen" Color="#6674AB" />
+      <SolidColorBrush x:Key="ZelleNachtRahmen" Color="#7C8AD0" />
+      <SolidColorBrush x:Key="ZelleNacht" Color="#6F86FF" />
+      <SolidColorBrush x:Key="Schleier" Color="#050816" Opacity="0.7" />
+      <BoxShadows x:Key="Blattschatten">0 2 0 0 #0A0F2B</BoxShadows>
+
+      <!-- Fluent-Farben für Eingabefelder und Auswahllisten -->
+      <SolidColorBrush x:Key="TextControlBackground" Color="#182150" />
+      <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#182150" />
+      <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#182150" />
+      <SolidColorBrush x:Key="TextControlBorderBrush" Color="#7C89BD" />
+      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#B3BDE0" />
+      <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#A9B8FF" />
+      <SolidColorBrush x:Key="TextControlForeground" Color="#EDF0FC" />
+      <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#EDF0FC" />
+      <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#EDF0FC" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#B3BDE0" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#B3BDE0" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#B3BDE0" />
+      <SolidColorBrush x:Key="ComboBoxBackground" Color="#182150" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#182150" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#182150" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="#182150" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushUnfocused" Color="#A9B8FF" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#7C89BD" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#B3BDE0" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#B3BDE0" />
+      <SolidColorBrush x:Key="ComboBoxPlaceHolderForeground" Color="#B3BDE0" />
+      <SolidColorBrush x:Key="ComboBoxForeground" Color="#EDF0FC" />
+      <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#182150" />
+      <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#7C89BD" />
+      <SolidColorBrush x:Key="ComboBoxItemForeground" Color="#EDF0FC" />
+      <SolidColorBrush x:Key="SystemControlHighlightListAccentLowBrush" Color="#2A3672" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

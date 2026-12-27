@@ -17,8 +17,8 @@
     <Border Classes="karte" IsVisible="{Binding Verbindet}">
       <StackPanel Spacing="14">
         <TextBlock Classes="titel-karte" Text="Verbindet mit dem Gerät" AutomationProperties.LiveSetting="Polite" />
-        <ProgressBar IsIndeterminate="{Binding Verbindet}" Height="6" Foreground="{StaticResource Sonne}"
-                     Background="{StaticResource Linie}" AutomationProperties.Name="Verbindet mit dem Gerät" />
+        <ProgressBar IsIndeterminate="{Binding Verbindet}" Height="6" Foreground="{DynamicResource Sonne}"
+                     Background="{DynamicResource Linie}" AutomationProperties.Name="Verbindet mit dem Gerät" />
       </StackPanel>
     </Border>
 
@@ -79,17 +79,17 @@
           <Canvas Width="860" Height="300">
             <Canvas.Styles>
               <Style Selector="Path.leitung">
-                <Setter Property="Stroke" Value="{StaticResource Linie}" />
+                <Setter Property="Stroke" Value="{DynamicResource Linie}" />
                 <Setter Property="StrokeThickness" Value="5" />
               </Style>
               <Style Selector="Path.leitung.quelle">
-                <Setter Property="Stroke" Value="{StaticResource Sonne}" />
+                <Setter Property="Stroke" Value="{DynamicResource Sonne}" />
               </Style>
               <Style Selector="Path.leitung.abnehmer">
-                <Setter Property="Stroke" Value="{StaticResource Blau}" />
+                <Setter Property="Stroke" Value="{DynamicResource BlauText}" />
               </Style>
               <Style Selector="Path.pfeil">
-                <Setter Property="Fill" Value="{StaticResource Tinte}" />
+                <Setter Property="Fill" Value="{DynamicResource Tinte}" />
               </Style>
               <Style Selector="TextBlock.name">
                 <Setter Property="FontSize" Value="16" />
@@ -117,10 +117,10 @@
             <Path Classes="pfeil" Canvas.Left="576" Canvas.Top="221" Data="M0,0 L18,11 L0,22 Z" IsVisible="{Binding HausFliesst}" />
 
             <!-- Solar -->
-            <Rectangle Canvas.Left="0" Canvas.Top="29" Width="36" Height="58" RadiusX="4" RadiusY="4" Fill="{StaticResource Blau}" />
-            <Rectangle Canvas.Left="39" Canvas.Top="29" Width="36" Height="58" RadiusX="4" RadiusY="4" Fill="{StaticResource Blau}" />
-            <Rectangle Canvas.Left="78" Canvas.Top="29" Width="36" Height="58" RadiusX="4" RadiusY="4" Fill="{StaticResource Blau}" />
-            <Path Stroke="{StaticResource NachtNeben}" StrokeThickness="1" Data="M12,30 V86 M24,30 V86 M51,30 V86 M63,30 V86 M90,30 V86 M102,30 V86" />
+            <Rectangle Canvas.Left="0" Canvas.Top="29" Width="36" Height="58" RadiusX="4" RadiusY="4" Fill="{DynamicResource Blau}" />
+            <Rectangle Canvas.Left="39" Canvas.Top="29" Width="36" Height="58" RadiusX="4" RadiusY="4" Fill="{DynamicResource Blau}" />
+            <Rectangle Canvas.Left="78" Canvas.Top="29" Width="36" Height="58" RadiusX="4" RadiusY="4" Fill="{DynamicResource Blau}" />
+            <Path Stroke="{DynamicResource NachtNeben}" StrokeThickness="1" Data="M12,30 V86 M24,30 V86 M51,30 V86 M63,30 V86 M90,30 V86 M102,30 V86" />
             <StackPanel Canvas.Left="130" Canvas.Top="24" Width="134">
               <TextBlock Classes="name" Text="Solar" />
               <TextBlock Name="Solar" Classes="zahl" Text="{Binding Solar}" />
@@ -128,10 +128,10 @@
 
             <!-- Batterie, gefüllt nach Ladestand -->
             <Border Canvas.Left="0" Canvas.Top="209" Width="114" Height="46" CornerRadius="6" BorderThickness="2"
-                    BorderBrush="{StaticResource Rahmen}" Padding="4">
+                    BorderBrush="{DynamicResource Rahmen}" Padding="4">
               <Viewbox Stretch="Fill">
                 <Canvas Width="141" Height="46">
-                  <Rectangle Width="{Binding Batteriefuellung}" Height="46" Fill="{StaticResource Sonne}" />
+                  <Rectangle Width="{Binding Batteriefuellung}" Height="46" Fill="{DynamicResource Sonne}" />
                 </Canvas>
               </Viewbox>
             </Border>
@@ -139,20 +139,20 @@
             <StackPanel Canvas.Left="130" Canvas.Top="198" Width="134">
               <TextBlock Classes="name" Text="Batterie" />
               <TextBlock Classes="zahl" Text="{Binding Batterie}" />
-              <TextBlock Classes="name" Foreground="{StaticResource TinteNeben}" Text="{Binding Batterierichtung}" />
+              <TextBlock Classes="name" Foreground="{DynamicResource TinteNeben}" Text="{Binding Batterierichtung}" />
             </StackPanel>
 
-            <Border Canvas.Left="370" Canvas.Top="96" Width="140" Height="108" CornerRadius="10" Background="{StaticResource Nacht}">
+            <Border Canvas.Left="370" Canvas.Top="96" Width="140" Height="108" CornerRadius="10" Background="{DynamicResource Nacht}">
               <StackPanel VerticalAlignment="Center">
-                <TextBlock Classes="zahl" FontSize="28" Foreground="{StaticResource Flaeche}" TextAlignment="Center" Text="{Binding Geraet}" />
-                <TextBlock Classes="name" Foreground="{StaticResource NachtNeben}" TextAlignment="Center" Text="{Binding Zustand}" />
+                <TextBlock Classes="zahl" FontSize="28" Foreground="{DynamicResource AufDunkel}" TextAlignment="Center" Text="{Binding Geraet}" />
+                <TextBlock Classes="name" Foreground="{DynamicResource NachtNeben}" TextAlignment="Center" Text="{Binding Zustand}" />
               </StackPanel>
             </Border>
 
             <StackPanel Canvas.Left="640" Canvas.Top="24" Width="220">
               <TextBlock Classes="name" Text="Netz" />
               <TextBlock Classes="zahl" Text="{Binding Netz}" />
-              <TextBlock Classes="name" Foreground="{StaticResource TinteNeben}" Text="{Binding Netzrichtung}" />
+              <TextBlock Classes="name" Foreground="{DynamicResource TinteNeben}" Text="{Binding Netzrichtung}" />
             </StackPanel>
             <StackPanel Canvas.Left="640" Canvas.Top="198" Width="220">
               <TextBlock Classes="name" Text="Verbraucher" />

@@ -122,8 +122,11 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
     // Der Bericht liest die gespeicherten Werte. Steht eine ungültige Eingabe da, wäre das ein anderer Stand.
     private bool KannBericht => Felder.All(f => !f.HatFehler);
 
+    /// <summary>Ohne festen Ordner fragt der Knopf ohnehin nach dem Ort.</summary>
+    public bool HatFestenOrdner => _haupt.PdfOrdner is not null;
+
     [RelayCommand(CanExecute = nameof(KannBericht))]
-    private async Task Bericht()
+    private async Task Bericht(string? wohin)
     {
         UebernimmEingaben();
         Berichtsmeldung = Berichtsfehler = null;
@@ -136,9 +139,7 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
         try
         {
             var daten = Protokollablage.Pruefung(_dienste, _anlage, _satz, _stand);
-            pfad = _haupt.Dialoge is { } dialoge
-                ? await dialoge.SpeicherePdf("Prüfbericht speichern", ProtokollErsteller.Dateiname(daten))
-                : null;
+            pfad = await Pdfziel.Bestimme(_haupt, "Prüfbericht speichern", daten, wohin == Pdfziel.Woanders);
             if (pfad is null)
             {
                 return;

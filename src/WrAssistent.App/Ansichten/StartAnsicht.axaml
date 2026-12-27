@@ -112,7 +112,7 @@
                  PlaceholderText="Name, Ort oder Seriennummer" AutomationProperties.Name="Kunden und Anlagen suchen">
           <TextBox.InnerLeftContent>
             <Path Data="M13,7.5 A5.5,5.5 0 1 1 2,7.5 A5.5,5.5 0 1 1 13,7.5 Z M11.6,11.6 L17,17"
-                  Stroke="{StaticResource Blau}" StrokeThickness="2.6" StrokeLineCap="Round" Margin="16,0,4,0"
+                  Stroke="{DynamicResource BlauText}" StrokeThickness="2.6" StrokeLineCap="Round" Margin="16,0,4,0"
                   VerticalAlignment="Center" />
           </TextBox.InnerLeftContent>
         </TextBox>
@@ -177,10 +177,12 @@
                             </Grid>
                             <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="6">
                               <TextBlock Classes="text" Text="{Binding Zeile.Stand}" />
-                              <Button Classes="sekundaer" MinHeight="44" Padding="16,0" HorizontalAlignment="Left"
-                                      Content="Kunde zuordnen" Command="{Binding Zuordnung.UmschaltenCommand}"
+                              <Button Classes="sekundaer" MinHeight="44" Padding="16,4" HorizontalAlignment="Left"
+                                      Command="{Binding Zuordnung.UmschaltenCommand}"
                                       IsVisible="{Binding OhneKunde}"
-                                      AutomationProperties.Name="{Binding Zuordnung.KnopfName}" />
+                                      AutomationProperties.Name="{Binding Zuordnung.KnopfName}">
+                                <TextBlock Text="Kunde zuordnen" TextWrapping="Wrap" TextAlignment="Center" />
+                              </Button>
                             </StackPanel>
                           </Grid>
                           <a:Zuordnungsfeld DataContext="{Binding Zuordnung}" />

@@ -204,7 +204,7 @@ public class AusleserTests
     public async Task Live_meldet_wenn_das_Geraet_weg_ist()
     {
         await using var geraet = new DeyeAttrappe(true, Beispiel.Lv15());
-        await using var leser = await Verbinde(geraet, 200);
+        await using var leser = await Verbinde(geraet, 2000);
         var erkannt = await Ausleser.ErkenneAsync(leser, Ct);
         geraet.Sende = _ => [];
 

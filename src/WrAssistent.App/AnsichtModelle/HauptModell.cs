@@ -42,6 +42,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
         _reiter = [.. register.ReiterSortiert.Where(r => r.ImDemo || !dienste.IstDemo)];
         Bereiche = [.. _bereiche.Select(b => new NavigationsEintrag(b.Id, b.Name, OeffneBereich))];
         Schutz = new Schutzstand(dienste.Schutz, dienste.Datenordner);
+        Laptop = dienste.Laptop.Lies();
         new Pdfansicht(dienste).Raeume();
         Backup = new Backupdienst(dienste);
         Sicherung = Backup.Kopf;
@@ -77,6 +78,30 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     public bool IstDemo => Dienste.IstDemo;
 
     public Dienste Dienste { get; }
+
+    /// <summary>Ansicht, Schrift und Ablage für PDF auf diesem Rechner. Das Fenster folgt jeder Änderung.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PdfOrdner))]
+    public partial Laptopwerte Laptop { get; private set; }
+
+    /// <summary>Null: Die App fragt nach dem Ort. In der Demo immer, sonst lägen Beispiele zwischen echten Protokollen.</summary>
+    public string? PdfOrdner => IstDemo ? null : Laptop.PdfOrdner;
+
+    /// <returns>Null, oder warum es nicht ging. Dann gilt weiter, was vorher galt.</returns>
+    public string? SpeichereLaptop(Func<Laptopwerte, Laptopwerte> aendere)
+    {
+        try
+        {
+            var neu = aendere(Laptop);
+            Dienste.Laptop.Speichere(neu);
+            Laptop = neu;
+            return null;
+        }
+        catch (Exception e) when (IstSpeicherfehler(e))
+        {
+            return $"Nicht gespeichert: {e.Message}";
+        }
+    }
 
     public Ansichtsregister Register { get; }
 

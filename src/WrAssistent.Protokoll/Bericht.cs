@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
+using SkiaSharp;
 using WrAssistent.Daten;
 using WrAssistent.Kern;
 using WrAssistent.Protokoll.Schrift;
@@ -93,6 +94,7 @@ internal sealed class Bericht
     public Document Baue()
     {
         Vorbereiten();
+        Firmenkopf();
         Kopf();
         OffenePunkte();
         Werte();
@@ -139,6 +141,50 @@ internal sealed class Bericht
         fuss.AddPageField();
         fuss.AddText(" von ");
         fuss.AddNumPagesField();
+    }
+
+    // Links die Angaben, rechts das Logo, darunter eine Linie. Ohne Angaben beginnt die Seite mit dem Titel.
+    private void Firmenkopf()
+    {
+        const double logobreite = 5.5, logohoehe = 2.2, cmJePixel = 2.54 / 150;
+        var firma = _daten.Firma;
+        var masse = firma.Logo is { } daten ? SKBitmap.DecodeBounds(daten) : SKImageInfo.Empty;
+        var hatLogo = masse is { Width: > 0, Height: > 0 };
+        string[] zeilen = [.. new[] { firma.Name, firma.Adresse, firma.Telefon }
+            .Select(z => z.Trim()).Where(z => z.Length > 0)];
+        if (zeilen.Length == 0 && !hatLogo)
+            return;
+
+        var tabelle = _seite.AddTable();
+        tabelle.LeftPadding = tabelle.RightPadding = 0;
+        tabelle.AddColumn(Unit.FromCentimeter(Breite - logobreite - 0.4));
+        tabelle.AddColumn(Unit.FromCentimeter(logobreite + 0.4));
+        var zeile = tabelle.AddRow();
+        zeile.BottomPadding = Unit.FromPoint(8);
+        zeile.Borders.Bottom.Width = 0.75;
+        zeile.Borders.Bottom.Color = Linie;
+        foreach (var text in zeilen)
+        {
+            var absatz = Absatz(zeile.Cells[0].AddParagraph(), text);
+            if (text == firma.Name.Trim())
+            {
+                absatz.Format.Font.Bold = true;
+                absatz.Format.Font.Size = 11;
+            }
+        }
+
+        if (hatLogo)
+        {
+            var absatz = zeile.Cells[1].AddParagraph();
+            absatz.Format.Alignment = ParagraphAlignment.Right;
+            var bild = absatz.AddImage("base64:" + Convert.ToBase64String(firma.Logo!));
+            bild.LockAspectRatio = true;
+            // Ein kleines Bild bleibt klein, vergrössert wäre es unscharf.
+            bild.Width = Unit.FromCentimeter(masse.Width * Math.Min(cmJePixel,
+                Math.Min(logobreite / masse.Width, logohoehe / masse.Height)));
+        }
+
+        _seite.AddParagraph().Format.SpaceAfter = Unit.FromPoint(2);
     }
 
     private void Kopf()

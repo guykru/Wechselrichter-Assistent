@@ -13,6 +13,9 @@ public interface IDateidialoge
 
     Task<string?> WaehleSicherung();
 
+    /// <summary>Ein Bild als PNG oder JPEG.</summary>
+    Task<string?> WaehleLogo();
+
     /// <summary>Pfade der gewählten Fotos, leer beim Abbrechen.</summary>
     Task<IReadOnlyList<string>> WaehleFotos();
 
