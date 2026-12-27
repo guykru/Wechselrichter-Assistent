@@ -228,6 +228,7 @@ public sealed class KundenTests : IDisposable
 
         Seite(kunde).LoescheCommand.Execute(null);
         Assert.Contains("1 Anlage", Haupt.Rueckfrage!.Text);
+        Assert.Contains("Erinnerungen", Haupt.Rueckfrage.Text);
         Assert.Single(Haupt.Dienste.Kunden.Alle());
         Haupt.Rueckfrage.Ja.Execute(null);
 

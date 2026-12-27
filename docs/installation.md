@@ -59,6 +59,12 @@ Ansehen und löschen kannst du diese Werte auf der Seite «Anlage» unter «Geme
 
 Der Laptop muss im gleichen Netz sein wie der Wechselrichter. Fragt Windows bei der ersten Suche nach dem Netzzugriff, für private Netze erlauben. Die App liest nur und ändert am Wechselrichter nichts.
 
+Ist das Gerät verbunden, zeigt der Reiter «Geräteinfo» Firmware, Zustand, Meldungen, Zähler, Batterie und Netz. Diese Werte sind noch an keinem echten Gerät bestätigt, vergleiche sie beim ersten Mal mit dem Display.
+
+## Erinnerungen
+
+Auf der Seite eines Kunden notierst du, woran du ab einem Tag wieder denken willst, etwa eine Kontrolle. Ist der Tag da, steht die Erinnerung auf der Startseite unter «Fällig». Die App meldet sich nur, wenn sie offen ist.
+
 ## Update
 
 Den neuen Installer starten, gleich wie beim ersten Mal. Vorher nichts deinstallieren. Anlagen, Fotos und Einstellungen bleiben.
