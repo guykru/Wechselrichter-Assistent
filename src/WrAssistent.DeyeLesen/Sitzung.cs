@@ -12,11 +12,11 @@ public sealed class Sitzung : IAsyncDisposable
 {
     private static readonly TimeSpan StandardFrist = TimeSpan.FromSeconds(5);
 
-    private readonly TcpLeser _leser;
+    private readonly IRegisterLeser _leser;
     private readonly Ausleser _ausleser;
     private readonly string? _modellVonHand;
 
-    private Sitzung(TcpLeser leser, Ausleser ausleser, Geraet geraet, string? modellVonHand = null)
+    private Sitzung(IRegisterLeser leser, Ausleser ausleser, Geraet geraet, string? modellVonHand = null)
     {
         _modellVonHand = modellVonHand;
         _leser = leser;
@@ -26,7 +26,13 @@ public sealed class Sitzung : IAsyncDisposable
 
     public Geraet Geraet { get; }
 
-    internal TcpLeser Leser => _leser;
+    // Schreiben geht nur über eine echte Verbindung, nie an ein simuliertes Gerät.
+    internal TcpLeser Leser => _leser as TcpLeser
+        ?? throw new InvalidOperationException("Ein simuliertes Gerät lässt sich nur lesen.");
+
+    /// <summary>Eine Sitzung ohne Netz, für das simulierte Gerät des Demo-Modus. Sie schliesst den Leser.</summary>
+    public static async Task<Sitzung> SimuliereAsync(IRegisterLeser leser, Ausleser ausleser, CancellationToken ct) =>
+        new(leser, ausleser, await ausleser.ErkenneAsync(leser, ct));
 
     public static Zugang Pruefe(Fund fund, Verbindungsangaben angaben) => angaben.Ergaenze(fund) switch
     {

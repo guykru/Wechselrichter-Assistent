@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             x:Class="WrAssistent.App.Ansichten.EinstellungenAnsicht"
+             x:DataType="m:EinstellungenModell">
+  <StackPanel Spacing="24">
+    <TextBlock Classes="titel-seite" Text="Einstellungen" AutomationProperties.HeadingLevel="1" />
+
+    <Border Classes="karte" Padding="32,28">
+      <StackPanel Spacing="14">
+        <FlexPanel Wrap="Wrap" ColumnSpacing="16" RowSpacing="4" AlignItems="Center">
+          <TextBlock Classes="titel-abschnitt" Text="Demo-Modus" AutomationProperties.HeadingLevel="2" />
+          <TextBlock Name="Demostand" Classes="neben" Text="{Binding Stand}" />
+        </FlexPanel>
+        <TextBlock Classes="text" MaxWidth="860" HorizontalAlignment="Left"
+                   Text="Zum Zeigen und Ausprobieren: Die App öffnet eigene Daten mit erfundenen Kunden, Anlagen und Geräten. Darin kannst du alles anklicken, ändern und löschen. Deine echten Daten bleiben unverändert." />
+        <TextBlock Classes="neben" MaxWidth="860" HorizontalAlignment="Left"
+                   Text="In der Demo sind «Backup», «Datenschutz» und «Update» gesperrt, und das tägliche Backup macht Pause. Die App greift nicht auf das Netz zu. Jede Seite eines PDF trägt «DEMO». Der Modus bleibt an, bis du ihn beendest, auch nach einem Neustart." />
+        <WrapPanel ItemSpacing="12" LineSpacing="12" Margin="0,6,0,0">
+          <Button Classes="primaer" Content="Demo einschalten" Command="{Binding EinschaltenCommand}" IsVisible="{Binding !IstDemo}" />
+          <Button Classes="primaer" Content="Zu den echten Daten" Command="{Binding BeendenCommand}" IsVisible="{Binding IstDemo}" />
+          <Button Classes="sekundaer" Content="Demo-Daten zurücksetzen" Command="{Binding ZuruecksetzenCommand}" IsVisible="{Binding IstDemo}" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

@@ -11,7 +11,7 @@ internal static partial class Dateiname
 
     public static string Fuer(ProtokollDaten daten)
     {
-        var anfang = daten.Art == Berichtsart.Pruefung ? "Pruefbericht_" : "Protokoll_";
+        var anfang = (daten.Demo ? "DEMO_" : "") + (daten.Art == Berichtsart.Pruefung ? "Pruefbericht_" : "Protokoll_");
         var ende = "_" + daten.Erstellt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".pdf";
 
         var name = Ungueltig().Replace(daten.Anlage.Name.Normalize(NormalizationForm.FormC), "-");

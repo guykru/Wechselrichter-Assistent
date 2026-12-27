@@ -1,4 +1,5 @@
 using WrAssistent.App.AnsichtModelle;
+using WrAssistent.App.Demo;
 using WrAssistent.Daten;
 using WrAssistent.Deye;
 using WrAssistent.Kern;
@@ -12,26 +13,61 @@ public static class Anwendungsstart
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         Anwendung.Name, "daten.db");
 
-    /// <summary>Liefert ein <see cref="HauptModell"/> oder ein <see cref="StartfehlerModell"/>.</summary>
+    /// <summary>
+    /// Liefert ein <see cref="HauptModell"/> oder ein <see cref="StartfehlerModell"/>. Ist der Demo-Modus
+    /// eingeschaltet, zeigt das Modell seine Daten, und die echten bleiben zu.
+    /// </summary>
     public static object Starte(string pfad, Ansichtsregister register, Func<IHerstellerModul>? modul = null,
         TimeProvider? uhr = null, Func<Datenbank, IPasswortTresor>? tresor = null,
         IFestplattenschutz? schutz = null)
     {
-        Dienste? dienste = null;
         try
         {
             var regeln = (modul ?? (() => new DeyeModul()))();
+            var ordner = Path.GetDirectoryName(Path.GetFullPath(pfad))!;
+            var demo = new Demomodus(ordner);
+            demo.Raeume();
+            string? demofehler = null;
+            if (demo.IstAktiv)
+            {
+                try
+                {
+                    // Ein eigener Tresor: Das echte Passwort hat in der Demo nichts verloren.
+                    return Oeffne(demo.Pfad, register, regeln, uhr, _ => new Sitzungstresor(), schutz, istDemo: true);
+                }
+                // Eine kaputte Demo darf nie den Weg zu den echten Daten versperren.
+                catch (Exception e)
+                {
+                    demofehler = $"Der Demo-Modus liess sich nicht öffnen und ist beendet. Du siehst deine echten Daten. {e.Message}";
+                    demo.VersucheZuBeenden();
+                }
+            }
+
             // Hat ein Stromausfall eine Wiederherstellung unterbrochen, muss sie vor dem Öffnen fertig werden.
-            Wiederherstellung.SetzeFort(Path.GetDirectoryName(Path.GetFullPath(pfad))!);
-            var db = Datenbank.Oeffne(pfad);
-            dienste = new Dienste(db, regeln, uhr, tresor?.Invoke(db), schutz);
-            return new HauptModell(dienste, register);
+            Wiederherstellung.SetzeFort(ordner);
+            var haupt = Oeffne(pfad, register, regeln, uhr, tresor, schutz, istDemo: false);
+            haupt.Meldung ??= demofehler;
+            return haupt;
         }
         // Hier zählt jede Ausnahme: Ohne diese Seite sähe der Installateur nur, dass nichts startet.
         catch (Exception e)
         {
-            dienste?.Dispose();
             return StartfehlerModell.Aus(e, pfad, uhr);
+        }
+    }
+
+    private static HauptModell Oeffne(string pfad, Ansichtsregister register, IHerstellerModul regeln, TimeProvider? uhr,
+        Func<Datenbank, IPasswortTresor>? tresor, IFestplattenschutz? schutz, bool istDemo)
+    {
+        var db = Datenbank.Oeffne(pfad);
+        try
+        {
+            return new HauptModell(new Dienste(db, regeln, uhr, tresor?.Invoke(db), schutz) { IstDemo = istDemo }, register);
+        }
+        catch
+        {
+            db.Dispose();
+            throw;
         }
     }
 }

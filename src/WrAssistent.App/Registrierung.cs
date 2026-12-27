@@ -1,5 +1,6 @@
 using WrAssistent.App.Ansichten;
 using WrAssistent.App.AnsichtModelle;
+using WrAssistent.App.Demo;
 using WrAssistent.Daten;
 using WrAssistent.Update;
 
@@ -14,13 +15,19 @@ public static partial class Registrierung
     public static Ansichtsregister Standard(Geraetezugang? zugang = null, IUpdates? updates = null)
     {
         zugang ??= new Geraetezugang();
+        // Im Demo-Modus geht nichts ins Netz, jede Anlage hat dort ihr simuliertes Gerät.
+        Geraetezugang Zugang(HauptModell h, AnlageModell a) => h.Dienste.IstDemo ? new Demozugang(h.Dienste, a) : zugang;
         var register = new Ansichtsregister()
             .Bereich<StartModell, StartAnsicht>(BereichId.Anlagen, "Kunden", 10, h => new StartModell(h))
             .Seite<KundeModell, KundeAnsicht>()
             .Seite<NeueAnlageModell, NeueAnlageAnsicht>()
-            .Bereich<SicherungModell, SicherungAnsicht>(BereichId.Backup, "Backup", 20, h => new SicherungModell(h))
+            .Bereich<SicherungModell, SicherungAnsicht>(BereichId.Backup, "Backup", 20, h => new SicherungModell(h),
+                imDemo: false)
             .Bereich<DatenschutzModell, DatenschutzAnsicht>(BereichId.Datenschutz, "Datenschutz", 30,
-                h => new DatenschutzModell(h))
+                h => new DatenschutzModell(h), imDemo: false)
+            .Bereich<EinstellungenModell, EinstellungenAnsicht>(BereichId.Einstellungen, "Einstellungen", 50,
+                h => new EinstellungenModell(h))
+            .Seite<DemosperreModell, DemosperreAnsicht>()
             .Reiter<AnlageModell, AnlageAnsicht>(ReiterId.Anlage, "Anlage", 10, (_, a) => a)
             .Reiter<EinrichtungModell, EinrichtungAnsicht>(ReiterId.Einrichtung, "Einrichtung", 20,
                 (h, a) => new EinrichtungModell(h, a), a => a is { Art: Anlagenart.Neu, EinrichtungMoeglich: true })
@@ -29,14 +36,16 @@ public static partial class Registrierung
             .Reiter<AbschlussModell, AbschlussAnsicht>(ReiterId.Protokoll, "Protokoll", 40,
                 (h, a) => new AbschlussModell(h, a), a => a is { Art: Anlagenart.Neu, EinrichtungMoeglich: true })
             .Reiter<AuslesenModell, AuslesenAnsicht>(ReiterId.Auslesen, "Gerät auslesen", 50,
-                (h, a) => new AuslesenModell(h, a, zugang))
+                (h, a) => new AuslesenModell(h, a, Zugang(h, a)))
             .Reiter<GeraeteinfoModell, GeraeteinfoAnsicht>(ReiterId.Geraeteinfo, "Geräteinfo", 55,
-                (h, a) => new GeraeteinfoModell(h, a, zugang))
-            .Reiter<LiveModell, LiveAnsicht>(ReiterId.Live, "Live", 60, (h, a) => new LiveModell(h, a, zugang));
+                (h, a) => new GeraeteinfoModell(h, a, Zugang(h, a)))
+            .Reiter<LiveModell, LiveAnsicht>(ReiterId.Live, "Live", 60,
+                (h, a) => new LiveModell(h, a, Zugang(h, a)));
         // Auf GitHub liegt nur die normale App. Die Testversion darf sich nicht durch sie ersetzen.
 #if !SCHREIBTEST
         updates ??= new GithubUpdates(Anwendung.Version);
-        register.Bereich<UpdateModell, UpdateAnsicht>(BereichId.Update, "Update", 40, h => new UpdateModell(h, updates));
+        register.Bereich<UpdateModell, UpdateAnsicht>(BereichId.Update, "Update", 40, h => new UpdateModell(h, updates),
+            imDemo: false);
 #endif
 
         MeldeSchreibenAn(register, zugang);

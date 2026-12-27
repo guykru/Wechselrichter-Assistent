@@ -51,9 +51,7 @@ public static class Protokollablage
         Dateiablage.Schreibe(ziel, strom => strom.Write(inhalt));
         try
         {
-            dienste.Verlauf.SpeichereProtokoll(new Verlaufseintrag(Guid.NewGuid(), null, daten.Anlage.Id,
-                daten.Art == Berichtsart.Pruefung ? Verlaufsart.Pruefbericht : Verlaufsart.Einstellprotokoll,
-                daten.Erstellt, Kurztext(daten), ProtokollErsteller.Dateiname(daten)), inhalt);
+            LegeInVerlauf(dienste, daten, inhalt);
             return null;
         }
         catch (Exception e) when (HauptModell.IstSpeicherfehler(e))
@@ -61,6 +59,11 @@ public static class Protokollablage
             return $"Das PDF ist gespeichert, fehlt aber im Verlauf des Kunden: {e.Message}";
         }
     }
+
+    internal static void LegeInVerlauf(Dienste dienste, ProtokollDaten daten, byte[] pdf) =>
+        dienste.Verlauf.SpeichereProtokoll(new Verlaufseintrag(Guid.NewGuid(), null, daten.Anlage.Id,
+            daten.Art == Berichtsart.Pruefung ? Verlaufsart.Pruefbericht : Verlaufsart.Einstellprotokoll,
+            daten.Erstellt, Kurztext(daten), ProtokollErsteller.Dateiname(daten)), pdf);
 
     private static string Kurztext(ProtokollDaten daten)
     {
@@ -104,6 +107,7 @@ public static class Protokollablage
             dienste.Modul.Batterien.FirstOrDefault(b => b.Id == e.BatterieId),
             [.. fotos.Select(f => new FotoDatei(f.Id, dienste.Fotos.Pfad(f)))])
         {
+            Demo = dienste.IstDemo,
             Aenderungen = dienste.Aenderungen.Alle(anlage.Id),
         };
     }
