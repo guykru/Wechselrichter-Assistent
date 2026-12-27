@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using SkiaSharp;
 using WrAssistent.App.AnsichtModelle;
 using WrAssistent.App.Demo;
+using WrAssistent.Cloud;
 using WrAssistent.Daten;
 using WrAssistent.Kern;
 using WrAssistent.Update;
@@ -33,6 +34,7 @@ public sealed class BilderTests
                      "kunden", "kunden-zuordnen", "kunden-nichts", "kunde", "kunde-bearbeiten", "kunde-neu", "neue-anlage", "neue-anlage-leer",
                      "datenschutz", "datenschutz-aus", "datenschutz-unklar",
                      "update", "update-da", "update-laedt", "update-fehler",
+                     "cloud", "cloud-anlagen", "cloud-fehler",
                      "einstellungen", "einstellungen-voll", "einstellungen-demo", "demo", "demo-kunde", "demo-gesperrt", "demo-auslesen", "demo-live",
                  })
         {
@@ -183,6 +185,15 @@ public sealed class BilderTests
                 if (name == "update-laedt")
                 {
                     update.InstalliereCommand.Execute(null);
+                }
+
+                break;
+            case "cloud" or "cloud-anlagen" or "cloud-fehler":
+                LegeKunden(t);
+                t.Haupt.OeffneBereich(BereichId.Cloud);
+                if (name != "cloud")
+                {
+                    BereiteCloud(t, fehler: name == "cloud-fehler");
                 }
 
                 break;
@@ -407,6 +418,33 @@ public sealed class BilderTests
         }
 
         return t.Zeige(breite, hoehe);
+    }
+
+    private static void BereiteCloud(Testumgebung t, bool fehler)
+    {
+        var stand = new DateTimeOffset(2026, 6, 15, 9, 55, 0, TimeSpan.Zero);
+        t.Cloud[0].Bestand.AddRange(
+        [
+            new(1, "Haus Beispiel", "Familie Beispiel", "000 000 00 01", "Musterweg 1, 8706 Meilen", 7420, 83, Cloudzustand.Verbunden, stand),
+            new(2, "Bauernhof Muster, Scheune und Werkstatt", "Hans Muster", "000 000 00 02", "Dorfstrasse 12, 8620 Wetzikon", 12850, 41, Cloudzustand.TeilweiseOffline, stand),
+            new(3, "Ferienhaus", "", "", "", null, null, Cloudzustand.Offline, null),
+        ]);
+        if (fehler)
+        {
+            t.Cloud[0].Vorher = (_, _) => throw new CloudFehler("Deye Cloud nimmt die Anmeldung nicht an. Prüfe AppId, AppSecret, Benutzer und Passwort.", true);
+        }
+
+        var konto = ((CloudModell)t.Haupt.Inhalt!).Konten[0];
+        (konto.AppId, konto.AppSecret, konto.Benutzer, konto.Passwort) = ("000000000000", "geheim", "info@example.com", "geheim");
+        konto.AnmeldenCommand.Execute(null);
+        if (!fehler)
+        {
+            var hof = konto.Zeilen.Single(z => z.Anlage.Id == 3);
+            hof.Gewaehlt = true;
+            konto.UebernehmenCommand.Execute(null);
+            t.Haupt.Meldung = null;
+            ((CloudModell)t.Haupt.Inhalt!).Konten[0].Zeilen.Single(z => z.Anlage.Id == 2).Gewaehlt = true;
+        }
     }
 
     private static void BereiteDemo(Testumgebung t, string name)

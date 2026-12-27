@@ -68,7 +68,7 @@ internal sealed record Updateweg(string Datei, bool KannInstallieren, Func<strin
 }
 
 /// <summary>
-/// Holt neue Versionen von GitHub. Der einzige Ort, an dem die App ins Internet geht, und nur auf Knopfdruck.
+/// Holt neue Versionen von GitHub. Nur auf Knopfdruck. Sonst geht nur WrAssistent.Cloud ins Internet.
 /// Warum welche Prüfung nötig ist, steht in docs/plan-update.md.
 /// </summary>
 public sealed class GithubUpdates : IUpdates

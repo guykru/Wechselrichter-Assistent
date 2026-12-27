@@ -10,7 +10,17 @@
       <Border DockPanel.Dock="Top" Background="{DynamicResource Flaeche}" Padding="40,10"
               BorderBrush="{DynamicResource LinieKopf}" BorderThickness="0,0,0,1">
         <FlexPanel Wrap="Wrap" ColumnSpacing="32" RowSpacing="8" AlignItems="Center">
-          <TextBlock Classes="titel-app" Text="{x:Static app:Anwendung.Name}" />
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <!-- Gleich gezeichnet wie Symbol/symbol.svg, in beiden Ansichten gleich gefärbt. -->
+            <Viewbox Name="Logo" Width="34" Height="34" VerticalAlignment="Center">
+              <Canvas Width="34" Height="34">
+                <Border Width="34" Height="34" CornerRadius="9" Background="#FFC93C" />
+                <Path Data="M7,22 L17,10 L27,22 M12,26 H22" Stroke="#10273A" StrokeThickness="3.4"
+                      StrokeLineCap="Round" StrokeJoin="Round" />
+              </Canvas>
+            </Viewbox>
+            <TextBlock Classes="titel-app" VerticalAlignment="Center" Text="{x:Static app:Anwendung.Name}" />
+          </StackPanel>
           <ItemsControl ItemsSource="{Binding Bereiche}" Flex.Grow="1"
                         AutomationProperties.Name="Hauptbereiche">
             <ItemsControl.ItemsPanel>

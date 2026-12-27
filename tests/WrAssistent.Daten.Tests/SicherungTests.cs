@@ -573,21 +573,27 @@ public sealed class SicherungTests : IDisposable
         }
 
         var bund = new Schluesselbund(_db);
+        var cloud = new Schluesselbund(_db, "Cloud");
         try
         {
             Assert.Null(bund.Lies());
+            cloud.Merke("Anmeldung");
 
             bund.Merke("ein anderes, älteres");
             bund.Merke(Passwort);
 
             Assert.Equal(Passwort, new Schluesselbund(_db).Lies());
+            Assert.Equal("Anmeldung", cloud.Lies());
+            Assert.Equal("Anmeldung", new Schluesselbund(_db, "Cloud").Lies());
         }
         finally
         {
             bund.Entferne();
+            cloud.Entferne();
         }
 
         Assert.Null(bund.Lies());
+        Assert.Null(cloud.Lies());
     }
 
     [Fact]
@@ -608,6 +614,12 @@ public sealed class SicherungTests : IDisposable
         Assert.Equal(Passwort, new PasswortTresor(_db).Lies());
         var datei = File.ReadAllBytes(_ordner.Datei("sicherung.tresor"));
         Assert.Equal(-1, datei.AsSpan().IndexOf("nur-zum-Testen"u8));
+
+        // Die Anmeldung bei der Cloud liegt daneben und kommt der Sicherung nicht in die Quere.
+        var cloud = new PasswortTresor(_db, "Cloud");
+        Assert.Null(cloud.Lies());
+        cloud.Merke("anderes");
+        Assert.Equal((Passwort, "anderes"), (tresor.Lies(), cloud.Lies()));
 
         File.WriteAllBytes(_ordner.Datei("sicherung.tresor"), [1, 2, 3]);
         Assert.Null(tresor.Lies());

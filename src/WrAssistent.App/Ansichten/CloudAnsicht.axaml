@@ -1,0 +1,144 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             xmlns:c="using:WrAssistent.Cloud"
+             x:Class="WrAssistent.App.Ansichten.CloudAnsicht"
+             x:DataType="m:CloudModell">
+  <StackPanel Spacing="24">
+    <StackPanel Spacing="8">
+      <TextBlock Classes="titel-seite" Text="Anlagen aus der Cloud" AutomationProperties.HeadingLevel="1" />
+      <TextBlock Classes="text" MaxWidth="900" HorizontalAlignment="Left"
+                 Text="Hier siehst du die Anlagen aus deinen Konten und übernimmst sie samt Kunden in die App. Sie fragt nur ab, wenn du einen Knopf drückst, und ändert in der Cloud nichts." />
+    </StackPanel>
+
+    <ItemsControl ItemsSource="{Binding Konten}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Spacing="24" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="m:Cloudkonto">
+          <Border Classes="karte" Padding="32,28">
+            <StackPanel Spacing="16">
+              <FlexPanel Wrap="Wrap" ColumnSpacing="20" RowSpacing="10" AlignItems="Center" JustifyContent="SpaceBetween">
+                <StackPanel Flex.Basis="320" Flex.Grow="1">
+                  <TextBlock Classes="titel-abschnitt" Text="{Binding Name}" AutomationProperties.HeadingLevel="2" />
+                  <TextBlock Classes="neben" Text="Nicht angemeldet" IsVisible="{Binding ZeigtAnmeldung}" />
+                  <TextBlock Classes="neben" Text="{Binding Firmenname}" IsVisible="{Binding IstAngemeldet}" />
+                  <TextBlock Classes="neben" Text="{Binding Listenstand}" IsVisible="{Binding IstAngemeldet}" />
+                </StackPanel>
+                <WrapPanel ItemSpacing="20" LineSpacing="8" IsVisible="{Binding IstAngemeldet}" IsEnabled="{Binding IstBereit}">
+                  <Button Classes="primaer" Content="Anlagen abrufen" Command="{Binding AbrufenCommand}" />
+                  <Button Classes="link gefahr" Content="Abmelden" Command="{Binding AbmeldenCommand}" />
+                </WrapPanel>
+              </FlexPanel>
+
+              <TextBlock Classes="fehler" Text="{Binding Fehler}" AutomationProperties.LiveSetting="Assertive"
+                         IsVisible="{Binding Fehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <Border Classes="hinweis" IsVisible="{Binding Hinweis, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock Classes="text" Text="{Binding Hinweis}" />
+              </Border>
+              <TextBlock Classes="feld" Text="{Binding Arbeit}" AutomationProperties.LiveSetting="Polite"
+                         IsVisible="{Binding Arbeit, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+              <!-- Anmelden -->
+              <StackPanel Spacing="16" IsVisible="{Binding ZeigtAnmeldung}" IsEnabled="{Binding IstBereit}">
+                <TextBlock Classes="text" Text="{Binding Herkunft}" />
+                <FlexPanel Wrap="Wrap" ColumnSpacing="16" RowSpacing="14">
+                  <StackPanel Spacing="6" Flex.Basis="280" Flex.Grow="1">
+                    <TextBlock Classes="feld" Text="AppId" />
+                    <TextBox Text="{Binding AppId}" MaxLength="200" AutomationProperties.Name="AppId" />
+                  </StackPanel>
+                  <StackPanel Spacing="6" Flex.Basis="280" Flex.Grow="1">
+                    <TextBlock Classes="feld" Text="AppSecret" />
+                    <TextBox Text="{Binding AppSecret}" PasswordChar="●" MaxLength="200" AutomationProperties.Name="AppSecret" />
+                  </StackPanel>
+                </FlexPanel>
+                <FlexPanel Wrap="Wrap" ColumnSpacing="16" RowSpacing="14">
+                  <StackPanel Spacing="6" Flex.Basis="280" Flex.Grow="1">
+                    <TextBlock Classes="feld" Text="E-Mail oder Benutzername" />
+                    <TextBox Text="{Binding Benutzer}" MaxLength="200" AutomationProperties.Name="E-Mail oder Benutzername" />
+                  </StackPanel>
+                  <StackPanel Spacing="6" Flex.Basis="280" Flex.Grow="1">
+                    <TextBlock Classes="feld" Text="Passwort" />
+                    <TextBox Text="{Binding Passwort}" PasswordChar="●" MaxLength="200" AutomationProperties.Name="Passwort" />
+                  </StackPanel>
+                </FlexPanel>
+                <StackPanel Spacing="6" IsVisible="{Binding HatFirmenwahl}">
+                  <TextBlock Classes="feld" Text="Firma" />
+                  <ComboBox ItemsSource="{Binding Firmen}" SelectedItem="{Binding Firma}" PlaceholderText="Firma wählen"
+                            AutomationProperties.Name="Firma">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="c:Cloudfirma">
+                        <TextBlock Text="{Binding Name}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </StackPanel>
+                <Button Classes="primaer" HorizontalAlignment="Left" Content="Anmelden und Anlagen abrufen" Command="{Binding AnmeldenCommand}" />
+                <TextBlock Classes="neben klein"
+                           Text="Die App speichert das Passwort nicht. Die Anmeldung gilt etwa 60 Tage und liegt geschützt auf diesem Laptop, nicht im Backup." />
+              </StackPanel>
+
+              <!-- Anlagen -->
+              <StackPanel Spacing="12" IsVisible="{Binding HatZeilen}" IsEnabled="{Binding IstBereit}">
+                <WrapPanel ItemSpacing="20" LineSpacing="8" IsVisible="{Binding HatNeue}">
+                  <Button Classes="primaer" Content="{Binding UebernehmenText}" Command="{Binding UebernehmenCommand}"
+                          IsVisible="{Binding IstAngemeldet}" />
+                  <Button Classes="link" Content="{Binding AlleText}" Command="{Binding AlleWaehlenCommand}"
+                          IsVisible="{Binding IstAngemeldet}" />
+                </WrapPanel>
+                <ItemsControl Classes="tabelle" ItemsSource="{Binding Zeilen}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="m:Cloudzeile">
+                      <Border Classes="zeile" Padding="0,14">
+                        <StackPanel Spacing="10">
+                          <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="6" AlignItems="Center">
+                            <StackPanel Flex.Basis="320" Flex.Grow="2">
+                              <CheckBox IsChecked="{Binding Gewaehlt}" IsVisible="{Binding !IstInApp}"
+                                        AutomationProperties.Name="{Binding WahlName}">
+                                <TextBlock Classes="feld" Text="{Binding Name}" />
+                              </CheckBox>
+                              <TextBlock Classes="feld" Text="{Binding Name}" IsVisible="{Binding IstInApp}" />
+                              <TextBlock Classes="neben klein" Text="{Binding Text}" IsVisible="{Binding Text.Length}" />
+                              <Button Classes="link" Content="In der App öffnen" Command="{Binding OeffneCommand}" IsVisible="{Binding IstInApp}"
+                                      AutomationProperties.Name="{Binding OeffnenName}" />
+                            </StackPanel>
+                            <StackPanel Flex.Basis="220" Flex.Grow="1">
+                              <TextBlock Classes="feld" Text="{Binding Werte}" IsVisible="{Binding Werte.Length}" />
+                              <TextBlock Classes="neben klein" Text="{Binding Zustand}" />
+                              <TextBlock Classes="neben klein" Text="{Binding Stand}" IsVisible="{Binding Stand.Length}" />
+                            </StackPanel>
+                          </FlexPanel>
+                          <FlexPanel Wrap="Wrap" ColumnSpacing="16" RowSpacing="10" IsVisible="{Binding Gewaehlt}">
+                            <StackPanel Spacing="6" Flex.Basis="280" Flex.Grow="1">
+                              <TextBlock Classes="feld" Text="Kommt zu" />
+                              <ComboBox ItemsSource="{Binding Kunden}" SelectedItem="{Binding Kunde}" AutomationProperties.Name="Kunde">
+                                <ComboBox.ItemTemplate>
+                                  <DataTemplate x:DataType="m:Kundenwahl">
+                                    <TextBlock><Run Text="{Binding Name, Mode=OneWay}" /><Run FontWeight="Normal" Text="{Binding Zusatz, StringFormat='  {0}', Mode=OneWay}" /></TextBlock>
+                                  </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                              </ComboBox>
+                            </StackPanel>
+                            <StackPanel Spacing="6" Flex.Basis="280" Flex.Grow="1" IsVisible="{Binding ZeigtName}">
+                              <TextBlock Classes="feld" Text="Name des neuen Kunden" />
+                              <TextBox Text="{Binding KundenName}" MaxLength="120" AutomationProperties.Name="Name des neuen Kunden" />
+                            </StackPanel>
+                          </FlexPanel>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="neben klein"
+                           Text="Die Werte zeigen den Stand der Cloud, nicht den am Gerät. Dass die Solarleistung in Watt gemeldet wird, ist angenommen und noch «offen». Für die Arbeit am Gerät nimm «Gerät auslesen» oder «Live»." />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

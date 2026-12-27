@@ -18,7 +18,7 @@ Der Modus übersteht einen Neustart.
 - Die Demo liegt im Ordner `demo` im Datenordner, mit eigener Datenbank und eigenen Fotos. Die echte Datenbank ist währenddessen geschlossen. In ihr steht auch nicht, ob die Demo läuft: Das zeigt allein der Ordner. So ändert sich weder an den Daten noch am Backup etwas.
 - Gebaut wird in `demo-neu`, erst fertig heisst der Ordner `demo`. Ein abgebrochener Bau zählt darum nie. Beendet wird zuerst durch Umbenennen, dann durch Löschen. Reste räumt der nächste Start weg.
 - Lässt sich die Demo beim Start nicht öffnen, öffnet die App die echten Daten und sagt es.
-- «Backup», «Datenschutz» und «Update» betreffen die echten Daten und sind in der Demo gesperrt. Das tägliche Backup macht so lange Pause.
+- «Cloud», «Backup», «Datenschutz» und «Update» betreffen die echten Daten und sind in der Demo gesperrt. Das tägliche Backup macht so lange Pause.
 - Die Demo greift nie auf das Netz zu. «Gerät auslesen», «Geräteinfo» und «Live» zeigen ein simuliertes Gerät. Es kann nur gelesen werden, «Werte schreiben» der Testversion fehlt.
 - Einstellungen des simulierten Geräts kommen aus den Regeln mit Quelle. Wo die Regeln offen sind, meldet es keinen Wert. Messwerte sind erfunden.
 - PDF aus der Demo tragen auf jeder Seite «DEMO» und beginnen im Dateinamen mit `DEMO_`. Der Testbericht sagt in der ersten Zeile, dass er kein echtes Gerät zeigt.

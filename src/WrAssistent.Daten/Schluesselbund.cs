@@ -6,22 +6,24 @@ using System.Text;
 namespace WrAssistent.Daten;
 
 /// <summary>
-/// Bewahrt das Passwort der Sicherung im Schlüsselbund des Mac auf. Der Eintrag gehört zum Datenordner und kommt nie
+/// Bewahrt ein Geheimnis im Schlüsselbund des Mac auf, etwa das Passwort der Sicherung. Der Eintrag gehört zum Datenordner und kommt nie
 /// in die Sicherung. Nach einem Update fragt macOS einmal nach, denn ohne Zertifikat von Apple gilt die neue Version
 /// als anderes Programm.
 /// </summary>
 /// <remarks>
 /// Die Aufrufe gelten bei Apple als veraltet. Der neuere Schlüsselbund verlangt eine App mit bezahltem Zertifikat.
 /// </remarks>
+/// <param name="zweck">Je Zweck ein eigener Eintrag.</param>
 [SupportedOSPlatform("macos")]
-public sealed class Schluesselbund(Datenbank db) : IPasswortTresor
+public sealed class Schluesselbund(Datenbank db, string zweck = "Sicherung") : IPasswortTresor
 {
     private const string Sicherheit = "/System/Library/Frameworks/Security.framework/Security";
     private const string Grundlage = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
     private const int NichtGefunden = -25300;
 
     // So steht der Eintrag auch in der Schlüsselbundverwaltung.
-    private static readonly byte[] Dienst = "Wechselrichter-Assistent Backup"u8.ToArray();
+    private readonly byte[] _dienst =
+        Encoding.UTF8.GetBytes($"Wechselrichter-Assistent {(zweck == "Sicherung" ? "Backup" : zweck)}");
 
     private readonly byte[] _konto = Encoding.UTF8.GetBytes(Path.GetDirectoryName(db.Pfad)!);
 
@@ -32,7 +34,7 @@ public sealed class Schluesselbund(Datenbank db) : IPasswortTresor
         var daten = Encoding.UTF8.GetBytes(passwort);
         try
         {
-            Verlange(SecKeychainAddGenericPassword(0, (uint)Dienst.Length, Dienst, (uint)_konto.Length, _konto,
+            Verlange(SecKeychainAddGenericPassword(0, (uint)_dienst.Length, _dienst, (uint)_konto.Length, _konto,
                 (uint)daten.Length, daten, 0));
         }
         finally
@@ -44,7 +46,7 @@ public sealed class Schluesselbund(Datenbank db) : IPasswortTresor
     /// <summary>null, wenn nichts gespeichert ist oder der Benutzer den Zugriff ablehnt.</summary>
     public string? Lies()
     {
-        if (SecKeychainFindGenericPassword(0, (uint)Dienst.Length, Dienst, (uint)_konto.Length, _konto,
+        if (SecKeychainFindGenericPassword(0, (uint)_dienst.Length, _dienst, (uint)_konto.Length, _konto,
             out var laenge, out var zeiger, 0) != 0)
         {
             return null;
@@ -63,7 +65,7 @@ public sealed class Schluesselbund(Datenbank db) : IPasswortTresor
     internal void Entferne()
     {
         // Ohne das Passwort zu verlangen, darum fragt macOS hier nicht nach.
-        var stand = SecKeychainFindGenericPassword(0, (uint)Dienst.Length, Dienst, (uint)_konto.Length, _konto,
+        var stand = SecKeychainFindGenericPassword(0, (uint)_dienst.Length, _dienst, (uint)_konto.Length, _konto,
             0, 0, out var eintrag);
         if (stand == NichtGefunden)
         {

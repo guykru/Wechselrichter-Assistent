@@ -1,6 +1,6 @@
 # Installation
 
-Der Wechselrichter-Assistent läuft auf Windows 11 (64 Bit), dazu gibt es eine Version [für den Mac](#auf-dem-mac). Administratorrechte braucht es nicht, Internet nur für Updates, die Laufzeit von .NET ist dabei.
+Der Wechselrichter-Assistent läuft auf Windows 11 (64 Bit), dazu gibt es eine Version [für den Mac](#auf-dem-mac). Administratorrechte braucht es nicht, Internet nur für Updates und den Bereich «Cloud», die Laufzeit von .NET ist dabei.
 
 ## Installieren
 
@@ -22,16 +22,18 @@ Einen Pfad mit `%LOCALAPPDATA%` öffnest du, indem du ihn in die Adresszeile des
 
 ## Auf dem Mac
 
-Für den Mac gibt es ein DMG, für Apple-Prozessoren (M1 oder neuer) ab macOS 14. Hauptversion bleibt Windows. Das Setup für Windows läuft auf dem Mac nicht.
+Für den Mac gibt es ein DMG, für Apple-Prozessoren (M1 oder neuer) ab macOS 14. Es liegt ab Version 1.9.0 bei den [Downloads](https://github.com/guykru/Wechselrichter-Assistent/releases/latest) neben dem Setup. Hauptversion bleibt Windows. Das Setup für Windows läuft auf dem Mac nicht.
 
 1. Das DMG öffnen und «Wechselrichter-Assistent» auf «Programme» ziehen.
 2. Die App starten. macOS lehnt den ersten Start ab, denn sie hat kein Zertifikat von Apple. Auf «Fertig» klicken.
 3. In den Systemeinstellungen unter «Datenschutz & Sicherheit» nach unten scrollen, beim Wechselrichter-Assistenten auf «Dennoch öffnen» klicken und bestätigen. Mach das nur, wenn du die Datei selbst aus der vereinbarten Quelle hast.
 4. Fragt macOS nach dem lokalen Netzwerk, erlauben. Sonst findet die App keinen Wechselrichter.
 
-Kunden, Anlagen und Fotos liegen in `~/Library/Application Support/Wechselrichter-Assistent`, das Backup-Passwort im Schlüsselbund. Unter «Datenschutz» prüft die App FileVault statt der Geräteverschlüsselung.
+Kunden, Anlagen und Fotos liegen in `~/Library/Application Support/Wechselrichter-Assistent`, das Backup-Passwort und die Anmeldung bei «Cloud» im Schlüsselbund. Unter «Datenschutz» prüft die App FileVault statt der Geräteverschlüsselung.
 
-Für ein Update die App beenden und die neue Version auf «Programme» ziehen, «Ersetzen». Danach braucht es Schritt 2 und 3 nochmals, und macOS fragt einmal nach dem Schlüsselbund: Mac-Passwort eingeben und «Immer erlauben». Lehnst du ab, verlangt die App das Backup-Passwort neu.
+Ab Version 1.9.0 geht ein Update in der App unter «Update», wie unter Windows. Die App muss dafür im Ordner «Programme» liegen. Von Hand: die App beenden und die neue Version aus dem DMG auf «Programme» ziehen, «Ersetzen», danach Schritt 2 und 3 nochmals.
+
+Nach einem Update fragt macOS nach dem Schlüsselbund, je einmal für das Backup-Passwort und die Anmeldung bei «Cloud»: Mac-Passwort eingeben und «Immer erlauben». Lehnst du ab, verlangt die App die Angabe neu.
 
 ## Erster Start
 
@@ -93,7 +95,7 @@ Ansicht, Ordner und Dateiname gelten nur auf diesem Laptop und sind nicht im Bac
 
 Zum Zeigen und Ausprobieren gibt es unter «Einstellungen» den Demo-Modus. Die App öffnet dann eigene Daten mit erfundenen Kunden, Anlagen und einem simulierten Wechselrichter. Oben steht auf jeder Seite ein gelbes Band.
 
-Die echten Daten bleiben unverändert. So lange macht das tägliche Backup Pause, und «Backup», «Datenschutz» und «Update» sind gesperrt. Mit «Demo-Modus beenden» im Band geht es zurück, dabei werden die Demo-Daten gelöscht. Der Modus bleibt auch nach einem Neustart an, bis du ihn beendest.
+Die echten Daten bleiben unverändert. So lange macht das tägliche Backup Pause, und «Cloud», «Backup», «Datenschutz» und «Update» sind gesperrt. Mit «Demo-Modus beenden» im Band geht es zurück, dabei werden die Demo-Daten gelöscht. Der Modus bleibt auch nach einem Neustart an, bis du ihn beendest.
 
 ## Menünamen bestätigen
 
@@ -172,6 +174,6 @@ Jeder Push auf `etappe-1`, der den Code betrifft, baut und prüft den Installer 
 
 Das DMG für den Mac baut und prüft der Lauf «Mac-Installer», von Hand auf einem Mac mit `installer/mac/baue.sh`.
 
-Zum Veröffentlichen eines geprüften Setups `freigabe/setup.json` ändern: Version, Commit, Nummer und SHA-256 des Artefakts aus dem Lauf «Installer». Der Lauf «Setup veröffentlichen» prüft die Angaben und legt genau diese Datei als Download ab.
+Zum Veröffentlichen eines geprüften Setups `freigabe/setup.json` ändern: Version, Commit, Nummer und SHA-256 des Artefakts aus dem Lauf «Installer». Der Lauf «Setup veröffentlichen» prüft die Angaben und legt genau diese Datei als Download ab. Für das DMG kommt ein Abschnitt `"mac": { "artefakt": …, "sha256": "…" }` dazu, mit dem Artefakt aus dem Lauf «Mac-Installer» zum selben Commit. Er darf auch später folgen.
 
 Kommt ein Paket dazu oder ändert sich eine Version, bricht der Bau ab, bis Version und Lizenz in `installer/lizenzen/verzeichnis.json` geprüft und eingetragen sind.

@@ -1,7 +1,9 @@
 name: Setup veröffentlichen
 
 # Legt ein fertig geprüftes Setup als öffentlichen Download ab. Es wird nichts neu gebaut: freigabe/setup.json nennt
-# das Artefakt aus dem Lauf «Installer», seinen Commit und seine Prüfsumme. Nur nach Prüfung auf fremden Code ändern.
+# das Artefakt aus dem Lauf «Installer», seinen Commit und seine Prüfsumme. Der Abschnitt «mac» mit dem Artefakt aus
+# dem Lauf «Mac-Installer» ist freiwillig und darf später dazukommen, auf GitHub ist nicht immer ein Mac frei.
+# Nur nach Prüfung auf fremden Code ändern.
 # Nie für die Testversion, die auf ein Gerät schreiben kann.
 on:
   push:
@@ -52,3 +54,45 @@ jobs:
           fi
           gh release create "v$VERSION" Wechselrichter-Assistent-Setup.exe --target "$COMMIT" --latest \
             --title "Wechselrichter-Assistent $VERSION" --notes-file text.md
+
+  # Ein eigener Schritt danach: Ein Fehler beim Mac hält das Setup für Windows nicht auf.
+  mac:
+    needs: veroeffentlichen
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: DMG holen, prüfen und zum selben Release legen
+        run: |
+          set -euo pipefail
+          if ! jq -e 'has("mac")' freigabe/setup.json > /dev/null; then
+            echo "Für diese Version ist kein DMG freigegeben."
+            exit 0
+          fi
+          lies() { jq -er ".$1" freigabe/setup.json; }
+          version=$(lies version); commit=$(lies commit); artefakt=$(lies mac.artefakt); sha=$(lies mac.sha256)
+          datei=Wechselrichter-Assistent-Mac.dmg
+          if gh release view "v$version" --json assets --jq '.assets[].name' | grep -qx "$datei"; then
+            echo "Das DMG zu v$version ist schon veröffentlicht, nichts zu tun."
+            exit 0
+          fi
+          [ "$(gh api "repos/$GH_REPO/commits/v$version" --jq .sha)" = "$commit" ]
+          gh api "repos/$GH_REPO/actions/artifacts/$artefakt" > artefakt.json
+          jq -e --arg c "$commit" '.name == "Wechselrichter-Assistent-Mac" and .workflow_run.head_sha == $c
+            and .workflow_run.head_branch == "etappe-1"' artefakt.json
+          lauf=$(jq -er .workflow_run.id artefakt.json)
+          gh api "repos/$GH_REPO/actions/runs/$lauf" \
+            --jq 'select(.conclusion == "success" and .path == ".github/workflows/mac-installer.yml") | .id' \
+            | grep -qx "$lauf"
+          gh api "repos/$GH_REPO/actions/artifacts/$artefakt/zip" > mac.zip
+          echo "$sha  mac.zip" | sha256sum --check
+          unzip -q mac.zip -d mac
+          mv "mac/Wechselrichter-Assistent-$version-Mac.dmg" "$datei"
+          gh release upload "v$version" "$datei"
+          { gh release view "v$version" --json body --jq .body; cat freigabe/hinweise-mac.md; echo
+            echo "SHA-256: \`$(sha256sum "$datei" | cut -d' ' -f1)\`"; } > text.md
+          gh release edit "v$version" --notes-file text.md

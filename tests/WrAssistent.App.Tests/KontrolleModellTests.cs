@@ -486,6 +486,33 @@ public sealed class KontrolleModellTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Was_am_Display_zurueckgestellt_wird_gilt_beim_naechsten_Mal_mit_dem_frueheren_Wert()
+    {
+        var anlage = Lege();
+        Ist(anlage, "batterie.schwach", "10");
+        _geraet.Register[117] = 35;
+        using (var erste = await BisAbschluss(anlage))
+        {
+            Aenderung(erste, "Low Batt").ZurueckCommand.Execute(null);
+            await erste.SchliesseAbCommand.ExecuteAsync(null);
+        }
+
+        // Nach dem Abschluss am Display zurückgestellt, ohne neu auszulesen.
+        _geraet.Register[117] = 10;
+        using (var zweite = Oeffne(anlage))
+        {
+            await zweite.LiesCommand.ExecuteAsync(null);
+            Assert.Empty(zweite.Aenderungen);
+        }
+
+        // Doch nicht zurückgestellt: Dann fällt es wieder auf.
+        _geraet.Register[117] = 35;
+        using var dritte = Oeffne(anlage);
+        await dritte.LiesCommand.ExecuteAsync(null);
+        Assert.Equal("Low Batt", Assert.Single(dritte.Aenderungen).Name);
+    }
+
+    [Fact]
     public async Task Neu_auslesen_behaelt_Urteile_und_Haken_zu_dem_was_gleich_geblieben_ist()
     {
         var anlage = Lege();

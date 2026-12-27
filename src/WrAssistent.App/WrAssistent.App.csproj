@@ -4,7 +4,7 @@
     <OutputType>WinExe</OutputType>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!-- Die Version des Installers kommt von hier. Beim Anheben auch installer.yml und pruefe.ps1 anpassen. -->
-    <Version>1.7.0</Version>
+    <Version>1.8.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- So heisst die App im Task-Manager. -->
     <AssemblyTitle>Wechselrichter-Assistent</AssemblyTitle>
@@ -55,6 +55,7 @@
     <ProjectReference Include="../WrAssistent.Verbindung/WrAssistent.Verbindung.csproj" />
     <ProjectReference Include="../WrAssistent.Protokoll/WrAssistent.Protokoll.csproj" />
     <ProjectReference Include="../WrAssistent.Update/WrAssistent.Update.csproj" />
+    <ProjectReference Include="../WrAssistent.Cloud/WrAssistent.Cloud.csproj" />
   </ItemGroup>
 
   <!-- Nicht ausliefern: PdfSharp.WPFonts enthält Segoe-Schriften von Microsoft, die nicht unter der MIT-Lizenz

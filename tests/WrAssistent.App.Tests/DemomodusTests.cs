@@ -178,6 +178,7 @@ public sealed class DemomodusTests : IDisposable
     [InlineData(BereichId.Backup)]
     [InlineData(BereichId.Datenschutz)]
     [InlineData(BereichId.Update)]
+    [InlineData(BereichId.Cloud)]
     public async Task Bereiche_mit_echten_Daten_sind_gesperrt(string bereich)
     {
         if (bereich == BereichId.Update && !_t.HatUpdate)

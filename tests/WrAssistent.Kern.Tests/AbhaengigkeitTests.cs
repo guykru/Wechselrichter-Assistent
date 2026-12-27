@@ -19,8 +19,9 @@ public class AbhaengigkeitTests
     // Einziges Projekt, das Schreibbefehle baut.
     private const string SchreibProjekt = "WrAssistent.DeyeSchreiben";
 
-    // Einziges Projekt, das ins Internet geht: holt neue Versionen, und nur auf Knopfdruck.
+    // Die beiden Projekte, die ins Internet gehen, nur auf Knopfdruck: neue Versionen, und Anlagen aus der Cloud.
     private const string UpdateProjekt = "WrAssistent.Update";
+    private const string CloudProjekt = "WrAssistent.Cloud";
 
     // Einziges Projekt mit Netzwerkcode fürs LAN. Dass es nur liest, prüft Verbindung_kann_nur_lesen.
     private const string NetzwerkProjekt = "WrAssistent.Verbindung";
@@ -52,7 +53,7 @@ public class AbhaengigkeitTests
     [Fact]
     public void Kein_Netzwerkcode()
     {
-        Assert.Empty(Projektordner().Except(EigeneAssemblies).Except([NetzwerkProjekt, UpdateProjekt]));
+        Assert.Empty(Projektordner().Except(EigeneAssemblies).Except([NetzwerkProjekt, UpdateProjekt, CloudProjekt]));
 
         var verstoesse =
             from eigene in EigeneAssemblies
@@ -64,10 +65,12 @@ public class AbhaengigkeitTests
     }
 
     // Wer ins Internet geht, soll von Kunden, Anlagen und Geräten nichts wissen können.
-    [Fact]
-    public void Update_kennt_keine_Daten_der_App()
+    [Theory]
+    [InlineData(UpdateProjekt)]
+    [InlineData(CloudProjekt)]
+    public void Wer_ins_Internet_geht_kennt_keine_Daten_der_App(string projekt)
     {
-        Assert.DoesNotContain(Verweise(UpdateProjekt), v => v.StartsWith("WrAssistent", StringComparison.Ordinal));
+        Assert.DoesNotContain(Verweise(projekt), v => v.StartsWith("WrAssistent", StringComparison.Ordinal));
         Assert.DoesNotContain("System.Net.Http", Verweise(NetzwerkProjekt));
     }
 
