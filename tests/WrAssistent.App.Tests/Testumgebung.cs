@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using WrAssistent.App.Ansichten;
 using WrAssistent.App.AnsichtModelle;
+using WrAssistent.Cloud;
 using WrAssistent.Daten;
 using WrAssistent.Deye;
 using WrAssistent.Kern;
@@ -24,16 +25,18 @@ public sealed class Testumgebung : IDisposable
 
     /// <param name="mitEinrichtung">Falsch: nur Startseite und Eckdaten, wie in einer App ohne diese Reiter.</param>
     public Testumgebung(bool mitEinrichtung = true, TimeProvider? uhr = null, IPasswortTresor? tresor = null,
-        Geraetezugang? zugang = null, IFestplattenschutz? schutz = null, Testupdates? updates = null)
+        Geraetezugang? zugang = null, IFestplattenschutz? schutz = null, Testupdates? updates = null,
+        params Testcloud[] cloud)
     {
         Updates = updates ?? new Testupdates();
+        Cloud = cloud.Length > 0 ? cloud : [new Testcloud(Cloudanbieter.Deye), new Testcloud(Cloudanbieter.Solarman)];
         _uhr = uhr;
         // Nie der echte Tresor von Windows, sonst hinge ein Test am anderen.
         _tresor = tresor ?? new Testtresor();
         // Auch nicht der echte Zustand der Festplatte, auf der die Tests laufen.
         _schutz = schutz ?? new Testschutz(Plattenschutz.Geschuetzt);
         Register = mitEinrichtung
-            ? Registrierung.Standard(zugang, Updates)
+            ? Registrierung.Standard(zugang, Updates, Cloud)
             : new Ansichtsregister()
                 .Bereich<StartModell, StartAnsicht>(BereichId.Anlagen, "Kunden", 10, h => new StartModell(h))
                 .Seite<KundeModell, KundeAnsicht>()
@@ -45,6 +48,8 @@ public sealed class Testumgebung : IDisposable
     public Ansichtsregister Register { get; }
 
     public Testupdates Updates { get; }
+
+    public IReadOnlyList<Testcloud> Cloud { get; }
 
     /// <summary>Den Bereich «Update» hat nur die normale App.</summary>
     public bool HatUpdate => Haupt.Bereiche.Any(b => b.Id == BereichId.Update);
@@ -157,6 +162,54 @@ public sealed class Testumgebung : IDisposable
 public sealed class Testschutz(Plattenschutz schutz) : IFestplattenschutz
 {
     public Plattenschutz Lies(string ordner) => schutz;
+}
+
+// Nie das echte Netz. Alle Angaben sind erfunden.
+public sealed class Testcloud(Cloudanbieter anbieter) : ICloudzugang
+{
+    public static readonly Cloudfirma Firma = new(963, "Muster Solar AG");
+
+    public Cloudanbieter Anbieter { get; } = anbieter;
+
+    public IReadOnlyList<Cloudfirma> Firmen { get; set; } = [];
+
+    public List<Cloudanlage> Bestand { get; } = [];
+
+    /// <summary>Seriennummern je Anlage.</summary>
+    public Dictionary<long, string[]> Geraete { get; } = [];
+
+    /// <summary>Läuft vor jeder Antwort, auch um zu scheitern oder zu warten.</summary>
+    public Func<string, CancellationToken, Task> Vorher { get; set; } = (_, _) => Task.CompletedTask;
+
+    public List<string> Aufrufe { get; } = [];
+
+    public Cloudanmeldung? Anmeldung { get; private set; }
+
+    public async Task<Cloudantwort> MeldeAn(Cloudanmeldung anmeldung, Cloudfirma? firma, CancellationToken ende)
+    {
+        await Rufe("MeldeAn", ende);
+        Anmeldung = anmeldung;
+        return firma is null && Firmen.Count > 1 ? new Cloudantwort(null, Firmen)
+            : new Cloudantwort(new Cloudsitzung("token", DateTimeOffset.MaxValue, firma ?? Firma, 7), []);
+    }
+
+    public async Task<IReadOnlyList<Cloudanlage>> Anlagen(Cloudsitzung sitzung, CancellationToken ende)
+    {
+        await Rufe("Anlagen", ende);
+        return [.. Bestand];
+    }
+
+    public async Task<IReadOnlyList<string>> Wechselrichter(Cloudsitzung sitzung, long anlageId, CancellationToken ende)
+    {
+        await Rufe($"Wechselrichter {anlageId}", ende);
+        return Geraete.GetValueOrDefault(anlageId, []);
+    }
+
+    private Task Rufe(string was, CancellationToken ende)
+    {
+        Aufrufe.Add(was);
+        return Vorher(was, ende);
+    }
 }
 
 // Nie das echte Netz und nie ein echtes Setup.

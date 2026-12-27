@@ -1,6 +1,7 @@
 using WrAssistent.App.Ansichten;
 using WrAssistent.App.AnsichtModelle;
 using WrAssistent.App.Demo;
+using WrAssistent.Cloud;
 using WrAssistent.Daten;
 using WrAssistent.Update;
 
@@ -12,15 +13,18 @@ namespace WrAssistent.App;
 /// </summary>
 public static partial class Registrierung
 {
-    public static Ansichtsregister Standard(Geraetezugang? zugang = null, IUpdates? updates = null)
+    public static Ansichtsregister Standard(Geraetezugang? zugang = null, IUpdates? updates = null,
+        IReadOnlyList<ICloudzugang>? cloud = null)
     {
         zugang ??= new Geraetezugang();
+        cloud ??= [new Cloudzugang(Cloudanbieter.Deye), new Cloudzugang(Cloudanbieter.Solarman)];
         // Im Demo-Modus geht nichts ins Netz, jede Anlage hat dort ihr simuliertes Gerät.
         Geraetezugang Zugang(HauptModell h, AnlageModell a) => h.Dienste.IstDemo ? new Demozugang(h.Dienste, a) : zugang;
         var register = new Ansichtsregister()
             .Bereich<StartModell, StartAnsicht>(BereichId.Anlagen, "Kunden", 10, h => new StartModell(h))
             .Seite<KundeModell, KundeAnsicht>()
             .Seite<NeueAnlageModell, NeueAnlageAnsicht>()
+            .Bereich<CloudModell, CloudAnsicht>(BereichId.Cloud, "Cloud", 15, h => new CloudModell(h, cloud), imDemo: false)
             .Bereich<SicherungModell, SicherungAnsicht>(BereichId.Backup, "Backup", 20, h => new SicherungModell(h),
                 imDemo: false)
             .Bereich<DatenschutzModell, DatenschutzAnsicht>(BereichId.Datenschutz, "Datenschutz", 30,

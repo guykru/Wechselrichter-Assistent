@@ -4,7 +4,7 @@ using System.Text;
 
 namespace WrAssistent.Daten;
 
-/// <summary>Bewahrt das Passwort der Sicherung auf, damit die tägliche Sicherung ohne Nachfrage läuft.</summary>
+/// <summary>Bewahrt ein Geheimnis auf, etwa das Passwort der Sicherung, damit sie täglich ohne Nachfrage läuft.</summary>
 public interface IPasswortTresor
 {
     void Merke(string passwort);
@@ -15,17 +15,19 @@ public interface IPasswortTresor
 /// Mit Windows DPAPI geschützt, lesbar nur für denselben Benutzer auf demselben Rechner. Die Datei liegt neben
 /// der Datenbank und kommt nie in die Sicherung.
 /// </summary>
+/// <param name="zweck">Je Zweck eine eigene Datei. Sie heisst so, klein geschrieben.</param>
 [SupportedOSPlatform("windows")]
-public class PasswortTresor(Datenbank db) : IPasswortTresor
+public class PasswortTresor(Datenbank db, string zweck = "Sicherung") : IPasswortTresor
 {
     // Trennt den Eintrag von anderen DPAPI-Daten des Benutzers; kein Geheimnis.
-    private static readonly byte[] Entropie = "Wechselrichter-Assistent/Sicherung/1"u8.ToArray();
+    private readonly byte[] _entropie = Encoding.UTF8.GetBytes($"Wechselrichter-Assistent/{zweck}/1");
 
-    private readonly string _datei = Path.Combine(Path.GetDirectoryName(db.Pfad)!, "sicherung.tresor");
+    private readonly string _datei =
+        Path.Combine(Path.GetDirectoryName(db.Pfad)!, $"{zweck.ToLowerInvariant()}.tresor");
 
     public void Merke(string passwort)
     {
-        var geschuetzt = ProtectedData.Protect(Encoding.UTF8.GetBytes(passwort), Entropie,
+        var geschuetzt = ProtectedData.Protect(Encoding.UTF8.GetBytes(passwort), _entropie,
             DataProtectionScope.CurrentUser);
         var neu = _datei + ".neu";
         File.WriteAllBytes(neu, geschuetzt);
@@ -37,7 +39,7 @@ public class PasswortTresor(Datenbank db) : IPasswortTresor
     {
         try
         {
-            return Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(_datei), Entropie,
+            return Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(_datei), _entropie,
                 DataProtectionScope.CurrentUser));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or CryptographicException)

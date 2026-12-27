@@ -7,8 +7,8 @@ public sealed class Sitzungstresor : IPasswortTresor
 {
     private string? _passwort;
 
-    public static IPasswortTresor Passend(Datenbank db) =>
-        OperatingSystem.IsWindows() ? new PasswortTresor(db) : new Sitzungstresor();
+    public static IPasswortTresor Passend(Datenbank db, string zweck = "Sicherung") =>
+        OperatingSystem.IsWindows() ? new PasswortTresor(db, zweck) : new Sitzungstresor();
 
     public void Merke(string passwort) => _passwort = passwort;
 

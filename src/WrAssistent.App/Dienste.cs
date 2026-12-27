@@ -7,7 +7,7 @@ namespace WrAssistent.App;
 
 /// <summary>Alles, was die Ansichtsmodelle ausserhalb der Oberfläche brauchen.</summary>
 public sealed class Dienste(Datenbank db, IHerstellerModul modul, TimeProvider? uhr = null,
-    IPasswortTresor? tresor = null, IFestplattenschutz? schutz = null) : IDisposable
+    IPasswortTresor? tresor = null, IFestplattenschutz? schutz = null, IPasswortTresor? cloudtresor = null) : IDisposable
 {
     public IHerstellerModul Modul { get; } = modul;
 
@@ -36,6 +36,11 @@ public sealed class Dienste(Datenbank db, IHerstellerModul modul, TimeProvider? 
     public Pruefentscheide Entscheide { get; } = new(new AnlagenSpeicher(db), new Einstellungen(db));
 
     public IPasswortTresor Tresor { get; } = tresor ?? Sitzungstresor.Passend(db);
+
+    /// <summary>Anmeldung und zuletzt abgerufene Anlagen bei Deye Cloud und Solarman.</summary>
+    public Cloudablage Cloud { get; } = new(cloudtresor ?? Sitzungstresor.Passend(db, "Cloud"));
+
+    public CloudSpeicher CloudAnlagen { get; } = new(db);
 
     public IFestplattenschutz Schutz { get; } = schutz ?? new Festplattenschutz();
 
