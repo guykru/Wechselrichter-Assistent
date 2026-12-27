@@ -20,9 +20,11 @@ public sealed partial class Einrichtungsschritt : ObservableObject
     /// <param name="nochmals">Sollwerte, zu denen etwas für andere Eckdaten eingetippt ist.</param>
     public Einrichtungsschritt(Schritt schritt, int anzahl, Sollwertsatz satz, IReadOnlyList<Istwert> istwerte,
         IReadOnlyList<Entscheidung> entscheidungen, int hoechstensA, bool erledigt, bool nachpruefen,
-        IReadOnlySet<string> nochmals, IReadOnlyDictionary<string, Vorgabe> vorgaben, Fotoliste fotos)
+        IReadOnlySet<string> nochmals, IReadOnlyDictionary<string, Vorgabe> vorgaben, Fotoliste fotos,
+        DateTimeOffset? menueBestaetigtAm = null)
     {
         _schritt = schritt;
+        MenueBestaetigtAm = menueBestaetigtAm;
         Nachpruefen = nachpruefen;
         Fotos = fotos;
         var ist = istwerte.ToDictionary(i => i.SollwertId);
@@ -57,7 +59,17 @@ public sealed partial class Einrichtungsschritt : ObservableObject
 
     public string Menue => _schritt.Menue == _schritt.Seite ? _schritt.Menue : $"{_schritt.Menue} › {_schritt.Seite}";
 
-    public bool MenueOffen => _schritt.MenueStatus == RegelStatus.Offen;
+    /// <summary>Wann der Installateur Menü und Felder für dieses Modell am Display verglichen hat.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MenueOffen), nameof(MenueBestaetigt))]
+    public partial DateTimeOffset? MenueBestaetigtAm { get; set; }
+
+    public bool MenueOffen => _schritt.MenueStatus == RegelStatus.Offen && MenueBestaetigtAm is null;
+
+    /// <summary>Null, solange nichts bestätigt ist oder die Regeln den Namen schon als bestätigt führen.</summary>
+    public string? MenueBestaetigt => _schritt.MenueStatus == RegelStatus.Offen && MenueBestaetigtAm is { } am
+        ? "Am Gerät bestätigt am " + am.ToLocalTime().ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)
+        : null;
 
     public string Grund => _schritt.Grund;
 

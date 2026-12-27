@@ -97,7 +97,7 @@ public static class Protokollablage
         var staende = dienste.Anlagen.Schritte(anlage.Id);
         var fotos = dienste.Fotos.Fotos(anlage.Id);
         return new ProtokollDaten(art, anlage, satz, ist, entscheidungen, fotos, dienste.Jetzt,
-            [.. Auswahl.Schritte(dienste.Modul, e).Select(s =>
+            [.. new Menuenamen(dienste.Einstellungen).Wende(e.ModellId, Auswahl.Schritte(dienste.Modul, e)).Select(s =>
                 new SchrittMitStand(s, staende.GetValueOrDefault(s.Id, Schrittstand.Offen)))],
             dienste.Anlagen.Bemerkung(anlage.Id), nichtGeprueft, vorschlaege,
             dienste.Modul.Modelle.FirstOrDefault(m => m.Id == e.ModellId),

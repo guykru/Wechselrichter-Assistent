@@ -46,7 +46,8 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
                     [.. g.Felder.Where(f => !Wichtigste.Contains(f))]))
                 .Where(g => g.Felder.Count > 0),
         ];
-        MenueUnbestaetigt = _schritte.Any(s => s.MenueStatus == RegelStatus.Offen);
+        MenueUnbestaetigt = new Menuenamen(_dienste.Einstellungen).Wende(_anlage.Eckdaten.ModellId, _schritte)
+            .Any(s => s.MenueStatus == RegelStatus.Offen);
         Pruefe();
         Klappe(Vorschlaege.FirstOrDefault(v => v.Entscheid == Entscheid.Offen));
     }
