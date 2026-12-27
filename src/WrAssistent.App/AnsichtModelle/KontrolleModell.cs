@@ -103,6 +103,7 @@ public sealed partial class KontrolleModell : ObservableObject, IDisposable, IUn
     private readonly Verbindungsangaben? _angaben;
     private readonly CancellationTokenSource _ende = new();
     private Kontrollstand? _stand;
+    private IReadOnlyDictionary<string, string> _frueher = new Dictionary<string, string>();
     private Ergebniswahl _vorschlag;
 
     public KontrolleModell(HauptModell haupt, AnlageModell anlage, Geraetezugang zugang)
@@ -427,6 +428,7 @@ public sealed partial class KontrolleModell : ObservableObject, IDisposable, IUn
         var gespeichert = frueher?.Werte
             ?? dienste.Anlagen.Istwerte(anlage.Id).ToDictionary(i => i.SollwertId, i => i.Wert, StringComparer.Ordinal);
 
+        _frueher = gespeichert;
         var urteile = Aenderungen.Where(a => a.IstBeurteilt).ToDictionary(a => (a.SollwertId, a.Wert), a => a.Entscheid);
         Zeilen = Kontrollvergleich.Baue(auslesung.Werte, Menueorte.Lies(_anlage.Schritte), gespeichert,
             Registerkarte.Eingebettet.VonHand);
@@ -557,7 +559,16 @@ public sealed partial class KontrolleModell : ObservableObject, IDisposable, IUn
                     1 => "1 Einstellung geändert.",
                     _ => $"{geaendert} Einstellungen geändert.",
                 }, name), pdf);
-            dienste.Kontrollen.Merke(new Kontrolle(Guid.NewGuid(), daten.Anlage.Id, daten.Erstellt, stand.Schreibe()));
+            // Was der Installateur am Display zurückstellt, gilt für das nächste Mal mit dem früheren Wert. Stellt er
+            // es doch nicht zurück, fällt es bei der nächsten Kontrolle wieder als Änderung auf.
+            var werte = new Dictionary<string, string>(stand.Werte, StringComparer.Ordinal);
+            foreach (var a in Aenderungen.Where(a => a.Entscheid == Aenderungsentscheid.Zurueckgestellt))
+            {
+                werte[a.SollwertId] = _frueher[a.SollwertId];
+            }
+
+            dienste.Kontrollen.Merke(new Kontrolle(Guid.NewGuid(), daten.Anlage.Id, daten.Erstellt,
+                (stand with { Werte = werte }).Schreibe()));
             if (daten.NaechsteKontrolle is { } tag && KundeId is { } kunde)
             {
                 // Nach einer Korrektur am selben Tag soll die Erinnerung nicht doppelt dastehen.
