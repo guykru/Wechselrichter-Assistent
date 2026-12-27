@@ -52,6 +52,20 @@ public class Aenderungsbuch(Datenbank db)
         }
     }
 
+    /// <summary>Hält einen Gerätestand ohne Änderung fest, etwa den Anfang eines Schreibtests.</summary>
+    /// <exception cref="AnlageUnbekannt"/>
+    public void Merke(Geraetestand stand)
+    {
+        try
+        {
+            db.Transaktion(t => Schreibe(t, stand));
+        }
+        catch (SqliteException e) when (e.SqliteExtendedErrorCode == Fremdschluessel)
+        {
+            throw new AnlageUnbekannt("Diese Anlage gibt es nicht mehr. Es wurde nichts gespeichert.", e);
+        }
+    }
+
     /// <exception cref="InvalidOperationException">Die Änderung gibt es nicht, oder sie hat schon ein Ergebnis.</exception>
     public void Beende(Guid id, Schreibstand stand, IReadOnlyList<ushort>? gelesen, string gelesenText, string hinweis,
         DateTimeOffset zeit)
