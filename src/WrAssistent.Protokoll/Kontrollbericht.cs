@@ -90,7 +90,7 @@ internal sealed class Kontrollbericht(KontrollDaten daten)
                 a.Name, a.Frueher, a.Heute, a.Entscheid switch
                 {
                     Aenderungsentscheid.Gewollt => "so gewollt",
-                    Aenderungsentscheid.Zurueckgestellt => "am Display zurückgestellt",
+                    Aenderungsentscheid.Zurueckgestellt => "am Display zurückzustellen",
                     Aenderungsentscheid.Kenntnis => "zur Kenntnis",
                     _ => "nicht beurteilt",
                 },

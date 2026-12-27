@@ -71,7 +71,7 @@ public sealed class KontrollberichtTests
     {
         var text = Text(Daten());
 
-        Assert.Contains("Battery Setting, Low Batt 20 % 35 % am Display zurückgestellt", text);
+        Assert.Contains("Battery Setting, Low Batt 20 % 35 % am Display zurückzustellen", text);
         Assert.Contains("System Work Mode, Solar Sell aus ein so gewollt", text);
         Assert.Contains("Firmware 1.2.3 1.2.4 zur Kenntnis", text);
     }
