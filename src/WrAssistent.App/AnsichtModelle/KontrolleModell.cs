@@ -242,6 +242,8 @@ public sealed partial class KontrolleModell : ObservableObject, IDisposable, IUn
     public string Erinnerungstext =>
         $"In einem Jahr erinnern, am {NaechsteKontrolle.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)}";
 
+    public bool HatFestenOrdner => _haupt.PdfOrdner is not null;
+
     [ObservableProperty]
     public partial string? Fehler { get; private set; }
 
@@ -277,6 +279,12 @@ public sealed partial class KontrolleModell : ObservableObject, IDisposable, IUn
 
     [RelayCommand]
     private void ZurKontrolle() => Schritt = Stufe.Ergebnis;
+
+    [RelayCommand]
+    private void SchalteVergleich() => ZeigtVergleich = !ZeigtVergleich;
+
+    [RelayCommand]
+    private void SchaltePunkte() => PunkteOffen = !PunkteOffen;
 
     [RelayCommand]
     private void SpeicherePunkte()
