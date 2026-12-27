@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 
 namespace WrAssistent.Daten;
 
-public enum Verlaufsart { Besuch, Einstellprotokoll, Pruefbericht }
+public enum Verlaufsart { Besuch, Einstellprotokoll, Pruefbericht, Kontrollbericht }
 
 /// <summary>Gehört zu einer Anlage, oder ohne Anlage direkt zum Kunden. Genau eines von beiden ist gesetzt.</summary>
 /// <param name="Dateiname">Name des PDF, leer bei einem Besuch.</param>

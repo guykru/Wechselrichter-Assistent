@@ -38,6 +38,7 @@ public sealed record Verlaufszeile(DateTimeOffset? Zeit, string Titel, string An
     {
         Verlaufsart.Einstellprotokoll => "Einstellprotokoll",
         Verlaufsart.Pruefbericht => "Prüfbericht",
+        Verlaufsart.Kontrollbericht => "Kontrollbericht",
         _ => "Besuch",
     };
 
