@@ -13,6 +13,14 @@ public sealed record Hilfe(string Meldung, IReadOnlyList<Tipp> Tipps);
 // Quelle zur Logger-Firmware: Home-Assistant-Forum, siehe docs/plan-etappe-2.md. Status offen.
 public static partial class Verbindungshilfe
 {
+    private static readonly Tipp Firewall =
+        new("Fragt die Windows-Firewall nach dem Zugriff, private Netzwerke erlauben.");
+
+    // Ohne diese Erlaubnis findet die App nichts, und macOS meldet keinen Fehler.
+    private static readonly Tipp LokalesNetzwerk =
+        new("Am Mac in den Systemeinstellungen unter «Datenschutz & Sicherheit», «Lokales Netzwerk» den "
+            + "Wechselrichter-Assistenten einschalten.");
+
     private static readonly Tipp ModbusEinschalten =
         new("Auf der Webseite des Loggers unter «Link2» prüfen, ob Modbus TCP mit Port 502 eingeschaltet ist.");
 
@@ -36,7 +44,7 @@ public static partial class Verbindungshilfe
             (null, _, _) => new("Es wurde kein Logger gefunden.",
             [
                 new("Laptop und Logger müssen im gleichen Netz sein. Ein Gäste-WLAN oder VPN trennt sie."),
-                new("Fragt die Windows-Firewall nach dem Zugriff, private Netzwerke erlauben."),
+                OperatingSystem.IsMacOS() ? LokalesNetzwerk : Firewall,
                 new("Die IP-Adresse des Loggers im Router nachschauen und von Hand eingeben.", Angabe.IpAdresse),
             ]),
             _ when fund is null && angaben.Art == Verbindungsart.Automatisch => new(

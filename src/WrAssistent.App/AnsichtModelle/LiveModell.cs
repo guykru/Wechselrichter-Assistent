@@ -151,7 +151,7 @@ public sealed partial class LiveModell : ObservableObject, IDisposable
                     {
                         Hilfe = new Hilfe(e is VerbindungsFehler
                             ? "Das Gerät meldet sich, liefert aber keine Live-Werte."
-                            : "Windows erlaubt gerade keinen Zugriff auf das Netz.", []);
+                            : Systemtexte.Hier.KeinNetz, []);
                     }
                 }
 

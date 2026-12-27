@@ -151,7 +151,7 @@ public sealed partial class GeraeteinfoModell : ObservableObject, IDisposable
         {
             Melde(new Hilfe(e is VerbindungsFehler
                 ? "Das Gerät meldet sich, liefert aber keine Informationen."
-                : "Windows erlaubt gerade keinen Zugriff auf das Netz.", []));
+                : Systemtexte.Hier.KeinNetz, []));
         }
         finally
         {

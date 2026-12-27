@@ -14,7 +14,7 @@
         <TextBlock Classes="titel-gross" FontSize="46" LineHeight="52" Text="{Binding Titel}" AutomationProperties.HeadingLevel="1" />
         <TextBlock Classes="text gross" MaxWidth="900" HorizontalAlignment="Left" Text="{Binding Text}" />
         <WrapPanel ItemSpacing="12" LineSpacing="12" IsVisible="{Binding ZeigtEinstellungen}">
-          <Button Classes="primaer gross" Content="Windows-Einstellungen öffnen" Command="{Binding EinstellungenOeffnenCommand}" />
+          <Button Classes="primaer gross" Content="{Binding EinstellungenText}" Command="{Binding EinstellungenOeffnenCommand}" />
           <Button Classes="sekundaer" MinHeight="56" Content="Nochmals prüfen" Command="{Binding ErneutCommand}" />
         </WrapPanel>
       </StackPanel>

@@ -19,6 +19,6 @@ public interface IDateidialoge
     /// <summary>Öffnet eine Datei im zugehörigen Programm. Falsch, wenn es keines gibt.</summary>
     Task<bool> Oeffne(string pfad);
 
-    /// <summary>Öffnet eine Adresse von Windows, etwa eine Seite der Einstellungen. Nie eine Seite im Internet.</summary>
+    /// <summary>Öffnet eine Adresse des Betriebssystems, etwa eine Seite der Einstellungen. Nie eine Seite im Internet.</summary>
     Task<bool> OeffneAdresse(Uri adresse);
 }

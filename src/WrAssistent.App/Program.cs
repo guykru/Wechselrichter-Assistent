@@ -27,5 +27,6 @@ internal static class Program
     }
 
     // Der Avalonia-Designer sucht genau diese Methode.
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect();
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect()
+        .With(new MacOSPlatformOptions { DisableDefaultApplicationMenuItems = true });
 }
