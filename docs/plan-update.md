@@ -17,6 +17,7 @@
 - Nur veröffentlichte Versionen `v1.2.3`, die neuer sind als die installierte. Keine Entwürfe, keine Vorabversionen, nie zurück.
 - Nur das Setup mit dem Namen der normalen App, nur über https von github.com, nur mit SHA-256 von GitHub. Grösse und Prüfsumme müssen stimmen, sonst wird die Datei gelöscht und nichts gestartet. Zwischen Prüfung und Start bleibt die Datei gegen Änderungen gesperrt.
 - Gesendet wird nichts über Kunden, Anlagen, Geräte, Rechner oder installierte Version.
+- Installieren geht nur unter Windows. Anderswo nennt die Seite die neue Version bloss.
 - Ein laufendes Backup wird zuerst fertig.
 - Die Testversion, die auf ein Gerät schreiben kann, hat diesen Bereich nicht.
 

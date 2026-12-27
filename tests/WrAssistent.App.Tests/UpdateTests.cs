@@ -71,6 +71,19 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
+    public async Task Ohne_Windows_wird_die_neue_Version_nur_genannt()
+    {
+        _updates.KannInstallieren = false;
+        var m = Oeffne();
+        await m.SucheCommand.ExecuteAsync(null);
+
+        Assert.Equal("Version 9.8.7 ist da", m.Titel);
+        Assert.Contains("von Hand", m.Text);
+        Assert.False(m.KannInstallieren);
+        Assert.False(m.InstalliereCommand.CanExecute(null));
+    }
+
+    [Fact]
     public async Task Installieren_startet_das_Setup_und_schliesst_danach_die_App()
     {
         var m = Oeffne();

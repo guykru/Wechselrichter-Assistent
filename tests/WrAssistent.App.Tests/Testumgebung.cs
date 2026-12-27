@@ -168,6 +168,8 @@ public sealed class Testupdates : IUpdates
 
     public Func<IProgress<double>, CancellationToken, Task> Laden { get; set; } = (_, _) => Task.CompletedTask;
 
+    public bool KannInstallieren { get; set; } = true;
+
     public Exception? Startfehler { get; set; }
 
     public int Gesucht { get; private set; }

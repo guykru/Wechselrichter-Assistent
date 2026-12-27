@@ -16,6 +16,7 @@ public sealed partial class UpdateModell(HauptModell haupt, IUpdates updates) : 
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Titel), nameof(Text), nameof(KannSuchen), nameof(KannInstallieren), nameof(Laedt))]
+    [NotifyCanExecuteChangedFor(nameof(InstalliereCommand))]
     private partial Stand Lage { get; set; }
 
     [ObservableProperty]
@@ -37,6 +38,8 @@ public sealed partial class UpdateModell(HauptModell haupt, IUpdates updates) : 
 
     public string Text => Lage switch
     {
+        Stand.Gefunden when !updates.KannInstallieren =>
+            $"Auf diesem Computer lässt sie sich nur von Hand installieren. Installiert ist Version {Anwendung.Version}.",
         Stand.Gefunden => $"Der Download ist {Megabyte} MB gross. Danach schliesst sich die App, wird ersetzt und öffnet sich wieder. "
             + "Kunden, Anlagen, Fotos und Einstellungen bleiben.",
         Stand.Laedt => "Bleib auf dieser Seite. Verlässt du sie, bricht der Download ab, und die bisherige Version bleibt.",
@@ -46,7 +49,7 @@ public sealed partial class UpdateModell(HauptModell haupt, IUpdates updates) : 
 
     public bool KannSuchen => Lage is Stand.Ruhe or Stand.Aktuell;
 
-    public bool KannInstallieren => Lage == Stand.Gefunden;
+    public bool KannInstallieren => Lage == Stand.Gefunden && updates.KannInstallieren;
 
     public bool Laedt => Lage == Stand.Laedt;
 
@@ -61,7 +64,7 @@ public sealed partial class UpdateModell(HauptModell haupt, IUpdates updates) : 
         Lage = _angebot is null ? Stand.Aktuell : Stand.Gefunden;
     });
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(KannInstallieren))]
     private Task Installiere() => Versuche(Stand.Laedt, Stand.Gefunden, async () =>
     {
         Fortschritt = 0;

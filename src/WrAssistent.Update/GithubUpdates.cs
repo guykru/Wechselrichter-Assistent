@@ -21,6 +21,9 @@ public sealed class Updatedatei(string pfad, IDisposable sperre) : IDisposable
 
 public interface IUpdates
 {
+    /// <summary>Das Setup gibt es nur für Windows. Sonst nennt die App die neue Version bloss.</summary>
+    bool KannInstallieren { get; }
+
     /// <summary>Null, wenn die installierte Version die neuste ist.</summary>
     Task<Updateangebot?> Suche(CancellationToken ende);
 
@@ -67,6 +70,8 @@ public sealed class GithubUpdates : IUpdates
         _ordner = ordner;
         _starte = starte;
     }
+
+    public bool KannInstallieren => OperatingSystem.IsWindows();
 
     public async Task<Updateangebot?> Suche(CancellationToken ende)
     {
