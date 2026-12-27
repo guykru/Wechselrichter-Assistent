@@ -9,12 +9,16 @@ internal static partial class Dateiname
 {
     private const int Hoechstlaenge = 120;
 
-    public static string Fuer(ProtokollDaten daten)
+    public static string Fuer(ProtokollDaten daten) => Fuer(daten.Art == Berichtsart.Pruefung ? "Pruefbericht" : "Protokoll",
+        daten.Anlage.Name, daten.Kunde, daten.Erstellt, daten.Namensform, daten.Demo);
+
+    /// <param name="art">Das Wort für die Art des Berichts, ohne Umlaute.</param>
+    public static string Fuer(string art, string anlage, string? kunde, DateTimeOffset erstellt, Dateinamenform form,
+        bool istDemo)
     {
-        var demo = daten.Demo ? "DEMO_" : "";
-        var art = daten.Art == Berichtsart.Pruefung ? "Pruefbericht" : "Protokoll";
-        var tag = daten.Erstellt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var (anfang, ende) = daten.Namensform switch
+        var demo = istDemo ? "DEMO_" : "";
+        var tag = erstellt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var (anfang, ende) = form switch
         {
             Dateinamenform.Datum => ($"{demo}{tag}_", $"_{art}.pdf"),
             Dateinamenform.Kunde => (demo, $"_{art}_{tag}.pdf"),
@@ -22,14 +26,14 @@ internal static partial class Dateiname
         };
 
         var platz = Hoechstlaenge - anfang.Length - ende.Length;
-        if (daten.Namensform == Dateinamenform.Kunde && !string.IsNullOrWhiteSpace(daten.Kunde))
+        if (form == Dateinamenform.Kunde && !string.IsNullOrWhiteSpace(kunde))
         {
             // Beide Namen sollen erkennbar bleiben, auch wenn einer sehr lang ist.
-            anfang += Teil(daten.Kunde, platz / 2, "Kunde") + "_";
+            anfang += Teil(kunde, platz / 2, "Kunde") + "_";
             platz = Hoechstlaenge - anfang.Length - ende.Length;
         }
 
-        return anfang + Teil(daten.Anlage.Name, platz, "Anlage") + ende;
+        return anfang + Teil(anlage, platz, "Anlage") + ende;
     }
 
     private static string Teil(string text, int laenge, string ersatz)
