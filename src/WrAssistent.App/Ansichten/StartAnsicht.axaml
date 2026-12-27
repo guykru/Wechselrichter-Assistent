@@ -177,10 +177,12 @@
                             </Grid>
                             <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="6">
                               <TextBlock Classes="text" Text="{Binding Zeile.Stand}" />
-                              <Button Classes="sekundaer" MinHeight="44" Padding="16,0" HorizontalAlignment="Left"
-                                      Content="Kunde zuordnen" Command="{Binding Zuordnung.UmschaltenCommand}"
+                              <Button Classes="sekundaer" MinHeight="44" Padding="16,4" HorizontalAlignment="Left"
+                                      Command="{Binding Zuordnung.UmschaltenCommand}"
                                       IsVisible="{Binding OhneKunde}"
-                                      AutomationProperties.Name="{Binding Zuordnung.KnopfName}" />
+                                      AutomationProperties.Name="{Binding Zuordnung.KnopfName}">
+                                <TextBlock Text="Kunde zuordnen" TextWrapping="Wrap" TextAlignment="Center" />
+                              </Button>
                             </StackPanel>
                           </Grid>
                           <a:Zuordnungsfeld DataContext="{Binding Zuordnung}" />

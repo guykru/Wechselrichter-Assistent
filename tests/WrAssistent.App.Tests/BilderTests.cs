@@ -3,7 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 using SkiaSharp;
 using WrAssistent.App.AnsichtModelle;
 using WrAssistent.App.Demo;
@@ -51,6 +53,12 @@ public sealed class BilderTests
     public Task Auch_dunkel_und_sehr_gross(string name, int breite, int hoehe) => Zeichne(name, breite, hoehe,
         l => l with { Dunkel = true, Schrift = breite > 1100 ? Schriftgroesse.Normal : Schriftgroesse.SehrGross }, "-dunkel");
 
+    // Ein einzeiliger Text, der breiter ist als sein Platz, wird mitten im Wort abgeschnitten.
+    private static void PruefeLesbar(Window fenster) => Assert.All(
+        fenster.Sichtbar<TextBlock>().Where(t => t.TextWrapping == TextWrapping.NoWrap
+            && t.TextTrimming == TextTrimming.None && t.FindAncestorOfType<TextBox>() is null),
+        t => Assert.True(t.TextLayout.Width <= t.Bounds.Width + 1, $"Abgeschnitten: «{t.Text}», {t.TextLayout.Width:0} statt {t.Bounds.Width:0}"));
+
     private static async Task Zeichne(string name, int breite, int hoehe, Func<Laptopwerte, Laptopwerte> laptop, string zusatz)
     {
         using var t = new Testumgebung(uhr: new Testuhr(), schutz: new Testschutz(name switch
@@ -64,6 +72,7 @@ public sealed class BilderTests
         t.Haupt.SpeichereLaptop(laptop);
         var fenster = Bereite(t, name, breite, hoehe);
         Halte(fenster, $"{name}-{breite}x{hoehe}{zusatz}");
+        PruefeLesbar(fenster);
 
         if (fenster.Sichtbar<ScrollViewer>().FirstOrDefault(s => s.Name == "Rolle") is { } rolle
             && rolle.Extent.Height > rolle.Viewport.Height + 1)
