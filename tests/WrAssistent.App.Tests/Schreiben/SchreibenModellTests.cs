@@ -57,7 +57,18 @@ public sealed class SchreibenModellTests : IAsyncDisposable
     {
         var m = Oeffne(eckdaten, batterie);
         await m.AuslesenCommand.ExecuteAsync(null);
+        BeginneTest(_t, m);
         return m;
+    }
+
+    // Ohne begonnenen Schreibtest schreibt die Seite nichts. Geht es an diesem Gerät nicht, bleibt es dabei.
+    internal static void BeginneTest(Testumgebung t, SchreibenModell m)
+    {
+        if (m.BeginneTestCommand.CanExecute(null))
+        {
+            m.BeginneTestCommand.Execute(null);
+            t.Haupt.Rueckfrage!.Ja.Execute(null);
+        }
     }
 
     private void RichteBackupEin()
@@ -137,6 +148,9 @@ public sealed class SchreibenModellTests : IAsyncDisposable
         Assert.Equal(("10", Herkunft.Ausgelesen), (ist.Wert, ist.Herkunft));
         Assert.True(Zeile(m, "batterie.schwach").Stimmt);
         Assert.True(Zeile(m, "solarverkauf").KannSchreiben);
+        Assert.False(Zeile(m, "solarverkauf").Schreibe.CanExecute(null)); // zuerst aufs Display schauen
+        m.DisplayStimmtCommand.Execute(null);
+        Assert.True(Zeile(m, "solarverkauf").Schreibe.CanExecute(null));
         Assert.NotNull(Backup.Stand.Zeit);
         Assert.Equal(a.Id, Assert.Single(Protokollablage.Einrichtung(_t.Haupt.Dienste, Id).Aenderungen).Id);
         Assert.Null(_t.Haupt.Rueckfrage);
@@ -358,6 +372,7 @@ public sealed class SchreibenModellTests : IAsyncDisposable
 
         _geraet.Gesperrt.Clear();
         await m.AuslesenCommand.ExecuteAsync(null);
+        BeginneTest(_t, m);
         Assert.Null(m.Unvollstaendig);
         Assert.True(Zeile(m, "batterie.schwach").Schreibe.CanExecute(null));
     }
@@ -448,6 +463,8 @@ public sealed class SchreibenModellTests : IAsyncDisposable
 
         _geraet.Sende = antwort => [antwort];
         await m.AuslesenCommand.ExecuteAsync(null);
+        Assert.False(Zeile(m, "solarverkauf").Schreibe.CanExecute(null));
+        m.DisplayStimmtCommand.Execute(null);
 
         Assert.False(m.MussNeuAuslesen);
         Assert.True(Zeile(m, "solarverkauf").Schreibe.CanExecute(null));
@@ -522,6 +539,8 @@ public sealed class SchreibenModellTests : IAsyncDisposable
         await m.Lauf;
         Assert.Equal(1, Befehle);
 
+        m.DisplayStimmtCommand.Execute(null);
+
         // Einmal entschieden gilt es, solange die Seite offen ist.
         await Schreibe(m, "solarverkauf");
         Assert.Null(_t.Haupt.Rueckfrage);
@@ -535,6 +554,8 @@ public sealed class SchreibenModellTests : IAsyncDisposable
         _geraet.Register[117] = 9;
         var m = await Lies();
         await Schreibe(m, "batterie.schwach");
+
+        m.DisplayStimmtCommand.Execute(null);
 
         var erste = Assert.Single(m.Verlauf);
         Assert.True(erste.KannZurueck);
@@ -584,6 +605,7 @@ public sealed class SchreibenModellTests : IAsyncDisposable
         var m = _modell = new SchreibenModell(_t.Haupt, _t.Haupt.Gewaehlt!, AuslesenModellTests.Zugang(modbus: _geraet));
         await m.AuslesenCommand.ExecuteAsync(null);
         Assert.NotNull(m.Unterbrochen);
+        BeginneTest(_t, m);
 
         await Schreibe(m, "batterie.schwach");
 

@@ -10,6 +10,11 @@ namespace WrAssistent.App.Schreiben;
 public sealed record Schreibzeile(string SollwertId, string Feld, string Ort, string Jetzt, string Neu, string Quelle,
     string Grund, bool Stimmt, bool KannSchreiben, IRelayCommand Schreibe)
 {
+    /// <summary>Wie weit der Schreibtest hier ist, leer solange nichts geprüft ist.</summary>
+    public string Teststand { get; init; } = "";
+
+    public bool HatTeststand => Teststand.Length > 0;
+
     public bool HatQuelle => Quelle.Length > 0;
 
     public bool HatGrund => Grund.Length > 0;

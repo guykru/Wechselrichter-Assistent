@@ -72,6 +72,18 @@ public sealed class AenderungsbuchTests : IDisposable
     }
 
     [Fact]
+    public void Merke_haelt_einen_Stand_ohne_Aenderung_fest()
+    {
+        var stand = Stand(Anlage());
+
+        Buch.Merke(stand);
+
+        Assert.Equivalent(stand, Buch.Stand(stand.Id), strict: true);
+        Assert.Empty(Buch.Alle());
+        Assert.Throws<AnlageUnbekannt>(() => Buch.Merke(Stand(Guid.NewGuid())));
+    }
+
+    [Fact]
     public void Eine_neue_Aenderung_ist_immer_begonnen()
     {
         var stand = Stand(Anlage());

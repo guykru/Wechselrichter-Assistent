@@ -70,6 +70,54 @@
       </StackPanel>
     </Border>
 
+    <Border Name="TestBeginnen" Classes="karte" IsVisible="{Binding TestFehlt}">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="titel-karte" Text="Zuerst den Schreibtest beginnen" AutomationProperties.HeadingLevel="2" />
+        <TextBlock Classes="text" MaxWidth="620" HorizontalAlignment="Left"
+                   Text="Die App hält den jetzigen Stand des Geräts fest und führt dann Wert für Wert durch den Test. Nach jeder Änderung vergleichst du das Display." />
+        <Button Name="Beginnen" Classes="primaer" HorizontalAlignment="Left" Content="Schreibtest beginnen" Command="{Binding BeginneTestCommand}" />
+      </StackPanel>
+    </Border>
+
+    <Border Name="Test" Classes="karte" IsVisible="{Binding TestLaeuft}">
+      <StackPanel Spacing="14">
+        <FlexPanel Wrap="Wrap" ColumnSpacing="20" RowSpacing="4" JustifyContent="SpaceBetween" AlignItems="Center">
+          <TextBlock Classes="titel-karte" Text="Schreibtest" AutomationProperties.HeadingLevel="2" />
+          <TextBlock Name="Teststand" Classes="neben" Text="{Binding Teststand}" />
+        </FlexPanel>
+        <TextBlock Name="Testschritt" Classes="text gross" Text="{Binding Testschritt}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding Testschritt, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Border Classes="hinweis" AutomationProperties.LiveSetting="Assertive"
+                IsVisible="{Binding Displayfrage, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <StackPanel Spacing="12">
+            <TextBlock Name="Displayfrage" Classes="feld" TextWrapping="Wrap" Text="{Binding Displayfrage}" />
+            <FlexPanel Wrap="Wrap" ColumnSpacing="12" RowSpacing="8">
+              <Button Name="DisplayJa" Classes="primaer" Content="Ja, stimmt" Command="{Binding DisplayStimmtCommand}" />
+              <Button Name="DisplayNein" Classes="sekundaer" Content="Nein, etwas anderes" Command="{Binding DisplayStimmtNichtCommand}" />
+            </FlexPanel>
+          </StackPanel>
+        </Border>
+        <Border Classes="warnung" AutomationProperties.LiveSetting="Assertive"
+                IsVisible="{Binding Teststopp, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="feld" Text="Schreibtest gestoppt" />
+            <TextBlock Name="Teststopp" Classes="text" Text="{Binding Teststopp}" />
+          </StackPanel>
+        </Border>
+        <Border Classes.hinweis="{Binding VergleichIstGut}" Classes.warnung="{Binding !VergleichIstGut}"
+                IsVisible="{Binding Vergleich, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Name="Vergleich" Classes="text" Text="{Binding Vergleich}" />
+        </Border>
+        <FlexPanel Wrap="Wrap" ColumnSpacing="12" RowSpacing="8" AlignItems="Center">
+          <Button Name="Vergleichen" Classes="sekundaer" Content="Mit dem Anfang vergleichen" Command="{Binding VergleicheCommand}" />
+          <Button Name="Blatt" Classes="sekundaer" Content="Testblatt speichern" Command="{Binding SpeichereTestblattCommand}" />
+          <Button Name="NeuBeginnen" Classes="link" Content="Neuen Schreibtest beginnen" Command="{Binding BeginneTestCommand}" />
+        </FlexPanel>
+        <TextBlock Classes="neben" Text="{Binding Blattstand}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding Blattstand, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+    </Border>
+
     <Border Classes="karte" Padding="26,20,26,24" IsVisible="{Binding HatZeilen}">
       <StackPanel>
         <TextBlock Classes="titel-karte" Text="Einstellungen" AutomationProperties.HeadingLevel="2" />
@@ -90,6 +138,7 @@
                     <TextBlock Classes="neben klein" Text="{Binding Ort}" />
                     <TextBlock Classes="neben klein" Text="{Binding Quelle, StringFormat='Neuer Wert: {0}'}" IsVisible="{Binding HatQuelle}" />
                     <TextBlock Classes="text klein" Text="{Binding Grund}" IsVisible="{Binding HatGrund}" />
+                    <TextBlock Classes="text klein" Text="{Binding Teststand}" IsVisible="{Binding HatTeststand}" />
                   </StackPanel>
                   <TextBlock Grid.Column="1" Classes="wert" FontSize="19" VerticalAlignment="Center" Text="{Binding Jetzt}" />
                   <TextBlock Grid.Column="2" Classes="wert" FontSize="19" VerticalAlignment="Center" Text="{Binding Neu}" />
