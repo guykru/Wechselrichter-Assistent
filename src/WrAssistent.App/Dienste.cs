@@ -29,6 +29,8 @@ public sealed class Dienste(Datenbank db, IHerstellerModul modul, TimeProvider? 
 
     public VorgabenSpeicher Vorgaben { get; } = new(db);
 
+    public FirmaSpeicher Firma { get; } = new(db);
+
     public Eckdatenwechsel Eckdatenwechsel { get; } = new(new AnlagenSpeicher(db), new Einstellungen(db), modul);
 
     public Pruefentscheide Entscheide { get; } = new(new AnlagenSpeicher(db), new Einstellungen(db));
@@ -53,7 +55,12 @@ public sealed class Dienste(Datenbank db, IHerstellerModul modul, TimeProvider? 
     public bool IstDemo { get; init; }
 
     /// <summary>Verwaltet die Demo neben den echten Daten, egal welche davon gerade offen sind.</summary>
-    public Demomodus Demo => new(IstDemo ? Path.GetDirectoryName(Datenordner)! : Datenordner);
+    public Demomodus Demo => new(EchterOrdner);
+
+    /// <summary>Gilt für den Rechner, also auch in der Demo.</summary>
+    public Laptop Laptop => new(EchterOrdner);
+
+    private string EchterOrdner => IstDemo ? Path.GetDirectoryName(Datenordner)! : Datenordner;
 
     public void Dispose() => db.Dispose();
 }

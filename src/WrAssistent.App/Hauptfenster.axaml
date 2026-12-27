@@ -7,4 +7,7 @@
         Title="{x:Static app:Anwendung.Name}"
         Width="1360" Height="900"
         MinWidth="800" MinHeight="500"
-        WindowStartupLocation="CenterScreen" />
+        WindowStartupLocation="CenterScreen">
+  <!-- Vergrössert alles zusammen, siehe Laptopwerte.Faktor. -->
+  <LayoutTransformControl Name="Rahmen" />
+</Window>

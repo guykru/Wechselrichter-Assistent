@@ -38,6 +38,9 @@ Seiten ohne eigenen Knopf in der Kopfzeile, etwa der Kunde oder «Neue Anlage»,
 - `haupt.Backup` erstellt die Sicherungen und kennt den Stand. Die Kopfzeile folgt ihm. Gestartet wird die tägliche Sicherung vom Fenster (`Backup.Pruefe`, beim Start und jede Minute). `Daten` und `Ziel` sagen, ob seither etwas geändert wurde und ob die Datei noch da ist. Der Haken in der Kopfzeile verlangt beides.
 - `UpdateModell` holt neue Versionen über `IUpdates`, siehe [plan-update.md](plan-update.md). Sonst geht nichts in der App ins Internet, und auch das nur auf Knopfdruck. In Tests ist es `Testupdates`.
 - `haupt.IstDemo` heisst: Es sind die erfundenen Daten des Demo-Modus offen, siehe [plan-demo.md](plan-demo.md). Betrifft ein neuer Bereich oder Reiter die echten Daten, das Internet oder schreibt er auf ein Gerät, meldet man ihn mit `imDemo: false` an. Den Zugang zum Gerät immer über `Zugang(h, a)` in `Registrierung.cs` holen, sonst ginge die Demo ins Netz.
+- `haupt.Laptop` sagt, wie dieser Rechner eingestellt ist: dunkel, Schriftgrösse, Ordner und Name für PDF. Geändert wird nur mit `SpeichereLaptop(...)`. Die Werte stehen in `laptop.json` neben der Datenbank und darum nicht im Backup.
+- Wohin ein PDF kommt, sagt `Pdfziel.Bestimme(...)`: in den festen Ordner oder ins Dateifenster. Im festen Ordner wird nie eine Datei ersetzt.
+- Die Firmendaten liegen in der Datenbank (`Dienste.Firma`) und kommen in den Kopf der PDF. Es sind echte Personendaten, in Tests und Bildern stehen nur erfundene.
 - `haupt.Dialoge` öffnet die Auswahl für Dateien, Fotos und Ordner, in Tests ist es `Testdialoge`. Dateien zum Weitergeben schreibt `Dateiablage`, erst daneben und dann an ihren Platz.
 - Sollwerte, Schritte und Prüfung immer über `Auswahl` holen, nie direkt vom Herstellermodul: Neue Anlagen beginnen mit unvollständigen Eckdaten.
 - Entscheide immer über `Dienste.Entscheide.Gueltige` lesen, nie direkt aus der Datenbank: Ein Entscheid gilt nur für den Istwert und den Sollwert, zu denen er getroffen wurde.
@@ -46,7 +49,7 @@ Seiten ohne eigenen Knopf in der Kopfzeile, etwa der Kunde oder «Neue Anlage»,
 
 ## Stile
 
-Alles steht in `Stile/Gestaltung.axaml`. In den Ansichten kommen keine eigenen Farben oder Schriften dazu.
+Die Farben stehen in `Stile/Farben.axaml`, je für die helle und die dunkle Ansicht, alles andere in `Stile/Gestaltung.axaml`. In den Ansichten kommen keine eigenen Farben oder Schriften dazu.
 
 | Element | Klassen |
 | --- | --- |
@@ -59,7 +62,11 @@ Alles steht in `Stile/Gestaltung.axaml`. In den Ansichten kommen keine eigenen F
 | Fortschritt | `Fortschrittszellen` (Steuerelement) oder `Border.zelle` mit `erledigt`, `aktuell`, `auf-nacht` |
 | Ungültige Eingabe (`TextBox`) | `ungueltig` |
 
-Farben heissen `Tinte`, `TinteNeben`, `Grund`, `Flaeche`, `Nacht`, `NachtNeben`, `NachtLinie`, `Blau`, `BlauHell`, `Sonne`, `Rahmen`, `Linie`, `HinweisGrund`, `WarnungGrund`, `OffenText` und `FehlerText`. Schriften: `SchriftText` und `SchriftTitel`.
+Farben heissen `Tinte`, `TinteNeben`, `Grund`, `Flaeche`, `Nacht`, `NachtNeben`, `NachtLinie`, `Blau`, `BlauHell`, `Sonne`, `Rahmen`, `Linie`, `HinweisGrund`, `WarnungGrund`, `OffenText` und `FehlerText`. Dazu kommen `BlauText` für blaue Schrift auf hellem Grund, `AufDunkel` für Text auf Blau oder Nacht und `AufSonne` für Text auf Gelb. Schriften: `SchriftText` und `SchriftTitel`.
+
+Farben immer mit `DynamicResource` verwenden, sonst bleibt die Stelle beim Umschalten auf die dunkle Ansicht hell. `FarbenTests` misst den Kontrast in beiden Ansichten.
+
+Die Schriftgrösse vergrössert die ganze Oberfläche, nicht nur den Text. Eine neue Ansicht muss darum auch bei 1024 × 640 mit «Sehr gross» Platz haben, das zeigen die Bilder mit `-dunkel` im Namen.
 
 Spalten, die auf schmalen Fenstern umbrechen, macht `FlexPanel` mit `Flex.Basis` und `Flex.Grow`, gleich wie im Entwurf. Rollen tut der Rahmen. Jedes Eingabefeld bekommt `AutomationProperties.Name`.
 
@@ -74,7 +81,7 @@ var fenster = t.Zeige(1024, 640);
 Assert.Contains("240 A", fenster.Texte());
 ```
 
-`BilderTests` zeichnet die wichtigsten Zustände. Neue Ansichten kommen dort als Fall dazu. Die Bilder landen als PNG im Ordner aus `WR_BILDER`:
+`BilderTests` zeichnet die wichtigsten Zustände, einmal hell und einmal dunkel (kleines Fenster mit sehr grosser Schrift), und meldet abgeschnittene Texte. Neue Ansichten kommen dort als Fall dazu. Die Bilder landen als PNG im Ordner aus `WR_BILDER`:
 
 ```
 WR_BILDER=/tmp/bilder dotnet test tests/WrAssistent.App.Tests

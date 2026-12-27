@@ -714,6 +714,57 @@ public sealed class ProtokollTests : IDisposable
         Assert.DoesNotContain("DEMO", Text(echt));
     }
 
+    [Theory]
+    [InlineData(Dateinamenform.Art, "Protokoll_Haus-Muster_2026-12-26.pdf")]
+    [InlineData(Dateinamenform.Datum, "2026-12-26_Haus-Muster_Protokoll.pdf")]
+    [InlineData(Dateinamenform.Kunde, "Familie-Beispiel_Haus-Muster_Protokoll_2026-12-26.pdf")]
+    public void Form_des_Dateinamens(Dateinamenform form, string erwartet) =>
+        Assert.Equal(erwartet, ProtokollErsteller.Dateiname(
+            Daten(name: "Haus Muster") with { Namensform = form, Kunde = "Familie Beispiel" }));
+
+    [Fact]
+    public void Dateiname_mit_Kunde_haelt_dieselben_Grenzen()
+    {
+        var d = Daten(name: new string('a', 300), art: Berichtsart.Pruefung) with { Namensform = Dateinamenform.Kunde };
+
+        Assert.StartsWith("aaa", ProtokollErsteller.Dateiname(d with { Kunde = null }));
+        Assert.StartsWith("Kunde_", ProtokollErsteller.Dateiname(d with { Kunde = "con.x" }));
+        var lang = ProtokollErsteller.Dateiname(d with { Kunde = new string('k', 300) });
+        Assert.InRange(lang.Length, 100, 120);
+        Assert.Matches("^k+_a+_Pruefbericht_2026-12-26.pdf$", lang);
+        Assert.StartsWith("DEMO_", ProtokollErsteller.Dateiname(d with { Demo = true }));
+    }
+
+    [Theory]
+    [InlineData(Berichtsart.Einrichtung)]
+    [InlineData(Berichtsart.Pruefung)]
+    public void Firma_steht_vor_dem_Titel(Berichtsart art)
+    {
+        using var bild = new SKBitmap(400, 100);
+        bild.Erase(SKColors.SteelBlue);
+        using var logo = bild.Encode(SKEncodedImageFormat.Png, 90);
+        var d = Daten(art: art) with
+        {
+            Firma = new Firma("Muster Solar AG", "Beispielweg 1\n8000 Zürich", "000 000 00 00", logo.ToArray()),
+        };
+
+        var text = Text(d);
+
+        Assert.StartsWith("Muster Solar AG Beispielweg 1 8000 Zürich 000 000 00 00", text);
+        using var pdf = PdfDocument.Open(Pdf(d));
+        Assert.Single(pdf.GetPage(1).GetImages());
+    }
+
+    [Fact]
+    public void Firma_ist_freiwillig()
+    {
+        Assert.StartsWith("Einstellprotokoll", Text(Daten()));
+        Assert.StartsWith("Einstellprotokoll", Text(Daten() with { Firma = new Firma("", " ", "", null) }));
+        Assert.StartsWith("Nur Name Einstellprotokoll", Text(Daten() with { Firma = new Firma("Nur Name", "", "", null) }));
+        // Ein beschädigtes Logo, etwa aus einem alten Backup, hält das Protokoll nicht auf.
+        Assert.StartsWith("Muster AG", Text(Daten() with { Firma = new Firma("Muster AG", "", "", [1, 2, 3]) }));
+    }
+
     [Fact]
     public void Keine_scharfen_S_in_eigenen_Texten()
     {

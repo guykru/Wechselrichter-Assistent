@@ -1,5 +1,6 @@
 using Avalonia.Controls;
-using Avalonia.Markup.Xaml;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using WrAssistent.App.Ansichten;
 using WrAssistent.App.AnsichtModelle;
@@ -26,7 +27,7 @@ public partial class Hauptfenster : Window
     private string? _echtesPasswort;
 
     // Für den Designer.
-    public Hauptfenster() => AvaloniaXamlLoader.Load(this);
+    public Hauptfenster() => InitializeComponent();
 
     /// <param name="starte">Liefert ein HauptModell oder ein StartfehlerModell, auch beim zweiten Versuch.</param>
     public Hauptfenster(Func<object> starte)
@@ -101,8 +102,10 @@ public partial class Hauptfenster : Window
     private void Starte()
     {
         DataContext = _starte!();
+        // Auf der Fehlerseite gilt, was vorher galt.
         if (DataContext is HauptModell haupt)
         {
+            RichteEin(haupt.Laptop);
             haupt.Dialoge ??= new Dateidialoge(this);
             haupt.Schliesse ??= Close;
             haupt.StelleWiederHer = (datei, passwort, fehlendeFotos) =>
@@ -113,6 +116,10 @@ public partial class Hauptfenster : Window
                 if (e.PropertyName == nameof(HauptModell.Inhalt) && haupt == DataContext)
                 {
                     haupt.Backup.VergleicheDaten();
+                }
+                else if (e.PropertyName == nameof(HauptModell.Laptop) && haupt == DataContext)
+                {
+                    RichteEin(haupt.Laptop);
                 }
             };
             haupt.Meldung ??= Wiederherstellung.Aufraeumrest(haupt.Dienste.Datenordner);
@@ -128,9 +135,15 @@ public partial class Hauptfenster : Window
                 _ = StelleWiederHer(null, rettung.Datenordner, rettung.Zeitgeber, datei, passwort, fehlendeFotos);
         }
 
-        Content = DataContext is HauptModell
+        Rahmen.Child = DataContext is HauptModell
             ? new HauptAnsicht()
             : new StartfehlerAnsicht { NochmalsVersuchen = Starte, Beenden = Close };
+    }
+
+    private void RichteEin(Laptopwerte laptop)
+    {
+        RequestedThemeVariant = laptop.Dunkel ? ThemeVariant.Dark : ThemeVariant.Light;
+        Rahmen.LayoutTransform = laptop.Faktor == 1 ? null : new ScaleTransform(laptop.Faktor, laptop.Faktor);
     }
 
     // Schliesst alles, tauscht die Daten und öffnet neu. Scheitert es, gehen die bisherigen Daten wieder auf.
@@ -226,7 +239,7 @@ public partial class Hauptfenster : Window
     private async Task<Exception?> Tausche(HauptModell? haupt, WartenAnsicht warten, Action arbeit)
     {
         _tauscht = true;
-        Content = warten;
+        Rahmen.Child = warten;
         Exception? fehler = null;
         try
         {

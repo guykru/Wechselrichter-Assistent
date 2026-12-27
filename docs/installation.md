@@ -53,7 +53,7 @@ Ein gespeichertes PDF hat kein Passwort. Prüfe vor dem Weitergeben, an wen es g
 
 Für einige Kombinationen hat die App keinen bestätigten Wert aus der Anleitung, etwa für den Ladestrom bei 15 kW Niedervolt. Dann fragt sie in der Einrichtung, was du einstellst. Bestätigst du den Schritt, merkt sie sich den Wert und schlägt ihn bei der nächsten Anlage mit demselben Modell, demselben Batteriemodul und derselben Anzahl Module vor. Eingetragen wird er erst, wenn du auf «Übernehmen» klickst, und er bleibt als «offen» gekennzeichnet. Was die App vom Gerät gelesen hat, steht nur daneben: Ein Wert ab Werk ist keine Empfehlung.
 
-Ansehen und löschen kannst du diese Werte auf der Seite «Anlage» unter «Gemerkte Werte ansehen». Sie sind auch im Backup.
+Alle diese Werte stehen unter «Einstellungen» bei «Eigene Standardwerte». Dort kannst du sie ändern und löschen. Auf der Seite «Anlage» zeigt «Gemerkte Werte ansehen» die Werte zu dieser Kombination. Sie sind auch im Backup.
 
 ## Gerät auslesen
 
@@ -66,6 +66,15 @@ Ist das Gerät verbunden, zeigt der Reiter «Geräteinfo» Firmware, Zustand, Me
 Auf der Seite eines Kunden notierst du, woran du ab einem Tag wieder denken willst, etwa eine Kontrolle. Ist der Tag da, steht die Erinnerung auf der Startseite unter «Fällig». Die App meldet sich nur, wenn sie offen ist.
 
 In der Einrichtung stellt «Später, und ab morgen daran erinnern» einen Schritt zurück und legt die Erinnerung gleich an. Das geht, wenn die Anlage einen Kunden hat.
+
+## Einstellungen
+
+- **Firmendaten:** Name, Adresse, Telefon und Logo stehen oben auf der ersten Seite jedes neuen PDF. Was leer bleibt, fehlt dort. Schon gespeicherte PDF ändern sich nicht. Die Firmendaten sind im Backup.
+- **Eigene Standardwerte:** siehe «Offene Werte».
+- **Ansicht:** hell oder dunkel, dazu drei Schriftgrössen.
+- **PDF ablegen:** Mit einem festen Ordner speichert die App jedes PDF dort, ohne zu fragen. Gibt es den Namen schon, bekommt die neue Datei eine Nummer. Ist der Ordner nicht erreichbar, fragt die App nach dem Ort. Für den Dateinamen gibt es drei Formen.
+
+Ansicht, Ordner und Dateiname gelten nur auf diesem Laptop und sind nicht im Backup. Nach einem Umzug auf einen zweiten Rechner stellst du sie dort neu ein.
 
 ## Demo-Modus
 

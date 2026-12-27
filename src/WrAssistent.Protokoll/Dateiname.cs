@@ -11,16 +11,32 @@ internal static partial class Dateiname
 
     public static string Fuer(ProtokollDaten daten)
     {
-        var anfang = (daten.Demo ? "DEMO_" : "") + (daten.Art == Berichtsart.Pruefung ? "Pruefbericht_" : "Protokoll_");
-        var ende = "_" + daten.Erstellt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".pdf";
+        var demo = daten.Demo ? "DEMO_" : "";
+        var art = daten.Art == Berichtsart.Pruefung ? "Pruefbericht" : "Protokoll";
+        var tag = daten.Erstellt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var (anfang, ende) = daten.Namensform switch
+        {
+            Dateinamenform.Datum => ($"{demo}{tag}_", $"_{art}.pdf"),
+            Dateinamenform.Kunde => (demo, $"_{art}_{tag}.pdf"),
+            _ => ($"{demo}{art}_", $"_{tag}.pdf"),
+        };
 
-        var name = Ungueltig().Replace(daten.Anlage.Name.Normalize(NormalizationForm.FormC), "-");
-        name = Gekuerzt(MehrereStriche().Replace(name, "-").Trim('-', '.'), Hoechstlaenge - anfang.Length - ende.Length)
-            .TrimEnd('-', '.');
+        var platz = Hoechstlaenge - anfang.Length - ende.Length;
+        if (daten.Namensform == Dateinamenform.Kunde && !string.IsNullOrWhiteSpace(daten.Kunde))
+        {
+            // Beide Namen sollen erkennbar bleiben, auch wenn einer sehr lang ist.
+            anfang += Teil(daten.Kunde, platz / 2, "Kunde") + "_";
+            platz = Hoechstlaenge - anfang.Length - ende.Length;
+        }
 
-        if (name.Length == 0 || Reserviert().IsMatch(name))
-            name = "Anlage";
-        return anfang + name + ende;
+        return anfang + Teil(daten.Anlage.Name, platz, "Anlage") + ende;
+    }
+
+    private static string Teil(string text, int laenge, string ersatz)
+    {
+        var name = Ungueltig().Replace(text.Normalize(NormalizationForm.FormC), "-");
+        name = Gekuerzt(MehrereStriche().Replace(name, "-").Trim('-', '.'), laenge).TrimEnd('-', '.');
+        return name.Length == 0 || Reserviert().IsMatch(name) ? ersatz : name;
     }
 
     // Ganze Zeichen, damit kein halbes Ersatzpaar übrig bleibt.

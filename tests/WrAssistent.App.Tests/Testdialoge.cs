@@ -15,9 +15,16 @@ public sealed class Testdialoge : IDateidialoge
 
     public string? Vorschlag { get; private set; }
 
+    public string? Titel { get; private set; }
+
+    public string? Logo { get; set; }
+
+    public Task<string?> WaehleLogo() => Task.FromResult(Logo);
+
     public Task<string?> SpeicherePdf(string titel, string dateiname)
     {
         Vorschlag = dateiname;
+        Titel = titel;
         return Task.FromResult(Pdf);
     }
 

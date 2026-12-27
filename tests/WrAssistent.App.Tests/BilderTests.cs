@@ -3,7 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 using SkiaSharp;
 using WrAssistent.App.AnsichtModelle;
 using WrAssistent.App.Demo;
@@ -31,7 +33,7 @@ public sealed class BilderTests
                      "kunden", "kunden-zuordnen", "kunden-nichts", "kunde", "kunde-bearbeiten", "kunde-neu", "neue-anlage", "neue-anlage-leer",
                      "datenschutz", "datenschutz-aus", "datenschutz-unklar",
                      "update", "update-da", "update-laedt", "update-fehler",
-                     "einstellungen", "einstellungen-demo", "demo", "demo-kunde", "demo-gesperrt", "demo-auslesen", "demo-live",
+                     "einstellungen", "einstellungen-voll", "einstellungen-demo", "demo", "demo-kunde", "demo-gesperrt", "demo-auslesen", "demo-live",
                  })
         {
             faelle.Add(name, 1360, 900);
@@ -43,7 +45,21 @@ public sealed class BilderTests
 
     [AvaloniaTheory]
     [MemberData(nameof(Faelle))]
-    public async Task Zustand_laesst_sich_zeichnen(string name, int breite, int hoehe)
+    public Task Zustand_laesst_sich_zeichnen(string name, int breite, int hoehe) => Zeichne(name, breite, hoehe, l => l, "");
+
+    // Das kleine Fenster dazu mit sehr grosser Schrift: Dort ist am wenigsten Platz.
+    [AvaloniaTheory]
+    [MemberData(nameof(Faelle))]
+    public Task Auch_dunkel_und_sehr_gross(string name, int breite, int hoehe) => Zeichne(name, breite, hoehe,
+        l => l with { Dunkel = true, Schrift = breite > 1100 ? Schriftgroesse.Normal : Schriftgroesse.SehrGross }, "-dunkel");
+
+    // Ein einzeiliger Text, der breiter ist als sein Platz, wird mitten im Wort abgeschnitten.
+    private static void PruefeLesbar(Window fenster) => Assert.All(
+        fenster.Sichtbar<TextBlock>().Where(t => t.TextWrapping == TextWrapping.NoWrap
+            && t.TextTrimming == TextTrimming.None && t.FindAncestorOfType<TextBox>() is null),
+        t => Assert.True(t.TextLayout.Width <= t.Bounds.Width + 1, $"Abgeschnitten: «{t.Text}», {t.TextLayout.Width:0} statt {t.Bounds.Width:0}"));
+
+    private static async Task Zeichne(string name, int breite, int hoehe, Func<Laptopwerte, Laptopwerte> laptop, string zusatz)
     {
         using var t = new Testumgebung(uhr: new Testuhr(), schutz: new Testschutz(name switch
         {
@@ -53,15 +69,17 @@ public sealed class BilderTests
         }));
         await t.Haupt.Schutz.Pruefe();
         await SicherungAnsichtTests.Bereite(t, name);
+        t.Haupt.SpeichereLaptop(laptop);
         var fenster = Bereite(t, name, breite, hoehe);
-        Halte(fenster, $"{name}-{breite}x{hoehe}");
+        Halte(fenster, $"{name}-{breite}x{hoehe}{zusatz}");
+        PruefeLesbar(fenster);
 
         if (fenster.Sichtbar<ScrollViewer>().FirstOrDefault(s => s.Name == "Rolle") is { } rolle
             && rolle.Extent.Height > rolle.Viewport.Height + 1)
         {
             // Dieselbe Seite noch einmal ganz, damit nichts ungesehen bleibt.
-            fenster.Height = hoehe + rolle.Extent.Height - rolle.Viewport.Height;
-            Halte(fenster, $"{name}-{breite}x{hoehe}-ganz");
+            fenster.Height = hoehe + Math.Ceiling((rolle.Extent.Height - rolle.Viewport.Height) * t.Haupt.Laptop.Faktor);
+            Halte(fenster, $"{name}-{breite}x{hoehe}{zusatz}-ganz");
         }
 
         if (fenster != t.Fenster)
@@ -84,6 +102,9 @@ public sealed class BilderTests
                 PruefungTests.Bereite(t, "pruefung-umstellen");
                 t.StarteNeu();
                 t.Haupt.Sicherung = new Sicherungsstand("Backup heute, 07:42", true);
+                break;
+            case "einstellungen-voll":
+                FuelleEinstellungen(t);
                 break;
             case "kunden" or "kunden-zuordnen" or "kunden-nichts":
                 LegeKunden(t);
@@ -411,6 +432,23 @@ public sealed class BilderTests
                 Warte(() => ((LiveModell)t.Haupt.Inhalt!).HatWerte);
                 break;
         }
+    }
+
+    // Alles erfunden.
+    private static void FuelleEinstellungen(Testumgebung t)
+    {
+        var d = t.Haupt.Dienste;
+        d.Firma.Speichere(new Firma("Muster Solar AG", "Beispielstrasse 0\n8000 Zürich", "000 000 00 00",
+            Firmenlogo.Lies(Testbild.Schreibe(t.Ordner, "logo.png", SKColors.DarkOrange, 480, 160))));
+        d.Vorgaben.Speichere(new Vorgabe("lv-15", "lv-5", 4, "batterie.ladestrom", "180", d.Jetzt));
+        d.Vorgaben.Speichere(new Vorgabe("lv-15", "lv-5", 4, "batterie.entladestrom", "200", d.Jetzt));
+        d.Vorgaben.Speichere(new Vorgabe("lv-12", "lv-5", 4, "batterie.ladestrom", "200", d.Jetzt));
+        t.Haupt.SpeichereLaptop(l => l with { PdfOrdner = Path.Combine(t.Ordner, "gibt-es-nicht") });
+        t.Haupt.OeffneBereich(BereichId.Einstellungen);
+        var zeile = ((EinstellungenModell)t.Haupt.Inhalt!).Standardwerte.First(z => z.KannAendern);
+        zeile.AendernCommand.Execute(null);
+        zeile.Eingabe = "900";
+        zeile.SpeichernCommand.Execute(null);
     }
 
     private static void Warte(Func<bool> fertig)
