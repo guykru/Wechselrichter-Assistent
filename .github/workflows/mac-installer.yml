@@ -14,6 +14,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   AVALONIA_TELEMETRY_OPTOUT: "1"
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
@@ -27,6 +31,11 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+      # Die Attrappen spielen mehrere Geräte. Der Mac kennt von sich aus nur 127.0.0.1.
+      - name: Weitere lokale Adressen einrichten
+        run: |
+          sudo ifconfig lo0 alias 127.0.0.2
+          sudo ifconfig lo0 alias 127.0.0.3
       - run: dotnet test WrAssistent.sln --configuration Release
 
   installer:

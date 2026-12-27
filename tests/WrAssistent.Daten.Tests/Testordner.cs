@@ -18,6 +18,14 @@ public sealed class Testordner : IDisposable
     // Liest auch Dateien, die SQLite gerade offen hält.
     public static byte[] Lies(string pfad)
     {
+        // Auf dem Mac stossen sich die Sperren von .NET und SQLite. Ein Klon der Datei kommt ohne Sperre aus.
+        if (OperatingSystem.IsMacOS())
+        {
+            var klon = $"{pfad}.{Guid.NewGuid():N}";
+            File.Copy(pfad, klon);
+            return File.ReadAllBytes(klon);
+        }
+
         using var strom = new FileStream(pfad, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         var kopie = new MemoryStream();
         strom.CopyTo(kopie);
