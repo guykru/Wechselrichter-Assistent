@@ -66,6 +66,9 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
     /// </summary>
     public Action<string, string, int>? StelleWiederHer { get; set; }
 
+    /// <summary>Schliesst die App, setzt das Fenster. Für das Setup, das sie ersetzt und wieder öffnet.</summary>
+    public Action? Schliesse { get; set; }
+
     public Dienste Dienste { get; }
 
     public Ansichtsregister Register { get; }

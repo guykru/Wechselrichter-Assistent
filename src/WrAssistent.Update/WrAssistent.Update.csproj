@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Keine Verweise auf andere Projekte: Wer ins Internet geht, kennt keine Kundendaten. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="WrAssistent.App.Tests" />
+  </ItemGroup>
+
+</Project>

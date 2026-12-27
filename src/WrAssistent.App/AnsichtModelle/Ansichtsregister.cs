@@ -8,6 +8,7 @@ public static class BereichId
     public const string Anlagen = "anlagen";
     public const string Backup = "backup";
     public const string Datenschutz = "datenschutz";
+    public const string Update = "update";
 }
 
 /// <summary>Ids, die der Rahmen kennt: Dorthin führen Knöpfe, sobald der Reiter angemeldet ist.</summary>

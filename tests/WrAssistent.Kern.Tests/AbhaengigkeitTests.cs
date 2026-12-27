@@ -19,7 +19,10 @@ public class AbhaengigkeitTests
     // Einziges Projekt, das Schreibbefehle baut.
     private const string SchreibProjekt = "WrAssistent.DeyeSchreiben";
 
-    // Einziges Projekt mit Netzwerkcode. Dass es nur liest, prüft Verbindung_kann_nur_lesen.
+    // Einziges Projekt, das ins Internet geht: holt neue Versionen, und nur auf Knopfdruck.
+    private const string UpdateProjekt = "WrAssistent.Update";
+
+    // Einziges Projekt mit Netzwerkcode fürs LAN. Dass es nur liest, prüft Verbindung_kann_nur_lesen.
     private const string NetzwerkProjekt = "WrAssistent.Verbindung";
 
     private static readonly string[] NetzwerkAssemblies =
@@ -49,7 +52,7 @@ public class AbhaengigkeitTests
     [Fact]
     public void Kein_Netzwerkcode()
     {
-        Assert.Empty(Projektordner().Except(EigeneAssemblies).Except([NetzwerkProjekt]));
+        Assert.Empty(Projektordner().Except(EigeneAssemblies).Except([NetzwerkProjekt, UpdateProjekt]));
 
         var verstoesse =
             from eigene in EigeneAssemblies
@@ -58,6 +61,14 @@ public class AbhaengigkeitTests
             select $"{eigene} -> {verweis}";
 
         Assert.Empty(verstoesse);
+    }
+
+    // Wer ins Internet geht, soll von Kunden, Anlagen und Geräten nichts wissen können.
+    [Fact]
+    public void Update_kennt_keine_Daten_der_App()
+    {
+        Assert.DoesNotContain(Verweise(UpdateProjekt), v => v.StartsWith("WrAssistent", StringComparison.Ordinal));
+        Assert.DoesNotContain("System.Net.Http", Verweise(NetzwerkProjekt));
     }
 
 #if !SCHREIBTEST

@@ -5,7 +5,7 @@ param(
     [Parameter(Mandatory)] [string] $Neu,
     # Hierhin kommen die Bildschirmfotos.
     [Parameter(Mandatory)] [string] $Bilder,
-    [string] $Version = '1.3.0',
+    [string] $Version = '1.4.0',
     # Prüft die getrennte Testversion statt der normalen App.
     [switch] $Schreibtest
 )
@@ -152,6 +152,27 @@ Teste-Selbst
 Probiere pruefen
 $app = Starte-App 'Haus Beispiel'
 Fotografiere '3-nach-update'
+
+# So ruft die App ihr Update auf, siehe GithubUpdates.StarteSetup. Danach muss sie wieder offen sein. Ohne -Wait,
+# denn das wartet auch auf die App, die das Setup öffnet.
+Write-Host '== Update aus der App'
+Schliesse-App $app
+$lauf = Start-Process $Neu -ArgumentList '/SILENT', '/NORESTART', '/NEUSTART=ja' -PassThru
+Verlange ($lauf.WaitForExit(180000)) 'Das Setup wird fertig'
+Verlange ($lauf.ExitCode -eq 0) "Setup endet mit 0 (ist $($lauf.ExitCode))"
+$app = $null
+$ende = (Get-Date).AddSeconds(60)
+while (-not $app -and (Get-Date) -lt $ende) {
+    Start-Sleep -Seconds 1
+    $app = Get-Process 'WrAssistent.App' -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
+}
+
+if (-not $app) { Fotografiere 'fehler' }
+Verlange $app 'Das Setup hat die App wieder geöffnet'
+# Ohne das kennt ein so gefundener Prozess später seinen Exitcode nicht.
+$null = $app.Handle
+Start-Sleep -Seconds 5
+Fotografiere '3-update-aus-der-app'
 
 Write-Host '== Deinstallieren'
 $deinstallieren = Join-Path $programm 'unins000.exe'
