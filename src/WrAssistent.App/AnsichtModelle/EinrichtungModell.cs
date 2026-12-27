@@ -52,6 +52,7 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
     private readonly Sollwertsatz _satz;
     private readonly IReadOnlyList<Schritt> _schritte;
     private readonly Nachpruefung _nachpruefung;
+    private readonly Menuenamen _menue;
 
     // Besuchte Schritte bleiben, damit eine angefangene Eingabe beim Blättern nicht verloren geht.
     private readonly Dictionary<string, Einrichtungsschritt> _besucht = [];
@@ -75,6 +76,7 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
         _schritte = Auswahl.Schritte(modul, eckdaten);
         _hoechstensA = modul.Modelle.FirstOrDefault(m => m.Id == eckdaten.ModellId)?.GeraeteMaxA ?? 0;
         _nachpruefung = new Nachpruefung(haupt.Dienste.Einstellungen);
+        _menue = new Menuenamen(haupt.Dienste.Einstellungen);
         Zellen = [.. _schritte.Select(s => new Schrittzelle(s, Oeffne))];
         LiesStand();
 
@@ -178,6 +180,36 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
         {
             GeheWeiter();
         }
+    }
+
+    // Menünamen
+
+    /// <summary>Menü, Seite und Felder heissen am Display so wie hier. Gilt für jede Anlage mit diesem Modell.</summary>
+    [RelayCommand]
+    public void MenueBestaetige() => SetzeMenue(bestaetigt: true);
+
+    [RelayCommand]
+    public void MenueZuruecknehmen() => SetzeMenue(bestaetigt: false);
+
+    private void SetzeMenue(bool bestaetigt)
+    {
+        var schritt = Aktuell;
+        var regel = _schritte.First(s => s.Id == schritt.Id);
+        var modell = _anlage.Eckdaten.ModellId;
+        var fehler = Versuche(() =>
+        {
+            if (bestaetigt)
+            {
+                _menue.Bestaetige(modell, regel, _haupt.Dienste.Jetzt);
+            }
+            else
+            {
+                _menue.NimmZurueck(modell, regel);
+            }
+
+            schritt.MenueBestaetigtAm = _menue.BestaetigtAm(modell, regel);
+        });
+        schritt.Fehler = fehler is null ? null : $"Nicht gespeichert: {fehler}";
     }
 
     // Erinnern
@@ -297,7 +329,8 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
     private Einrichtungsschritt Baue(Schrittzelle zelle) => new(_schritte.First(s => s.Id == zelle.Id), _schritte.Count,
         _satz, _istwerte, _entscheidungen, _hoechstensA, zelle.Stand == Schrittstand.Erledigt, zelle.Nachpruefen,
         _haupt.Dienste.Eckdatenwechsel.Nochmals(_anlageId, _anlage.Eckdaten, auchLeistung: true),
-        Vorgabewerte.Lies(_haupt.Dienste, _anlage.Eckdaten, _satz), Fotos(zelle.Id));
+        Vorgabewerte.Lies(_haupt.Dienste, _anlage.Eckdaten, _satz), Fotos(zelle.Id),
+        _menue.BestaetigtAm(_anlage.Eckdaten.ModellId, _schritte.First(s => s.Id == zelle.Id)));
 
     private Fotoliste Fotos(string schrittId) => _fotos.TryGetValue(schrittId, out var fotos) ? fotos
         : _fotos[schrittId] = new Fotoliste(_haupt, _anlageId, schrittId, f => ZeigeFotofehler(schrittId, f));
