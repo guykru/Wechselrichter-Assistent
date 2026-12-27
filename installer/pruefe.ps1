@@ -5,7 +5,7 @@ param(
     [Parameter(Mandatory)] [string] $Neu,
     # Hierhin kommen die Bildschirmfotos.
     [Parameter(Mandatory)] [string] $Bilder,
-    [string] $Version = '1.5.0',
+    [string] $Version = '1.6.0',
     # Prüft die getrennte Testversion statt der normalen App.
     [switch] $Schreibtest
 )
