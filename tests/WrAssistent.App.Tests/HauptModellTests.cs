@@ -14,6 +14,15 @@ public sealed class HauptModellTests : IDisposable
     public void Dispose() => _t.Dispose();
 
     [AvaloniaFact]
+    public void Kopfzeile_zeigt_das_Logo_und_das_Fenster_sein_Symbol()
+    {
+        var fenster = _t.Zeige();
+
+        Assert.Contains(fenster.Sichtbar<Viewbox>(), b => b.Name == "Logo" && b.Bounds is { Width: 34, Height: 34 });
+        Assert.NotNull(fenster.Icon);
+    }
+
+    [AvaloniaFact]
     public void Erster_Start_zeigt_den_Einstieg()
     {
         var fenster = _t.Zeige();
