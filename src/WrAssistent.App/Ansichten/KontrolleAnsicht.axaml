@@ -99,7 +99,7 @@
           </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="m:Aenderungszeile">
+          <DataTemplate x:DataType="m:Aenderungskarte">
             <Border Classes="karte" Classes.warnung="{Binding IstOffen}">
               <StackPanel Spacing="14">
                 <FlexPanel Wrap="Wrap" ColumnSpacing="32" RowSpacing="12" AlignItems="Center" JustifyContent="SpaceBetween">

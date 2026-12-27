@@ -10,7 +10,7 @@ using WrAssistent.Verbindung;
 namespace WrAssistent.App.AnsichtModelle;
 
 /// <summary>Eine Einstellung, die heute anders ist als früher. Der Installateur sagt, ob das so sein soll.</summary>
-public sealed partial class Aenderungszeile(Vergleichszeile zeile, Action geaendert) : ObservableObject
+public sealed partial class Aenderungskarte(Vergleichszeile zeile, Action geaendert) : ObservableObject
 {
     public string SollwertId => zeile.SollwertId;
 
@@ -161,7 +161,7 @@ public sealed partial class KontrolleModell : ObservableObject, IDisposable, IUn
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HatAenderungen))]
-    public partial IReadOnlyList<Aenderungszeile> Aenderungen { get; private set; } = [];
+    public partial IReadOnlyList<Aenderungskarte> Aenderungen { get; private set; } = [];
 
     public bool HatAenderungen => Aenderungen.Count > 0;
 
@@ -430,7 +430,7 @@ public sealed partial class KontrolleModell : ObservableObject, IDisposable, IUn
         var urteile = Aenderungen.Where(a => a.IstBeurteilt).ToDictionary(a => (a.SollwertId, a.Wert), a => a.Entscheid);
         Zeilen = Kontrollvergleich.Baue(auslesung.Werte, Menueorte.Lies(_anlage.Schritte), gespeichert,
             Registerkarte.Eingebettet.VonHand);
-        Aenderungen = [.. Zeilen.Where(z => z.IstGeaendert).Select(z => new Aenderungszeile(z, Betitle)
+        Aenderungen = [.. Zeilen.Where(z => z.IstGeaendert).Select(z => new Aenderungskarte(z, Betitle)
         {
             Entscheid = urteile.GetValueOrDefault((z.SollwertId, z.Wert)),
         })];

@@ -67,7 +67,7 @@ public sealed class KontrolleModellTests : IAsyncDisposable
 
     private static string Flach(string text) => text.Replace('\u00a0', ' ').Replace('\u202f', ' ');
 
-    private static Aenderungszeile Aenderung(KontrolleModell m, string name) =>
+    private static Aenderungskarte Aenderung(KontrolleModell m, string name) =>
         Assert.Single(m.Aenderungen, a => a.Name == name);
 
     [Fact]
