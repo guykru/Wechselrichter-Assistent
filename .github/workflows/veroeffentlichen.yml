@@ -1,0 +1,54 @@
+name: Setup veröffentlichen
+
+# Legt ein fertig geprüftes Setup als öffentlichen Download ab. Es wird nichts neu gebaut: freigabe/setup.json nennt
+# das Artefakt aus dem Lauf «Installer», seinen Commit und seine Prüfsumme. Nur nach Prüfung auf fremden Code ändern.
+# Nie für die Testversion, die auf ein Gerät schreiben kann.
+on:
+  push:
+    branches: [etappe-1]
+    paths: [freigabe/setup.json]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  veroeffentlichen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup holen und prüfen
+        run: |
+          set -euo pipefail
+          lies() { jq -er ".$1" freigabe/setup.json; }
+          version=$(lies version); commit=$(lies commit); artefakt=$(lies artefakt); sha=$(lies sha256)
+          name="Wechselrichter-Assistent-Setup-$version"
+          gh api "repos/$GH_REPO/actions/artifacts/$artefakt" > artefakt.json
+          jq -e --arg n "$name" --arg c "$commit" \
+            '.name == $n and .workflow_run.head_sha == $c and .workflow_run.head_branch == "etappe-1"' artefakt.json
+          lauf=$(jq -er .workflow_run.id artefakt.json)
+          gh api "repos/$GH_REPO/actions/runs/$lauf" \
+            --jq 'select(.conclusion == "success" and .path == ".github/workflows/installer.yml") | .id' | grep -qx "$lauf"
+          gh api "repos/$GH_REPO/actions/artifacts/$artefakt/zip" > setup.zip
+          echo "$sha  setup.zip" | sha256sum --check
+          unzip -q setup.zip -d setup
+          mv "setup/$name.exe" Wechselrichter-Assistent-Setup.exe
+          sha256sum Wechselrichter-Assistent-Setup.exe | tee summe.txt
+          { cat freigabe/hinweise.md; echo; echo "SHA-256: \`$(cut -d' ' -f1 summe.txt)\`"; } > text.md
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "COMMIT=$commit" >> "$GITHUB_ENV"
+
+      - name: Veröffentlichen
+        run: |
+          set -euo pipefail
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "v$VERSION ist schon veröffentlicht, nichts zu tun."
+            exit 0
+          fi
+          gh release create "v$VERSION" Wechselrichter-Assistent-Setup.exe --target "$COMMIT" --latest \
+            --title "Wechselrichter-Assistent $VERSION" --notes-file text.md

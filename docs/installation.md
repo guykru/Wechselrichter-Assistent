@@ -4,7 +4,7 @@ Der Wechselrichter-Assistent läuft auf Windows 11 (64 Bit). Administratorrechte
 
 ## Installieren
 
-1. `Wechselrichter-Assistent-Setup-1.2.0.exe` doppelklicken.
+1. [Setup herunterladen](https://github.com/guykru/Wechselrichter-Assistent/releases/latest/download/Wechselrichter-Assistent-Setup.exe) und doppelklicken. Der Link führt immer zur neusten veröffentlichten Version, ein Konto braucht es nicht.
 2. Windows zeigt «Der Computer wurde durch Windows geschützt», denn die Datei ist nicht signiert. Auf «Weitere Informationen» klicken, dann auf «Trotzdem ausführen». Mach das nur, wenn du die Datei selbst aus der vereinbarten Quelle hast.
 3. Auf Wunsch «Symbol auf dem Desktop anlegen» ankreuzen, «Weiter», dann «Installieren».
 4. Danach steht die App im Startmenü unter «Wechselrichter-Assistent».
@@ -129,5 +129,7 @@ Am Schluss steht «Selbsttest bestanden».
 ## Installer bauen
 
 Jeder Push auf `etappe-1`, der den Code betrifft, baut und prüft den Installer im Lauf «Installer» auf GitHub. Von Hand geht es unter Windows mit PowerShell 7, dem .NET-SDK und Inno Setup 6: `installer/baue.ps1`.
+
+Zum Veröffentlichen eines geprüften Setups `freigabe/setup.json` ändern: Version, Commit, Nummer und SHA-256 des Artefakts aus dem Lauf «Installer». Der Lauf «Setup veröffentlichen» prüft die Angaben und legt genau diese Datei als Download ab.
 
 Kommt ein Paket dazu oder ändert sich eine Version, bricht der Bau ab, bis Version und Lizenz in `installer/lizenzen/verzeichnis.json` geprüft und eingetragen sind.
