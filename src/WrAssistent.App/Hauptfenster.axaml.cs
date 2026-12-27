@@ -98,6 +98,7 @@ public partial class Hauptfenster : Window
         if (DataContext is HauptModell haupt)
         {
             haupt.Dialoge ??= new Dateidialoge(this);
+            haupt.Schliesse ??= Close;
             haupt.StelleWiederHer = (datei, passwort, fehlendeFotos) =>
                 _ = StelleWiederHer(haupt, haupt.Dienste.Datenordner, haupt.Dienste.Uhr, datei, passwort, fehlendeFotos);
             haupt.PropertyChanged += (_, e) =>

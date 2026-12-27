@@ -52,10 +52,10 @@
           <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="6" AlignItems="Center">
             <StackPanel Flex.Basis="420" Flex.Grow="3">
               <TextBlock Classes="feld" Text="Internet" />
-              <TextBlock Classes="neben" Text="Die App schickt keine Kundendaten ins Internet." />
+              <TextBlock Classes="neben" Text="Die App schickt keine Kundendaten ins Internet. Nur wenn du unter «Update» auf einen Knopf drückst, verbindet sie sich mit GitHub und fragt nach einer neuen Version." />
             </StackPanel>
             <StackPanel Flex.Basis="220" Flex.Grow="1">
-              <TextBlock Classes="feld" Text="Keine Übertragung" />
+              <TextBlock Classes="feld" Text="Keine Kundendaten" />
             </StackPanel>
           </FlexPanel>
         </Border>

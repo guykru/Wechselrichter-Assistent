@@ -64,8 +64,16 @@ Name: "{autodesktop}\{#Name}"; Filename: "{app}\{#Exe}"; Tasks: desktopsymbol
 
 [Run]
 Filename: "{app}\{#Exe}"; Description: "{#Name} starten"; Flags: postinstall nowait skipifsilent
+; Hat die App das Setup selbst gestartet, öffnet es sie danach wieder.
+Filename: "{app}\{#Exe}"; Flags: nowait; Check: SollNeuStarten
 
 [Code]
+// Den Schalter setzt nur die App (GithubUpdates.cs). Ohne ihn bleibt ein stilles Setup still.
+function SollNeuStarten(): Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:NEUSTART|nein}') = 'ja');
+end;
+
 // Beim Deinstallieren schliesst Inno Setup nichts selbst. Der Name ist der aus Program.cs.
 function InitializeUninstall(): Boolean;
 begin

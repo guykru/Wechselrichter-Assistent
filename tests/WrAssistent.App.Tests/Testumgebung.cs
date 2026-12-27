@@ -7,6 +7,7 @@ using WrAssistent.App.AnsichtModelle;
 using WrAssistent.Daten;
 using WrAssistent.Deye;
 using WrAssistent.Kern;
+using WrAssistent.Update;
 
 namespace WrAssistent.App.Tests;
 
@@ -23,15 +24,16 @@ public sealed class Testumgebung : IDisposable
 
     /// <param name="mitEinrichtung">Falsch: nur Startseite und Eckdaten, wie in einer App ohne diese Reiter.</param>
     public Testumgebung(bool mitEinrichtung = true, TimeProvider? uhr = null, IPasswortTresor? tresor = null,
-        Geraetezugang? zugang = null, IFestplattenschutz? schutz = null)
+        Geraetezugang? zugang = null, IFestplattenschutz? schutz = null, Testupdates? updates = null)
     {
+        Updates = updates ?? new Testupdates();
         _uhr = uhr;
         // Nie der echte Tresor von Windows, sonst hinge ein Test am anderen.
         _tresor = tresor ?? new Testtresor();
         // Auch nicht der echte Zustand der Festplatte, auf der die Tests laufen.
         _schutz = schutz ?? new Testschutz(Plattenschutz.Geschuetzt);
         Register = mitEinrichtung
-            ? Registrierung.Standard(zugang)
+            ? Registrierung.Standard(zugang, Updates)
             : new Ansichtsregister()
                 .Bereich<StartModell, StartAnsicht>(BereichId.Anlagen, "Kunden", 10, h => new StartModell(h))
                 .Seite<KundeModell, KundeAnsicht>()
@@ -41,6 +43,11 @@ public sealed class Testumgebung : IDisposable
     }
 
     public Ansichtsregister Register { get; }
+
+    public Testupdates Updates { get; }
+
+    /// <summary>Den Bereich «Update» hat nur die normale App.</summary>
+    public bool HatUpdate => Haupt.Bereiche.Any(b => b.Id == BereichId.Update);
 
     public string Ordner => _ordner;
 
@@ -150,6 +157,53 @@ public sealed class Testumgebung : IDisposable
 public sealed class Testschutz(Plattenschutz schutz) : IFestplattenschutz
 {
     public Plattenschutz Lies(string ordner) => schutz;
+}
+
+// Nie das echte Netz und nie ein echtes Setup.
+public sealed class Testupdates : IUpdates
+{
+    public static readonly Updateangebot Neu = new(new Version(9, 8, 7), new Uri("https://github.com/x"), "", 38_118_821);
+
+    public Func<Task<Updateangebot?>> Antwort { get; set; } = () => Task.FromResult<Updateangebot?>(Neu);
+
+    public Func<IProgress<double>, CancellationToken, Task> Laden { get; set; } = (_, _) => Task.CompletedTask;
+
+    public bool KannInstallieren { get; set; } = true;
+
+    public Exception? Startfehler { get; set; }
+
+    public int Gesucht { get; private set; }
+
+    public int Gestartet { get; private set; }
+
+    public int Freigegeben { get; private set; }
+
+    public Task<Updateangebot?> Suche(CancellationToken ende)
+    {
+        Gesucht++;
+        return Antwort();
+    }
+
+    public async Task<Updatedatei> Lade(Updateangebot angebot, IProgress<double> fortschritt, CancellationToken ende)
+    {
+        await Laden(fortschritt, ende);
+        return new Updatedatei("setup.exe", new Freigabe(() => Freigegeben++));
+    }
+
+    public void Starte(Updatedatei datei)
+    {
+        if (Startfehler is { } e)
+        {
+            throw e;
+        }
+
+        Gestartet++;
+    }
+
+    private sealed class Freigabe(Action melde) : IDisposable
+    {
+        public void Dispose() => melde();
+    }
 }
 
 public static class Suche

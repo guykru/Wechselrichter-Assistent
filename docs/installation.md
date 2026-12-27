@@ -1,6 +1,6 @@
 # Installation
 
-Der Wechselrichter-Assistent läuft auf Windows 11 (64 Bit), dazu gibt es eine Version [für den Mac](#auf-dem-mac). Administratorrechte und Internet braucht es nicht, die Laufzeit von .NET ist dabei.
+Der Wechselrichter-Assistent läuft auf Windows 11 (64 Bit), dazu gibt es eine Version [für den Mac](#auf-dem-mac). Administratorrechte braucht es nicht, Internet nur für Updates, die Laufzeit von .NET ist dabei.
 
 ## Installieren
 
@@ -86,7 +86,13 @@ Steht in der Einrichtung «Menüname noch nicht am Gerät bestätigt», vergleic
 
 ## Update
 
-Den neuen Installer starten, gleich wie beim ersten Mal. Vorher nichts deinstallieren. Anlagen, Fotos und Einstellungen bleiben.
+1. In der Kopfzeile «Update» öffnen und «Nach Update suchen» drücken. Dafür braucht der Laptop Internet.
+2. Gibt es eine neue Version, «Herunterladen und installieren» drücken und auf der Seite bleiben.
+3. Die App schliesst sich, wird ersetzt und öffnet sich wieder. Anlagen, Fotos und Einstellungen bleiben.
+
+Von selbst sucht die App nie. Sie fragt GitHub nur nach der neusten Version und schickt nichts über Kunden, Anlagen oder Geräte.
+
+Fehlt «Update» in der Kopfzeile oder klappt es nicht, geht es von Hand: das neue Setup herunterladen und starten, gleich wie beim ersten Mal. Vorher nichts deinstallieren.
 
 Ab der Version mit Kunden stehen die bisherigen Anlagen auf der Startseite unter «Noch ohne Kunde». Mit «Kunde zuordnen» gibst du jeder ihren Kunden, das eilt nicht. Bevor die App die Daten umstellt, legt sie im Datenordner unter `vor-umstellung` eine Kopie der Datenbank an. Diese Kopie ist nicht mit einem Passwort geschützt. Läuft alles, löschst du sie unter «Datenschutz».
 

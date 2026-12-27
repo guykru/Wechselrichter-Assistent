@@ -1,6 +1,7 @@
 using WrAssistent.App.Ansichten;
 using WrAssistent.App.AnsichtModelle;
 using WrAssistent.Daten;
+using WrAssistent.Update;
 
 namespace WrAssistent.App;
 
@@ -10,7 +11,7 @@ namespace WrAssistent.App;
 /// </summary>
 public static partial class Registrierung
 {
-    public static Ansichtsregister Standard(Geraetezugang? zugang = null)
+    public static Ansichtsregister Standard(Geraetezugang? zugang = null, IUpdates? updates = null)
     {
         zugang ??= new Geraetezugang();
         var register = new Ansichtsregister()
@@ -32,6 +33,12 @@ public static partial class Registrierung
             .Reiter<GeraeteinfoModell, GeraeteinfoAnsicht>(ReiterId.Geraeteinfo, "Geräteinfo", 55,
                 (h, a) => new GeraeteinfoModell(h, a, zugang))
             .Reiter<LiveModell, LiveAnsicht>(ReiterId.Live, "Live", 60, (h, a) => new LiveModell(h, a, zugang));
+        // Auf GitHub liegt nur die normale App. Die Testversion darf sich nicht durch sie ersetzen.
+#if !SCHREIBTEST
+        updates ??= new GithubUpdates(Anwendung.Version);
+        register.Bereich<UpdateModell, UpdateAnsicht>(BereichId.Update, "Update", 40, h => new UpdateModell(h, updates));
+#endif
+
         MeldeSchreibenAn(register, zugang);
         return register;
     }

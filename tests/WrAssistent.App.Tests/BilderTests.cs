@@ -8,6 +8,7 @@ using SkiaSharp;
 using WrAssistent.App.AnsichtModelle;
 using WrAssistent.Daten;
 using WrAssistent.Kern;
+using WrAssistent.Update;
 
 namespace WrAssistent.App.Tests;
 
@@ -28,6 +29,7 @@ public sealed class BilderTests
                      "backup-leer", "backup-gesichert", "backup-fehler", "backup-passwort", "backup-rueckfrage",
                      "kunden", "kunden-zuordnen", "kunden-nichts", "kunde", "kunde-bearbeiten", "kunde-neu", "neue-anlage", "neue-anlage-leer",
                      "datenschutz", "datenschutz-aus", "datenschutz-unklar",
+                     "update", "update-da", "update-laedt", "update-fehler",
                  })
         {
             faelle.Add(name, 1360, 900);
@@ -127,6 +129,37 @@ public sealed class BilderTests
                 {
                     n.Kunde = n.Kunden.Single(x => x.Id is null);
                     n.AnlegenCommand.Execute(null);
+                }
+
+                break;
+            case "update" or "update-da" or "update-laedt" or "update-fehler":
+                // Die Testversion hat den Bereich nicht.
+                if (!t.HatUpdate)
+                {
+                    break;
+                }
+
+                t.Updates.Laden = (f, ende) =>
+                {
+                    f.Report(0.4);
+                    return Task.Delay(Timeout.Infinite, ende);
+                };
+                if (name == "update-fehler")
+                {
+                    t.Updates.Antwort = () => Task.FromException<Updateangebot?>(new UpdateFehler(
+                        "Keine Verbindung zu GitHub. Prüfe, ob der Laptop im Internet ist, und versuche es nochmals."));
+                }
+
+                t.Haupt.OeffneBereich(BereichId.Update);
+                var update = (UpdateModell)t.Haupt.Inhalt!;
+                if (name != "update")
+                {
+                    update.SucheCommand.Execute(null);
+                }
+
+                if (name == "update-laedt")
+                {
+                    update.InstalliereCommand.Execute(null);
                 }
 
                 break;
