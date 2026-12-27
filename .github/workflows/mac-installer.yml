@@ -6,6 +6,7 @@ on:
     branches: [etappe-1, claude/project-thread-fwrbry]
     paths:
       - src/**
+      - tests/**
       - installer/**
       - Directory.*
       - global.json
