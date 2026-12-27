@@ -10,9 +10,13 @@ public static class Pdfziel
     public const string Woanders = "woanders";
 
     /// <returns>Null heisst abgebrochen.</returns>
-    public static async Task<string?> Bestimme(HauptModell haupt, string titel, ProtokollDaten daten, bool woanders)
+    public static Task<string?> Bestimme(HauptModell haupt, string titel, ProtokollDaten daten, bool woanders) =>
+        Bestimme(haupt, titel, ProtokollErsteller.Dateiname(daten), woanders);
+
+    /// <param name="name">Der Dateiname, den das PDF bekommen soll.</param>
+    /// <returns>Null heisst abgebrochen.</returns>
+    public static async Task<string?> Bestimme(HauptModell haupt, string titel, string name, bool woanders)
     {
-        var name = ProtokollErsteller.Dateiname(daten);
         if (!woanders && haupt.PdfOrdner is { } ordner)
         {
             // Ein Netzlaufwerk, das fehlt, antwortet erst nach Sekunden.

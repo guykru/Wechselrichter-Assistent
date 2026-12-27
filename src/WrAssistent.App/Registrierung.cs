@@ -39,6 +39,8 @@ public static partial class Registrierung
                 (h, a) => new AuslesenModell(h, a, Zugang(h, a)))
             .Reiter<GeraeteinfoModell, GeraeteinfoAnsicht>(ReiterId.Geraeteinfo, "Geräteinfo", 55,
                 (h, a) => new GeraeteinfoModell(h, a, Zugang(h, a)))
+            .Reiter<KontrolleModell, KontrolleAnsicht>(ReiterId.Kontrolle, "Kontrolle", 58,
+                (h, a) => new KontrolleModell(h, a, Zugang(h, a)))
             .Reiter<LiveModell, LiveAnsicht>(ReiterId.Live, "Live", 60,
                 (h, a) => new LiveModell(h, a, Zugang(h, a)));
         // Auf GitHub liegt nur die normale App. Die Testversion darf sich nicht durch sie ersetzen.

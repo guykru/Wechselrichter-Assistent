@@ -19,6 +19,8 @@ public sealed class Dienste(Datenbank db, IHerstellerModul modul, TimeProvider? 
 
     public ErinnerungSpeicher Erinnerungen { get; } = new(db);
 
+    public KontrollSpeicher Kontrollen { get; } = new(db);
+
     public Aenderungsbuch Aenderungen { get; } = new(db);
 
     public FotoSpeicher Fotos { get; } = new(db, uhr);
