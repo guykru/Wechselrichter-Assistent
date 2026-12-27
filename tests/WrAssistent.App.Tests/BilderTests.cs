@@ -22,7 +22,7 @@ public sealed class BilderTests
                      "start", "leer", "anlage", "anlage-offen", "anlage-warnung", "anlage-gemerkt", "neu", "neu-gewaehlt", "hochvolt", "unbekannt",
                      "loeschen", "startfehler", "startfehler-rueckfrage", "start-nochmals", "einrichtung-gelesen", "protokoll-offen", "fokus-knopf", "fokus-feld",
                      "einrichtung", "einrichtung-offen", "einrichtung-vorschlag", "pruefung-gemerkt", "einrichtung-abweichung", "einrichtung-sicherheit",
-                     "einrichtung-erledigt", "einrichtung-nachpruefen", "einrichtung-nachpruefen-offen",
+                     "einrichtung-erledigt", "einrichtung-erinnern", "einrichtung-gemerkt", "einrichtung-nachpruefen", "einrichtung-nachpruefen-offen",
                      "einrichtung-hochvolt", "protokoll", "protokoll-fertig", "protokoll-nachpruefen",
                      "pruefung", "pruefung-leer", "pruefung-ordnung", "pruefung-nochmals",
                      "backup-leer", "backup-gesichert", "backup-fehler", "backup-passwort", "backup-rueckfrage",
@@ -227,6 +227,18 @@ public sealed class BilderTests
                 return mitFokus;
             case "einrichtung":
                 Einrichtung(t, erledigt: 5);
+                break;
+            case "einrichtung-erinnern" or "einrichtung-gemerkt":
+                var hochvolt = t.Lege(new("hv-30", "hv-5", 8, 28000, 0.92m, false, false), "Werkstatt Muster", ort: "Uster",
+                    erledigt: 11, kunde: t.LegeKunde("Muster Holzbau AG", "Industriestrasse 0, 8610 Uster"));
+                t.StarteNeu();
+                t.Haupt.OeffneAnlage(hochvolt.Id, ReiterId.Einrichtung);
+                if (name == "einrichtung-gemerkt")
+                {
+                    ((EinrichtungModell)t.Haupt.Inhalt!).ErinnereCommand.Execute(null);
+                    t.Haupt.OeffneAnlage(hochvolt.Id, ReiterId.Einrichtung);
+                }
+
                 break;
             case "einrichtung-offen":
                 var offen = Einrichtung(t, Testumgebung.Zwoelf with { ModellId = "lv-15" }, erledigt: 1);

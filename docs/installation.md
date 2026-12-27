@@ -65,6 +65,12 @@ Ist das Gerät verbunden, zeigt der Reiter «Geräteinfo» Firmware, Zustand, Me
 
 Auf der Seite eines Kunden notierst du, woran du ab einem Tag wieder denken willst, etwa eine Kontrolle. Ist der Tag da, steht die Erinnerung auf der Startseite unter «Fällig». Die App meldet sich nur, wenn sie offen ist.
 
+In der Einrichtung stellt «Später, und ab morgen daran erinnern» einen Schritt zurück und legt die Erinnerung gleich an. Das geht, wenn die Anlage einen Kunden hat.
+
+## Menünamen bestätigen
+
+Steht in der Einrichtung «Menüname noch nicht am Gerät bestätigt», vergleiche Menü und Felder mit dem Display. Stimmt alles, klicke auf «Stimmt so am Display». Das gilt für alle Anlagen mit diesem Modell und lässt sich mit «Stimmt nicht mehr» zurücknehmen.
+
 ## Update
 
 Den neuen Installer starten, gleich wie beim ersten Mal. Vorher nichts deinstallieren. Anlagen, Fotos und Einstellungen bleiben.

@@ -39,8 +39,19 @@
           <StackPanel Spacing="4">
             <TextBlock Classes="neben auf-nacht" Text="Am Display öffnen" />
             <TextBlock Name="Menue" Classes="titel-abschnitt" Text="{Binding Menue}" />
-            <TextBlock Classes="neben klein auf-nacht" Text="Menüname noch nicht am Gerät bestätigt"
-                       IsVisible="{Binding MenueOffen}" />
+            <WrapPanel ItemSpacing="14" LineSpacing="2">
+              <TextBlock Classes="neben klein auf-nacht" VerticalAlignment="Center" Text="Menüname noch nicht am Gerät bestätigt"
+                         IsVisible="{Binding MenueOffen}" />
+              <Button Name="MenueStimmt" Classes="link auf-nacht" Content="Stimmt so am Display" IsVisible="{Binding MenueOffen}"
+                      Command="{Binding $parent[UserControl].((m:EinrichtungModell)DataContext).MenueBestaetigeCommand}"
+                      AutomationProperties.Name="Menü und Felder heissen am Display so wie hier" />
+              <TextBlock Classes="neben klein auf-nacht" VerticalAlignment="Center" Text="{Binding MenueBestaetigt}"
+                         IsVisible="{Binding MenueBestaetigt, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <Button Name="MenueStimmtNicht" Classes="link auf-nacht" Content="Stimmt nicht mehr"
+                      IsVisible="{Binding MenueBestaetigt, Converter={x:Static ObjectConverters.IsNotNull}}"
+                      Command="{Binding $parent[UserControl].((m:EinrichtungModell)DataContext).MenueZuruecknehmenCommand}"
+                      AutomationProperties.Name="Bestätigung der Menünamen zurücknehmen" />
+            </WrapPanel>
           </StackPanel>
 
           <ItemsControl Name="Felder" Grid.Row="1" ItemsSource="{Binding Felder}">
@@ -188,6 +199,12 @@
             <Button Name="Spaeter" Grid.Column="1" Classes="sekundaer" HorizontalAlignment="Stretch" Content="Später"
                     Command="{Binding $parent[UserControl].((m:EinrichtungModell)DataContext).SpaeterCommand}" />
           </Grid>
+          <Button Name="Erinnern" Classes="link" HorizontalAlignment="Right" Content="Später, und ab morgen daran erinnern"
+                  Command="{Binding $parent[UserControl].((m:EinrichtungModell)DataContext).ErinnereCommand}"
+                  IsVisible="{Binding $parent[UserControl].((m:EinrichtungModell)DataContext).KannErinnern}" />
+          <TextBlock Name="Gemerkt" Classes="neben klein" HorizontalAlignment="Right" TextWrapping="Wrap"
+                     Text="Für diesen Schritt steht beim Kunden eine Erinnerung."
+                     IsVisible="{Binding $parent[UserControl].((m:EinrichtungModell)DataContext).IstGemerkt}" />
         </StackPanel>
       </Grid>
     </FlexPanel>
