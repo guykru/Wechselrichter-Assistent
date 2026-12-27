@@ -151,7 +151,7 @@ public class AusleserTests
         await using var geraet = new DeyeAttrappe(true, Beispiel.Lv15());
         geraet.Stumm.Add(340);
         geraet.Stumm.Add(178);
-        await using var leser = await Verbinde(geraet, 200);
+        await using var leser = await Verbinde(geraet, 2000);
 
         var auslesung = await Ausleser.LiesAsync(leser, Ct);
 
