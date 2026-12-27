@@ -1,6 +1,6 @@
 # Installation
 
-Der Wechselrichter-Assistent läuft auf Windows 11 (64 Bit). Administratorrechte braucht es nicht, Internet nur für Updates und den Bereich «Cloud», die Laufzeit von .NET ist dabei.
+Der Wechselrichter-Assistent läuft auf Windows 11 (64 Bit), dazu gibt es eine Version [für den Mac](#auf-dem-mac). Administratorrechte braucht es nicht, Internet nur für Updates und den Bereich «Cloud», die Laufzeit von .NET ist dabei.
 
 ## Installieren
 
@@ -19,6 +19,21 @@ Fehlt «Trotzdem ausführen», verbietet eine Richtlinie des Rechners unsigniert
 | Lizenzen Dritter | im Programmordner unter `Lizenzen` |
 
 Einen Pfad mit `%LOCALAPPDATA%` öffnest du, indem du ihn in die Adresszeile des Explorers einfügst. Jedes Windows-Konto hat eigene Anlagen.
+
+## Auf dem Mac
+
+Für den Mac gibt es ein DMG, für Apple-Prozessoren (M1 oder neuer) ab macOS 14. Es liegt ab Version 1.9.0 bei den [Downloads](https://github.com/guykru/Wechselrichter-Assistent/releases/latest) neben dem Setup. Hauptversion bleibt Windows. Das Setup für Windows läuft auf dem Mac nicht.
+
+1. Das DMG öffnen und «Wechselrichter-Assistent» auf «Programme» ziehen.
+2. Die App starten. macOS lehnt den ersten Start ab, denn sie hat kein Zertifikat von Apple. Auf «Fertig» klicken.
+3. In den Systemeinstellungen unter «Datenschutz & Sicherheit» nach unten scrollen, beim Wechselrichter-Assistenten auf «Dennoch öffnen» klicken und bestätigen. Mach das nur, wenn du die Datei selbst aus der vereinbarten Quelle hast.
+4. Fragt macOS nach dem lokalen Netzwerk, erlauben. Sonst findet die App keinen Wechselrichter.
+
+Kunden, Anlagen und Fotos liegen in `~/Library/Application Support/Wechselrichter-Assistent`, das Backup-Passwort und die Anmeldung bei «Cloud» im Schlüsselbund. Unter «Datenschutz» prüft die App FileVault statt der Geräteverschlüsselung.
+
+Ab Version 1.9.0 geht ein Update in der App unter «Update», wie unter Windows. Die App muss dafür im Ordner «Programme» liegen. Von Hand: die App beenden und die neue Version aus dem DMG auf «Programme» ziehen, «Ersetzen», danach Schritt 2 und 3 nochmals.
+
+Nach einem Update fragt macOS nach dem Schlüsselbund, je einmal für das Backup-Passwort und die Anmeldung bei «Cloud»: Mac-Passwort eingeben und «Immer erlauben». Lehnst du ab, verlangt die App die Angabe neu.
 
 ## Erster Start
 
@@ -157,6 +172,8 @@ Am Schluss steht «Selbsttest bestanden».
 
 Jeder Push auf `etappe-1`, der den Code betrifft, baut und prüft den Installer im Lauf «Installer» auf GitHub. Von Hand geht es unter Windows mit PowerShell 7, dem .NET-SDK und Inno Setup 6: `installer/baue.ps1`.
 
-Zum Veröffentlichen eines geprüften Setups `freigabe/setup.json` ändern: Version, Commit, Nummer und SHA-256 des Artefakts aus dem Lauf «Installer». Der Lauf «Setup veröffentlichen» prüft die Angaben und legt genau diese Datei als Download ab.
+Das DMG für den Mac baut und prüft der Lauf «Mac-Installer», von Hand auf einem Mac mit `installer/mac/baue.sh`.
+
+Zum Veröffentlichen eines geprüften Setups `freigabe/setup.json` ändern: Version, Commit, Nummer und SHA-256 des Artefakts aus dem Lauf «Installer». Der Lauf «Setup veröffentlichen» prüft die Angaben und legt genau diese Datei als Download ab. Für das DMG kommt ein Abschnitt `"mac": { "artefakt": …, "sha256": "…" }` dazu, mit dem Artefakt aus dem Lauf «Mac-Installer» zum selben Commit. Er darf auch später folgen.
 
 Kommt ein Paket dazu oder ändert sich eine Version, bricht der Bau ab, bis Version und Lizenz in `installer/lizenzen/verzeichnis.json` geprüft und eingetragen sind.

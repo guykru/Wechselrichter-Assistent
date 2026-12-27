@@ -18,8 +18,12 @@ public sealed class GithubUpdatesTests : IDisposable
 
     public void Dispose() => Directory.Delete(Path.GetDirectoryName(_ordner)!, recursive: true);
 
-    private GithubUpdates Baue(string installiert = "1.2.0") =>
-        new(Version.Parse(installiert), _netz, _ordner, _gestartet.Add);
+    private GithubUpdates Baue(string installiert = "1.2.0", string datei = Updateweg.Setup) =>
+        new(Version.Parse(installiert), _netz, _ordner, new Updateweg(datei, true, pfad =>
+        {
+            _gestartet.Add(pfad);
+            return Task.CompletedTask;
+        }, "Abgelehnt"));
 
     private static string Antwort(string tag = "v1.3.0", string name = "Wechselrichter-Assistent-Setup.exe",
         string adresse = Setup, string? digest = null, long? bytes = null, bool entwurf = false, bool vorab = false) =>
@@ -82,7 +86,6 @@ public sealed class GithubUpdatesTests : IDisposable
         Antwort(tag: "v1.3"),
         Antwort(entwurf: true),
         Antwort(vorab: true),
-        Antwort(name: "Wechselrichter-Assistent-Schreibtest-Setup.exe"),
         Antwort(digest: ""),
         Antwort(digest: "sha256:123"),
         Antwort(digest: "md5:0123456789abcdef0123456789abcdef"),
@@ -98,6 +101,38 @@ public sealed class GithubUpdatesTests : IDisposable
     {
         _netz.Text = antwort;
         await Assert.ThrowsAsync<UpdateFehler>(() => Baue().Suche(CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("Wechselrichter-Assistent-Schreibtest-Setup.exe")]
+    [InlineData(Updateweg.Dmg)]
+    public async Task Fehlt_die_Datei_fuer_dieses_System_sagt_die_App_das(string name)
+    {
+        _netz.Text = Antwort(name: name);
+        var fehler = await Assert.ThrowsAsync<UpdateFehler>(() => Baue().Suche(CancellationToken.None));
+        Assert.Contains("1.3.0", fehler.Message);
+        Assert.Contains("noch nicht für dieses System", fehler.Message);
+        Assert.Null(await Baue("1.3.0").Suche(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Der_Mac_nimmt_aus_demselben_Release_das_DMG()
+    {
+        _netz.Text = Antwort().Replace("\"assets\":[", "\"assets\":["
+            + JsonSerializer.Serialize(new
+            {
+                name = Updateweg.Dmg,
+                size = 7,
+                digest = "sha256:" + new string('a', 64),
+                browser_download_url = Setup.Replace("Setup.exe", "Mac.dmg"),
+            }) + ",");
+
+        var mac = await Baue(datei: Updateweg.Dmg).Suche(CancellationToken.None);
+        var windows = await Baue().Suche(CancellationToken.None);
+
+        Assert.EndsWith("/Wechselrichter-Assistent-Mac.dmg", mac!.Adresse.ToString());
+        Assert.Equal((7, new string('a', 64)), (mac.Bytes, mac.Sha256));
+        Assert.EndsWith("/Wechselrichter-Assistent-Setup.exe", windows!.Adresse.ToString());
     }
 
     [Theory]
@@ -134,7 +169,7 @@ public sealed class GithubUpdatesTests : IDisposable
         Assert.Equal(anteile.Order(), anteile);
         Assert.Empty(_gestartet);
 
-        Baue().Starte(datei);
+        await Baue().Starte(datei);
         Assert.Equal([datei.Pfad], _gestartet);
     }
 
@@ -204,9 +239,10 @@ public sealed class GithubUpdatesTests : IDisposable
         var angebot = await Finde();
         _netz.Daten = Inhalt;
         var updates = new GithubUpdates(new Version(1, 2, 0), _netz, _ordner,
-            _ => throw new System.ComponentModel.Win32Exception(4551));
+            new Updateweg(Updateweg.Setup, true, _ => throw new System.ComponentModel.Win32Exception(4551), "Abgelehnt"));
         using var datei = await updates.Lade(angebot, new Sofort(_ => { }), CancellationToken.None);
-        Assert.Throws<UpdateFehler>(() => updates.Starte(datei));
+        var fehler = await Assert.ThrowsAsync<UpdateFehler>(() => updates.Starte(datei));
+        Assert.StartsWith("Abgelehnt: ", fehler.Message);
     }
 
     private static async Task<byte[]> LiesGesperrt(string pfad)

@@ -458,7 +458,7 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
         }
         catch (Exception e) when (e is SocketException or NetworkInformationException)
         {
-            ZeigeHilfe(new Hilfe("Windows erlaubt gerade keinen Zugriff auf das Netz.",
+            ZeigeHilfe(new Hilfe(Systemtexte.Hier.KeinNetz,
                 [new Tipp("Prüfen, ob der Laptop mit dem Netz verbunden ist, und nochmals suchen.")]));
         }
         finally

@@ -23,11 +23,16 @@ var fehler = new List<string>();
 var liste = new StringBuilder();
 var texte = new List<string>();
 
-var bekannt = verzeichnis["pakete"]!.AsArray().ToDictionary(p => (string)p!["name"]!, p => p!);
 var ausgeliefert = Lies(Path.Combine(ordner, "WrAssistent.App.deps.json"))["libraries"]!.AsObject()
     .Where(b => (string)b.Value!["type"]! != "project")
     .Select(b => b.Key.Split('/'))
     .ToList();
+
+// «nur» nennt Pakete, die bloss für Windows (win) oder den Mac (osx) dabei sind.
+var system = ausgeliefert.Any(t => t[0].Contains(".Runtime.osx-", StringComparison.Ordinal)) ? "osx" : "win";
+var bekannt = verzeichnis["pakete"]!.AsArray()
+    .Where(p => p!["nur"] is not { } nur || (string)nur! == system)
+    .ToDictionary(p => (string)p!["name"]!, p => p!);
 
 foreach (var teile in ausgeliefert)
 {
@@ -99,7 +104,7 @@ using (var datei = new StreamWriter(ziel, append: false, new UTF8Encoding(true))
     datei.WriteLine("Wechselrichter-Assistent: Lizenzen Dritter");
     datei.WriteLine();
     datei.WriteLine("Die App enthält die folgenden Pakete und Schriften. Die Zahlen in Klammern nennen die Texte weiter unten.");
-    datei.WriteLine("SQLite selbst (e_sqlite3.dll) ist gemeinfrei.");
+    datei.WriteLine("SQLite selbst (e_sqlite3) ist gemeinfrei.");
     datei.WriteLine();
     datei.Write(liste.ToString().ReplaceLineEndings("\r\n"));
     for (var i = 0; i < texte.Count; i++)

@@ -564,6 +564,39 @@ public sealed class SicherungTests : IDisposable
     public void Zehn_Zeichen_genuegen() => Assert.True(_sicherung.Erstelle(_ziel, "1234567890").Erfolg);
 
     [Fact]
+    public void Passwort_bleibt_im_Schluesselbund()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            Assert.Skip("Den Schlüsselbund gibt es nur auf dem Mac.");
+            return;
+        }
+
+        var bund = new Schluesselbund(_db);
+        var cloud = new Schluesselbund(_db, "Cloud");
+        try
+        {
+            Assert.Null(bund.Lies());
+            cloud.Merke("Anmeldung");
+
+            bund.Merke("ein anderes, älteres");
+            bund.Merke(Passwort);
+
+            Assert.Equal(Passwort, new Schluesselbund(_db).Lies());
+            Assert.Equal("Anmeldung", cloud.Lies());
+            Assert.Equal("Anmeldung", new Schluesselbund(_db, "Cloud").Lies());
+        }
+        finally
+        {
+            bund.Entferne();
+            cloud.Entferne();
+        }
+
+        Assert.Null(bund.Lies());
+        Assert.Null(cloud.Lies());
+    }
+
+    [Fact]
     public void Passwort_bleibt_im_Tresor()
     {
         if (!OperatingSystem.IsWindows())

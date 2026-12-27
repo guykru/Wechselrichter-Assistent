@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Data.Sqlite;
 
 namespace WrAssistent.Daten.Tests;
@@ -18,6 +19,15 @@ public sealed class Testordner : IDisposable
     // Liest auch Dateien, die SQLite gerade offen hält.
     public static byte[] Lies(string pfad)
     {
+        // Auf dem Mac stossen sich die Sperren von .NET und SQLite. Das Programm cp sperrt nichts.
+        if (OperatingSystem.IsMacOS())
+        {
+            var abbild = $"{pfad}.{Guid.NewGuid():N}";
+            using var kopierer = Process.Start("/bin/cp", [pfad, abbild]);
+            kopierer.WaitForExit();
+            return File.ReadAllBytes(abbild);
+        }
+
         using var strom = new FileStream(pfad, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         var kopie = new MemoryStream();
         strom.CopyTo(kopie);

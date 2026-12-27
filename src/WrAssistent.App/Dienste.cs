@@ -42,7 +42,8 @@ public sealed class Dienste(Datenbank db, IHerstellerModul modul, TimeProvider? 
 
     public CloudSpeicher CloudAnlagen { get; } = new(db);
 
-    public IFestplattenschutz Schutz { get; } = schutz ?? new Festplattenschutz();
+    public IFestplattenschutz Schutz { get; } = schutz
+        ?? (OperatingSystem.IsMacOS() ? new FileVault() : new Festplattenschutz());
 
     public TimeProvider Uhr { get; } = uhr ?? TimeProvider.System;
 

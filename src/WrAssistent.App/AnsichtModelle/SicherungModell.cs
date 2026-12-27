@@ -241,8 +241,8 @@ public sealed partial class SicherungModell : Wiederherstellungsablauf, IUngespe
     {
         try
         {
-            return !string.IsNullOrWhiteSpace(ordner) && string.Equals(Path.GetPathRoot(Path.GetFullPath(ordner)),
-                    Path.GetPathRoot(_haupt.Dienste.Datenordner), StringComparison.OrdinalIgnoreCase)
+            return !string.IsNullOrWhiteSpace(ordner) && string.Equals(Laufwerk(ordner),
+                    Laufwerk(_haupt.Dienste.Datenordner), StringComparison.OrdinalIgnoreCase)
                 ? "Dieser Ordner liegt auf demselben Laufwerk wie die Daten. Geht der Laptop kaputt oder verloren, ist " +
                   "auch das Backup weg. Ausnahme: OneDrive kopiert den Ordner in die Cloud."
                 : null;
@@ -251,6 +251,13 @@ public sealed partial class SicherungModell : Wiederherstellungsablauf, IUngespe
         {
             return null;
         }
+    }
+
+    // Auf dem Mac beginnt jeder Pfad mit «/». Ein USB-Stick oder NAS steckt dort unter «/Volumes».
+    internal static string? Laufwerk(string ordner)
+    {
+        var voll = Path.GetFullPath(ordner);
+        return voll.Split('/') is ["", "Volumes", { Length: > 0 } name, ..] ? $"/Volumes/{name}" : Path.GetPathRoot(voll);
     }
 
     // Frühere Stände

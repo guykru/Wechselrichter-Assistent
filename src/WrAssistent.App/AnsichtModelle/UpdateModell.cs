@@ -10,7 +10,7 @@ public sealed partial class UpdateModell(HauptModell haupt, IUpdates updates) : 
 {
     private enum Stand { Ruhe, Sucht, Aktuell, Gefunden, Laedt, Startet }
 
-    // Wer die Seite verlässt, bricht ab. Danach startet kein Setup mehr.
+    // Wer die Seite verlässt, bricht ab. Danach startet kein Update mehr.
     private readonly CancellationTokenSource _ende = new();
     private Updateangebot? _angebot;
 
@@ -32,7 +32,7 @@ public sealed partial class UpdateModell(HauptModell haupt, IUpdates updates) : 
         Stand.Aktuell => "Die App ist aktuell",
         Stand.Gefunden => $"Version {_angebot!.Version} ist da",
         Stand.Laedt => $"Version {_angebot!.Version} wird geladen …",
-        Stand.Startet => "Das Setup startet …",
+        Stand.Startet => "Das Update wird installiert …",
         _ => "Neue Version suchen",
     };
 
@@ -48,6 +48,13 @@ public sealed partial class UpdateModell(HauptModell haupt, IUpdates updates) : 
     };
 
     public bool KannSuchen => Lage is Stand.Ruhe or Stand.Aktuell;
+
+    /// <summary>Ob sich die App hier selbst ersetzen kann. Direkt aus dem DMG gestartet nennt sie nur die neue Version.</summary>
+    public bool LaedtUpdate => updates.KannInstallieren;
+
+    public string Uebertragung => "Die App fragt GitHub nur nach der neusten Version"
+        + (LaedtUpdate ? " und lädt sie, wenn du es willst" : "")
+        + ". Von selbst sucht sie nie. Kunden, Anlagen und Gerätewerte bleiben auf diesem Laptop.";
 
     public bool KannInstallieren => Lage == Stand.Gefunden && updates.KannInstallieren;
 
@@ -71,10 +78,10 @@ public sealed partial class UpdateModell(HauptModell haupt, IUpdates updates) : 
         using var datei = await updates.Lade(_angebot!, new Progress<double>(f => Fortschritt = f), _ende.Token);
         _ende.Token.ThrowIfCancellationRequested();
         Lage = Stand.Startet;
-        // Das Setup beendet die App. Ein halbes Backup soll es dabei nicht geben.
+        // Gleich schliesst sich die App. Ein halbes Backup soll es dabei nicht geben.
         await haupt.Backup.WarteAuf();
         _ende.Token.ThrowIfCancellationRequested();
-        updates.Starte(datei);
+        await updates.Starte(datei);
         haupt.Schliesse?.Invoke();
     });
 

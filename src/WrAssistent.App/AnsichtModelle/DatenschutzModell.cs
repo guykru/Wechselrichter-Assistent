@@ -9,8 +9,7 @@ namespace WrAssistent.App.AnsichtModelle;
 /// <summary>Der Bereich «Datenschutz»: was die Kundendaten schützt und wo es unverschlüsselte Kopien gibt.</summary>
 public sealed partial class DatenschutzModell : ObservableObject, IDisposable
 {
-    // Führt direkt zur Seite «Geräteverschlüsselung». Kennt Windows sie nicht, öffnet es die Einstellungen.
-    private static readonly Uri Einstellungsseite = new("ms-settings:deviceencryption");
+    private static readonly Systemtexte Texte = Systemtexte.Hier;
 
     private readonly HauptModell _haupt;
     private readonly Altkopien _altkopien;
@@ -21,7 +20,7 @@ public sealed partial class DatenschutzModell : ObservableObject, IDisposable
         _altkopien = new Altkopien(haupt.Dienste.Datenordner);
         LiesKopien();
         Schutz.PropertyChanged += BeiAenderung;
-        // Vielleicht kommt der Installateur gerade aus den Windows-Einstellungen zurück.
+        // Vielleicht kommt der Installateur gerade aus den Einstellungen des Systems zurück.
         _ = Schutz.Pruefe();
     }
 
@@ -42,22 +41,20 @@ public sealed partial class DatenschutzModell : ObservableObject, IDisposable
         Plattenschutz.Geschuetzt => "Kundendaten sind geschützt",
         Plattenschutz.NichtVerschluesselt => "Die Festplatte ist nicht verschlüsselt",
         Plattenschutz.Ausgesetzt => "Der Schutz der Festplatte ist nicht aktiv",
-        Plattenschutz.WirdVerschluesselt => "Windows verschlüsselt die Festplatte gerade",
+        Plattenschutz.WirdVerschluesselt => Texte.VerschluesseltGerade,
         _ => "Unklar, ob die Festplatte verschlüsselt ist",
     };
 
     public string Text => !Schutz.Geprueft ? "" : Stand switch
     {
-        Plattenschutz.Geschuetzt => "Geht der Laptop verloren, kann ohne deine Windows-Anmeldung oder den "
-            + "Wiederherstellungsschlüssel niemand die Daten lesen.",
+        Plattenschutz.Geschuetzt => Texte.Verschluesselt,
         Plattenschutz.NichtVerschluesselt => "Wer den Laptop findet, könnte Namen, Adressen und Fotos deiner Kunden lesen. "
-            + "Schalte in Windows die Geräteverschlüsselung ein und bewahre den Wiederherstellungsschlüssel auf.",
+            + Texte.SchaltEin,
         Plattenschutz.Ausgesetzt => "Die Daten sind verschlüsselt, aber der Schlüssel liegt offen auf dem Laptop. Schalte den "
             + "Schutz in den Windows-Einstellungen fertig ein und bewahre den Wiederherstellungsschlüssel auf.",
         Plattenschutz.WirdVerschluesselt => "Das kann einige Stunden dauern. Danach sind die Kundendaten geschützt. "
             + "Bewahre den Wiederherstellungsschlüssel auf.",
-        _ => "Windows gibt der App dazu keine Auskunft. Sieh in den Windows-Einstellungen unter "
-            + "«Geräteverschlüsselung» oder «BitLocker» nach, ob der Schutz eingeschaltet ist.",
+        _ => Texte.KeineAuskunft,
     };
 
     public string Festplatte => !Schutz.Geprueft ? "Wird geprüft …" : Stand switch
@@ -103,20 +100,19 @@ public sealed partial class DatenschutzModell : ObservableObject, IDisposable
         Fehler = null;
         try
         {
-            if (_haupt.Dialoge is { } dialoge && !await dialoge.OeffneAdresse(Einstellungsseite))
+            if (_haupt.Dialoge is { } dialoge && !await dialoge.OeffneAdresse(Texte.Einstellungsseite))
             {
-                Fehler = EinstellungenVonHand;
+                Fehler = Texte.EinstellungenVonHand;
             }
         }
-        // Was Windows beim Öffnen tut, soll die App nicht beenden.
+        // Was das System beim Öffnen tut, soll die App nicht beenden.
         catch (Exception)
         {
-            Fehler = EinstellungenVonHand;
+            Fehler = Texte.EinstellungenVonHand;
         }
     }
 
-    private const string EinstellungenVonHand =
-        "Die Einstellungen lassen sich hier nicht öffnen. Öffne sie über das Startmenü und suche nach «Geräteverschlüsselung».";
+    public string EinstellungenText => Texte.EinstellungenOeffnen;
 
     [RelayCommand]
     private Task Erneut() => Schutz.Pruefe();

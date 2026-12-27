@@ -1,0 +1,71 @@
+name: Mac-Installer
+
+# Gleiche Regel wie beim Windows-Setup: vor dem Push das Repository auf fremden Code prüfen.
+on:
+  push:
+    branches: [etappe-1]
+    paths:
+      - src/**
+      - tests/**
+      - installer/**
+      - Directory.*
+      - global.json
+      - .github/workflows/mac-installer.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AVALONIA_TELEMETRY_OPTOUT: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  tests:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      # Die Attrappen spielen mehrere Geräte. Der Mac kennt von sich aus nur 127.0.0.1.
+      - name: Weitere lokale Adressen einrichten
+        run: |
+          sudo ifconfig lo0 alias 127.0.0.2
+          sudo ifconfig lo0 alias 127.0.0.3
+      - run: dotnet test WrAssistent.sln --configuration Release
+
+  installer:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Installer bauen
+        run: installer/mac/baue.sh
+
+      - name: Installieren, Selbsttest, Start, erneut installieren
+        run: installer/mac/pruefe.sh installer/Output/Wechselrichter-Assistent-*-Mac.dmg bilder
+
+      - name: Installer ablegen
+        uses: actions/upload-artifact@v7
+        with:
+          name: Wechselrichter-Assistent-Mac
+          path: installer/Output/Wechselrichter-Assistent-*-Mac.dmg
+          if-no-files-found: error
+
+      # Bilder der leeren App und einer erfundenen Anlage.
+      - name: Bildschirmfotos ablegen
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Bildschirmfotos-Mac
+          path: bilder/*
+          if-no-files-found: ignore

@@ -1,12 +1,13 @@
+using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.Versioning;
 
 namespace WrAssistent.App;
 
-/// <summary>Ob Windows das Laufwerk mit den Daten verschlüsselt.</summary>
+/// <summary>Ob das Betriebssystem das Laufwerk mit den Daten verschlüsselt.</summary>
 public enum Plattenschutz
 {
-    /// <summary>Windows sagt es nicht. Dann behauptet die App auch nichts.</summary>
+    /// <summary>Das Betriebssystem sagt es nicht. Dann behauptet die App auch nichts.</summary>
     Unbekannt,
     Geschuetzt,
     WirdVerschluesselt,
@@ -20,6 +21,52 @@ public interface IFestplattenschutz
 {
     /// <summary>Kann einige Sekunden dauern, darum nie im Oberflächen-Faden. Wirft nicht.</summary>
     Plattenschutz Lies(string ordner);
+}
+
+/// <summary>
+/// Fragt macOS mit «fdesetup status» nach FileVault, das geht ohne Adminrechte. Die Antwort ist immer englisch. Was
+/// hier nicht steht, heisst «unbekannt».
+/// </summary>
+public sealed class FileVault : IFestplattenschutz
+{
+    private static readonly TimeSpan Wartezeit = TimeSpan.FromSeconds(10);
+
+    public Plattenschutz Lies(string ordner)
+    {
+        try
+        {
+            using var frage = Process.Start(new ProcessStartInfo("/usr/bin/fdesetup", "status")
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            })!;
+            var antwort = frage.StandardOutput.ReadToEndAsync();
+            if (!frage.WaitForExit(Wartezeit))
+            {
+                frage.Kill();
+                return Plattenschutz.Unbekannt;
+            }
+
+            return Deute(antwort.GetAwaiter().GetResult());
+        }
+        // Was auch immer schiefgeht: Der Zustand ist dann nicht bekannt.
+        catch (Exception)
+        {
+            return Plattenschutz.Unbekannt;
+        }
+    }
+
+    // Läuft die Verschlüsselung noch, steht das in einer weiteren Zeile und zählt mehr als «On» oder «Off».
+    internal static Plattenschutz Deute(string antwort)
+    {
+        var zeilen = antwort.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        return zeilen.Any(z => z.StartsWith("Encryption in progress", StringComparison.Ordinal))
+                ? Plattenschutz.WirdVerschluesselt
+            : zeilen.Any(z => z.StartsWith("Decryption in progress", StringComparison.Ordinal))
+                || zeilen.Contains("FileVault is Off.") ? Plattenschutz.NichtVerschluesselt
+            : zeilen is ["FileVault is On."] ? Plattenschutz.Geschuetzt
+            : Plattenschutz.Unbekannt;
+    }
 }
 
 /// <summary>

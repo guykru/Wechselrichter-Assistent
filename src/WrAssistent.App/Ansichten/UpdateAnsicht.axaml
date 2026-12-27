@@ -32,9 +32,9 @@
       <StackPanel Spacing="8">
         <TextBlock Classes="titel-karte" Text="Was dabei übertragen wird" AutomationProperties.HeadingLevel="2" />
         <TextBlock Classes="text"
-                   Text="Die App fragt GitHub nur nach der neusten Version und lädt das Setup, wenn du es willst. Von selbst sucht sie nie. Kunden, Anlagen und Gerätewerte bleiben auf diesem Laptop." />
-        <TextBlock Classes="neben"
-                   Text="Vor dem Installieren vergleicht die App das Setup mit der Prüfsumme von GitHub. Stimmt sie nicht, wird nichts installiert." />
+                   Text="{Binding Uebertragung}" />
+        <TextBlock Classes="neben" IsVisible="{Binding LaedtUpdate}"
+                   Text="Vor dem Installieren vergleicht die App die geladene Datei mit der Prüfsumme von GitHub. Stimmt sie nicht, wird nichts installiert." />
       </StackPanel>
     </Border>
   </StackPanel>

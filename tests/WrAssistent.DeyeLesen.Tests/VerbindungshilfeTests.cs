@@ -21,7 +21,7 @@ public class VerbindungshilfeTests
 
         Assert.Equal("Es wurde kein Logger gefunden.", hilfe.Meldung);
         Assert.Contains(hilfe.Tipps, t => t.Text.Contains("Gäste-WLAN"));
-        Assert.Contains(hilfe.Tipps, t => t.Text.Contains("Firewall"));
+        Assert.Contains(hilfe.Tipps, t => t.Text.Contains(OperatingSystem.IsMacOS() ? "Lokales Netzwerk" : "Firewall"));
         Assert.Contains(Angabe.IpAdresse, Felder(hilfe));
     }
 

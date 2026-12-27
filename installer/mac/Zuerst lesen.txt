@@ -1,0 +1,10 @@
+Wechselrichter-Assistent auf dem Mac installieren
+
+1. «Wechselrichter-Assistent» auf «Programme» ziehen.
+2. Die App im Ordner «Programme» doppelklicken. macOS lehnt den ersten Start ab, weil die App kein
+   Zertifikat von Apple hat. Auf «Fertig» klicken, nicht auf «In den Papierkorb legen».
+3. «Systemeinstellungen» öffnen, dann «Datenschutz & Sicherheit». Weiter unten steht der
+   Wechselrichter-Assistent. Auf «Dennoch öffnen» klicken und mit dem Mac-Passwort bestätigen.
+4. Fragt macOS nach dem Zugriff auf das lokale Netzwerk, erlauben. Sonst findet die App keinen Wechselrichter.
+
+Mach das nur, wenn du die Datei aus der vereinbarten Quelle hast.
