@@ -182,8 +182,11 @@ public sealed partial class AbschlussModell : ObservableObject, IUngespeichert
         }
     }
 
+    /// <summary>Ohne festen Ordner fragt der grosse Knopf ohnehin nach dem Ort.</summary>
+    public bool HatFestenOrdner => _haupt.PdfOrdner is not null;
+
     [RelayCommand]
-    private async Task SpeicherePdf()
+    private async Task SpeicherePdf(string? wohin)
     {
         PdfFehler = null;
         PdfGespeichert = false;
@@ -191,8 +194,7 @@ public sealed partial class AbschlussModell : ObservableObject, IUngespeichert
         {
             // Die Bemerkung von hier, falls sie sich nicht in die Datenbank schreiben liess.
             var daten = Protokollablage.Einrichtung(_haupt.Dienste, _anlageId) with { Bemerkung = Bemerkung };
-            if (_haupt.Dialoge is not { } dialoge
-                || await dialoge.SpeicherePdf("Protokoll speichern", ProtokollErsteller.Dateiname(daten)) is not { } ziel)
+            if (await Pdfziel.Bestimme(_haupt, "Protokoll speichern", daten, wohin == Pdfziel.Woanders) is not { } ziel)
             {
                 return;
             }

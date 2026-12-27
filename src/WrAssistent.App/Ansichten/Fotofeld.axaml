@@ -10,7 +10,7 @@
               Command="{Binding WaehleCommand}">
         <StackPanel Orientation="Horizontal" Spacing="10">
           <Path Data="M1,4 H6 L8,1 H14 L16,4 H21 V17 H1 Z M14.8,10 A3.8,3.8 0 1 1 7.2,10 A3.8,3.8 0 1 1 14.8,10 Z"
-                Stroke="{StaticResource Blau}" StrokeThickness="2" StrokeJoin="Round" VerticalAlignment="Center" />
+                Stroke="{DynamicResource BlauText}" StrokeThickness="2" StrokeJoin="Round" VerticalAlignment="Center" />
           <TextBlock VerticalAlignment="Center" Text="Foto hinzufügen" />
         </StackPanel>
       </Button>

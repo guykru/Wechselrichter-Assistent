@@ -5,6 +5,9 @@ namespace WrAssistent.Protokoll;
 
 public enum Berichtsart { Einrichtung, Pruefung }
 
+/// <summary>Womit der Dateiname beginnt. Danach sortiert der Ordner.</summary>
+public enum Dateinamenform { Art, Datum, Kunde }
+
 /// <param name="Nachpruefen">Seit der Bestätigung haben sich die Sollwerte geändert, sie gilt nicht mehr.</param>
 public record SchrittMitStand(Schritt Schritt, Schrittstand Stand, bool Nachpruefen = false);
 
@@ -27,4 +30,12 @@ public record ProtokollDaten(Berichtsart Art, Anlage Anlage, Sollwertsatz Soll,
 
     /// <summary>Aus dem Demo-Modus: Jede Seite und der Dateiname tragen «DEMO».</summary>
     public bool Demo { get; init; }
+
+    /// <summary>Steht oben auf der ersten Seite.</summary>
+    public Firma Firma { get; init; } = Firma.Leer;
+
+    /// <summary>Wem die Anlage gehört, null ohne Kunde. Nur für den Dateinamen.</summary>
+    public string? Kunde { get; init; }
+
+    public Dateinamenform Namensform { get; init; }
 }

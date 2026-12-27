@@ -36,8 +36,8 @@
     <Border Classes="karte" IsVisible="{Binding Verbindet}">
       <StackPanel Spacing="14">
         <TextBlock Classes="titel-karte" Text="Liest die Geräteinformationen" AutomationProperties.LiveSetting="Polite" />
-        <ProgressBar IsIndeterminate="{Binding Verbindet}" Height="6" Foreground="{StaticResource Sonne}"
-                     Background="{StaticResource Linie}" AutomationProperties.Name="Liest die Geräteinformationen" />
+        <ProgressBar IsIndeterminate="{Binding Verbindet}" Height="6" Foreground="{DynamicResource Sonne}"
+                     Background="{DynamicResource Linie}" AutomationProperties.Name="Liest die Geräteinformationen" />
       </StackPanel>
     </Border>
 

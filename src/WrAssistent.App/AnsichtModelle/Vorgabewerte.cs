@@ -33,23 +33,29 @@ public static class Vorgabewerte
                 .ToDictionary(v => v.SollwertId, StringComparer.Ordinal);
     }
 
+    // «Gemerkt» und nicht «eingestellt»: Unter «Einstellungen» lässt er sich ändern, ohne dass ein Gerät dabei war.
     public static string Text(Vorgabe v, string? einheit) =>
-        $"Zuletzt von dir eingestellt am {Tag(v)}: {Anzeige.Wert(v.Wert, einheit)}";
+        $"Dein gemerkter Wert vom {Tag(v)}: {Anzeige.Wert(v.Wert, einheit)}";
 
-    public static IReadOnlyList<GemerkterWert> Liste(IHerstellerModul modul, IReadOnlyList<Vorgabe> alle, Action<Vorgabe> loesche)
-    {
-        return [.. alle.Select(Zeile)];
-
-        GemerkterWert Zeile(Vorgabe v)
+    public static IReadOnlyList<GemerkterWert> Liste(IHerstellerModul modul, IReadOnlyList<Vorgabe> alle, Action<Vorgabe> loesche) =>
+        [.. alle.Select(v =>
         {
-            var e = Auswahl.Leer with { ModellId = v.ModellId, BatterieId = v.BatterieId, Module = v.Module };
-            var einheit = Auswahl.Berechne(modul, e).Werte.FirstOrDefault(w => w.Id == v.SollwertId)?.Einheit;
-            var fall = string.Join(", ", new[] { Anzeige.Geraet(modul, e), Anzeige.Module(modul, e) }.Where(t => t.Length > 0));
-            return new GemerkterWert(
-                $"{Sollwerttabelle.Name(v.SollwertId, Auswahl.Schritte(modul, e))}: {Anzeige.Wert(v.Wert, einheit)}",
-                $"{fall}, eingestellt am {Tag(v)}", new RelayCommand(() => loesche(v)));
-        }
+            var (titel, text) = Beschreibe(modul, v);
+            return new GemerkterWert(titel, text, new RelayCommand(() => loesche(v)));
+        })];
+
+    /// <summary>«Max A Charge: 180 A» und wofür es gilt.</summary>
+    public static (string Titel, string Text) Beschreibe(IHerstellerModul modul, Vorgabe v)
+    {
+        var e = Eckdaten(v);
+        var einheit = Auswahl.Berechne(modul, e).Werte.FirstOrDefault(w => w.Id == v.SollwertId)?.Einheit;
+        var fall = string.Join(", ", new[] { Anzeige.Geraet(modul, e), Anzeige.Module(modul, e) }.Where(t => t.Length > 0));
+        return ($"{Sollwerttabelle.Name(v.SollwertId, Auswahl.Schritte(modul, e))}: {Anzeige.Wert(v.Wert, einheit)}",
+            $"{fall}, gemerkt am {Tag(v)}");
     }
+
+    public static Eckdaten Eckdaten(Vorgabe v) =>
+        Auswahl.Leer with { ModellId = v.ModellId, BatterieId = v.BatterieId, Module = v.Module };
 
     private static string Tag(Vorgabe v) => v.Zeit.ToLocalTime().ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
 }

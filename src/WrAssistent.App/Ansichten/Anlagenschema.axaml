@@ -14,20 +14,20 @@
     <!-- Masse und Koordinaten wie im Entwurf: 820 × 196. -->
     <Viewbox Stretch="Uniform">
       <Canvas Width="820" Height="196">
-        <Path Stroke="{StaticResource Sonne}" StrokeThickness="4" Data="M178,58 H340 M178,146 H270 V84 H340" />
+        <Path Stroke="{DynamicResource Sonne}" StrokeThickness="4" Data="M178,58 H340 M178,146 H270 V84 H340" />
         <Path Stroke="#8FA2FF" StrokeThickness="4" Data="M480,58 H652 M480,84 H540 V146 H652" />
 
         <Rectangle Canvas.Left="29" Canvas.Top="29" Width="48" Height="58" RadiusX="4" RadiusY="4"
-                   Fill="#2F49DE" Stroke="{StaticResource NachtNeben}" StrokeThickness="2" />
+                   Fill="#2F49DE" Stroke="{DynamicResource NachtNeben}" StrokeThickness="2" />
         <Rectangle Canvas.Left="79" Canvas.Top="29" Width="48" Height="58" RadiusX="4" RadiusY="4"
-                   Fill="#2F49DE" Stroke="{StaticResource NachtNeben}" StrokeThickness="2" />
+                   Fill="#2F49DE" Stroke="{DynamicResource NachtNeben}" StrokeThickness="2" />
         <Rectangle Canvas.Left="129" Canvas.Top="29" Width="48" Height="58" RadiusX="4" RadiusY="4"
-                   Fill="#2F49DE" Stroke="{StaticResource NachtNeben}" StrokeThickness="2" />
-        <Path Stroke="{StaticResource NachtNeben}" StrokeThickness="1"
+                   Fill="#2F49DE" Stroke="{DynamicResource NachtNeben}" StrokeThickness="2" />
+        <Path Stroke="{DynamicResource NachtNeben}" StrokeThickness="1"
               Data="M45,30 V86 M61,30 V86 M95,30 V86 M111,30 V86 M145,30 V86 M161,30 V86" />
 
         <Rectangle Canvas.Left="29" Canvas.Top="123" Width="148" Height="46" RadiusX="6" RadiusY="6"
-                   Stroke="{StaticResource NachtNeben}" StrokeThickness="2" />
+                   Stroke="{DynamicResource NachtNeben}" StrokeThickness="2" />
         <ItemsControl Canvas.Left="32.5" Canvas.Top="129" Width="141" Height="34" ItemsSource="{Binding Batteriezellen}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -36,21 +36,21 @@
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="x:Int32">
-              <Border Background="{StaticResource Sonne}" Margin="1,0" />
+              <Border Background="{DynamicResource Sonne}" Margin="1,0" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
         <Border Canvas.Left="340" Canvas.Top="28" Width="140" Height="88" CornerRadius="10"
-                Background="{StaticResource Flaeche}">
+                Background="{DynamicResource Flaeche}">
           <StackPanel VerticalAlignment="Center">
             <TextBlock FontFamily="{StaticResource SchriftTitel}" FontSize="27" FontWeight="ExtraBold"
-                       Foreground="{StaticResource Tinte}" Text="{Binding SchemaLeistung}" />
-            <TextBlock FontSize="15" Foreground="{StaticResource TinteNeben}" Text="{Binding SchemaArt}" />
+                       Foreground="{DynamicResource Tinte}" Text="{Binding SchemaLeistung}" />
+            <TextBlock FontSize="15" Foreground="{DynamicResource TinteNeben}" Text="{Binding SchemaArt}" />
           </StackPanel>
         </Border>
 
-        <Ellipse Canvas.Left="567" Canvas.Top="43" Width="30" Height="30" Fill="{StaticResource Nacht}"
+        <Ellipse Canvas.Left="567" Canvas.Top="43" Width="30" Height="30" Fill="{DynamicResource Nacht}"
                  Stroke="#8FA2FF" StrokeThickness="4" />
         <TextBlock Canvas.Left="532" Canvas.Top="15" Width="100" Text="CT" />
         <TextBlock Canvas.Left="4" Canvas.Top="3" Width="200" Text="{Binding SchemaSolar}" />

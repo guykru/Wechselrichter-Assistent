@@ -7,8 +7,8 @@
   <Panel>
     <DockPanel IsEnabled="{Binding HatKeineRueckfrage}">
 
-      <Border DockPanel.Dock="Top" Background="{StaticResource Flaeche}" Padding="40,10"
-              BorderBrush="{StaticResource LinieKopf}" BorderThickness="0,0,0,1">
+      <Border DockPanel.Dock="Top" Background="{DynamicResource Flaeche}" Padding="40,10"
+              BorderBrush="{DynamicResource LinieKopf}" BorderThickness="0,0,0,1">
         <FlexPanel Wrap="Wrap" ColumnSpacing="32" RowSpacing="8" AlignItems="Center">
           <TextBlock Classes="titel-app" Text="{x:Static app:Anwendung.Name}" />
           <ItemsControl ItemsSource="{Binding Bereiche}" Flex.Grow="1"
@@ -27,8 +27,8 @@
           </ItemsControl>
           <StackPanel Orientation="Horizontal" Spacing="9" IsVisible="{Binding !IstDemo}">
             <Path Data="M2,9.5 L7,14 L16,4" Width="18" Height="18" VerticalAlignment="Center"
-                  Stroke="{StaticResource Blau}" StrokeThickness="3" IsVisible="{Binding Sicherung.Gesichert}" />
-            <Ellipse Width="12" Height="12" VerticalAlignment="Center" Stroke="{StaticResource OffenText}"
+                  Stroke="{DynamicResource BlauText}" StrokeThickness="3" IsVisible="{Binding Sicherung.Gesichert}" />
+            <Ellipse Width="12" Height="12" VerticalAlignment="Center" Stroke="{DynamicResource OffenText}"
                      StrokeThickness="3" IsVisible="{Binding !Sicherung.Gesichert}" />
             <TextBlock Name="Sicherungstext" Classes="neben" VerticalAlignment="Center" Text="{Binding Sicherung.Text}" />
           </StackPanel>
@@ -40,12 +40,12 @@
         <TextBlock Classes="text" Text="Testversion: Diese App kann Einstellungen am Wechselrichter ändern. Nur für den vereinbarten Schreibtest." />
       </Border>
 
-      <Border Name="Demoband" DockPanel.Dock="Top" Background="{StaticResource Sonne}" Padding="40,4"
+      <Border Name="Demoband" DockPanel.Dock="Top" Background="{DynamicResource Sonne}" Padding="40,4"
               IsVisible="{Binding IstDemo}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
-          <TextBlock Classes="text" VerticalAlignment="Center"
+          <TextBlock Classes="text" VerticalAlignment="Center" Foreground="{DynamicResource AufSonne}"
                      Text="Demo-Modus: Alle Namen, Anlagen und Gerätewerte sind erfunden. Deine echten Daten sind unberührt." />
-          <Button Grid.Column="1" Classes="link dunkel" Command="{Binding BeendeDemoCommand}" Content="Demo-Modus beenden" />
+          <Button Grid.Column="1" Classes="link auf-sonne" Command="{Binding BeendeDemoCommand}" Content="Demo-Modus beenden" />
         </Grid>
       </Border>
 
@@ -95,7 +95,7 @@
       </ScrollViewer>
     </DockPanel>
 
-    <Border Name="Ueberlagerung" Background="{StaticResource Schleier}"
+    <Border Name="Ueberlagerung" Background="{DynamicResource Schleier}"
             IsVisible="{Binding !HatKeineRueckfrage}">
       <Border Classes="karte" MaxWidth="560" Margin="24" Padding="32,28" VerticalAlignment="Center"
               KeyboardNavigation.TabNavigation="Cycle" DataContext="{Binding Rueckfrage}">
