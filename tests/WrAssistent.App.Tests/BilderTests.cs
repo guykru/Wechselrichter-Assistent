@@ -353,6 +353,9 @@ public sealed class BilderTests
         d.Verlauf.NotiereBesuch(kunde.Id, haus.Id, d.Jetzt.AddDays(-20), "Netzladung mit der Familie besprochen.");
         d.Verlauf.SpeichereProtokoll(new Verlaufseintrag(Guid.NewGuid(), null, ferien.Id, Verlaufsart.Einstellprotokoll,
             d.Jetzt.AddDays(-40), "Alle 11 Schritte eingestellt.", "protokoll.pdf"), [1]);
+        var heute = DateOnly.FromDateTime(d.Jetzt.Date);
+        d.Erinnerungen.Merke(kunde.Id, heute.AddDays(-3), "Nachfragen, ob der neue Zähler montiert ist.");
+        d.Erinnerungen.Merke(kunde.Id, heute.AddYears(1), "Jahreskontrolle vereinbaren.");
         t.StarteNeu();
         return kunde;
     }

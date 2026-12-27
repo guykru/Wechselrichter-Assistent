@@ -60,6 +60,33 @@
       </StackPanel>
     </Border>
 
+    <!-- Erinnerungen von heute und früher -->
+    <Border Name="Faellig" Classes="karte" IsVisible="{Binding HatFaellige}">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="titel-abschnitt" Text="Fällig" AutomationProperties.HeadingLevel="2" />
+        <TextBlock Classes="fehler" Text="{Binding Erinnerungsfehler}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding Erinnerungsfehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <ItemsControl Name="Faellige" Classes="tabelle" ItemsSource="{Binding Faellige}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="m:Erinnerungszeile">
+              <Border Classes="zeile" Padding="0,12">
+                <Grid ColumnDefinitions="124,*,Auto" ColumnSpacing="12">
+                  <TextBlock Classes="feld" VerticalAlignment="Center" Text="{Binding Datum}" />
+                  <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                    <Button Classes="link" HorizontalAlignment="Left" Content="{Binding Kunde}" Command="{Binding OeffneKunde}"
+                            AutomationProperties.Name="{Binding OeffneName}" />
+                    <TextBlock Classes="text" Text="{Binding Text}" />
+                  </StackPanel>
+                  <Button Grid.Column="2" Classes="sekundaer" VerticalAlignment="Center" Content="Erledigt"
+                          Command="{Binding Erledige}" AutomationProperties.Name="{Binding ErledigeName}" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
     <StackPanel Spacing="16" IsVisible="{Binding HatEintraege}">
       <FlexPanel Wrap="Wrap" ColumnSpacing="12" RowSpacing="12" AlignItems="Center">
         <TextBlock Classes="titel-abschnitt" Text="Kunden" Flex.Grow="1" AutomationProperties.HeadingLevel="2" />

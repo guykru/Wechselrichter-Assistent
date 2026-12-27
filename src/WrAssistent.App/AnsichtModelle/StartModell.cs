@@ -53,6 +53,49 @@ public sealed partial class StartModell : ObservableObject
             BaueFilter("Fertig", Anlagenstand.Fertig),
         ];
         Filter[0].Gewaehlt = true;
+        LiesFaellige();
+    }
+
+    // Erinnerungen
+
+    /// <summary>Erinnerungen von heute und früher, die älteste zuerst. Kommende stehen beim Kunden.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HatFaellige))]
+    public partial IReadOnlyList<Erinnerungszeile> Faellige { get; private set; } = [];
+
+    public bool HatFaellige => Faellige.Count > 0;
+
+    [ObservableProperty]
+    public partial string? Erinnerungsfehler { get; private set; }
+
+    private void LiesFaellige()
+    {
+        var dienste = _haupt.Dienste;
+        var namen = _haupt.Kunden.ToDictionary(k => k.Id, k => k.Name);
+        Faellige =
+        [
+            .. dienste.Erinnerungen.Offene()
+                .Where(e => Erinnerungszeile.Faellig(e, dienste) && namen.ContainsKey(e.KundeId))
+                .Select(e => new Erinnerungszeile(e, namen[e.KundeId], true)
+                {
+                    Erledige = new RelayCommand(() => Erledige(e)),
+                    OeffneKunde = new RelayCommand(() => _haupt.OeffneKunde(e.KundeId)),
+                }),
+        ];
+    }
+
+    private void Erledige(Erinnerung erinnerung)
+    {
+        try
+        {
+            _haupt.Dienste.Erinnerungen.Erledige(erinnerung.Id, _haupt.Dienste.Jetzt);
+            Erinnerungsfehler = null;
+            LiesFaellige();
+        }
+        catch (Exception e) when (HauptModell.IstSpeicherfehler(e))
+        {
+            Erinnerungsfehler = $"Nicht gespeichert: {e.Message}";
+        }
     }
 
     public bool HatEintraege => _haupt.Anlagen.Count + _haupt.Kunden.Count > 0;

@@ -17,8 +17,10 @@
 
     <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="24" AlignItems="FlexStart">
 
+      <StackPanel Flex.Basis="320" Flex.Grow="1" Spacing="24">
+
       <!-- Kontakt -->
-      <Border Classes="karte" Flex.Basis="320" Flex.Grow="1">
+      <Border Classes="karte">
         <StackPanel Spacing="14">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Classes="titel-karte" VerticalAlignment="Center" Text="Kontakt" AutomationProperties.HeadingLevel="2" />
@@ -75,6 +77,57 @@
                    IsVisible="{Binding Fehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </StackPanel>
       </Border>
+
+      <!-- Erinnerungen -->
+      <Border Name="Erinnerungen" Classes="karte" DataContext="{Binding Erinnerungen}"
+              IsVisible="{Binding $parent[UserControl].((m:KundeModell)DataContext).IstGespeichert}">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="titel-karte" Text="Erinnerungen" AutomationProperties.HeadingLevel="2" />
+          <TextBlock Classes="neben" IsVisible="{Binding !HatOffene}"
+                     Text="Noch keine. Ist der Tag da, steht die Erinnerung auf der Startseite." />
+          <ItemsControl Name="OffeneErinnerungen" Classes="tabelle" ItemsSource="{Binding Offene}" IsVisible="{Binding HatOffene}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="m:Erinnerungszeile">
+                <Border Classes="zeile" Padding="0,12">
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="feld">
+                      <Run Text="{Binding Datum, Mode=OneWay}" /><Run Foreground="{StaticResource FehlerText}" Text="{Binding FaelligText, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Classes="text" Text="{Binding Text}" />
+                    <StackPanel Orientation="Horizontal" Spacing="20">
+                      <Button Classes="link" Content="Erledigt" Command="{Binding Erledige}"
+                              AutomationProperties.Name="{Binding ErledigeName}" />
+                      <Button Classes="link gefahr" Content="Löschen" Command="{Binding Loesche}"
+                              AutomationProperties.Name="{Binding LoescheName}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <StackPanel Spacing="6">
+            <TextBlock Classes="feld" Text="Woran willst du denken?" />
+            <TextBox Name="ErinnerungText" Text="{Binding Text}" MaxLength="400"
+                     AutomationProperties.Name="Woran willst du denken?" />
+          </StackPanel>
+          <StackPanel Spacing="6">
+            <TextBlock Classes="feld" Text="Ab wann erinnern?" />
+            <TextBox Name="ErinnerungDatum" Text="{Binding Datum}" MaxLength="10" PlaceholderText="TT.MM.JJJJ"
+                     AutomationProperties.Name="Ab wann erinnern?" />
+            <StackPanel Orientation="Horizontal" Spacing="20">
+              <Button Classes="link" Content="In einem Monat" Command="{Binding InEinemMonatCommand}" />
+              <Button Classes="link" Content="In einem Jahr" Command="{Binding InEinemJahrCommand}" />
+            </StackPanel>
+          </StackPanel>
+          <TextBlock Classes="fehler" Text="{Binding Fehler}" AutomationProperties.LiveSetting="Polite"
+                     IsVisible="{Binding Fehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Button Classes="sekundaer" HorizontalAlignment="Left" Content="Erinnerung merken"
+                  Command="{Binding MerkeCommand}" />
+        </StackPanel>
+      </Border>
+
+      </StackPanel>
 
       <StackPanel Flex.Basis="560" Flex.Grow="2" Spacing="24" IsVisible="{Binding IstGespeichert}">
 

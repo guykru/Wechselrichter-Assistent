@@ -43,7 +43,7 @@ public sealed record Verlaufszeile(DateTimeOffset? Zeit, string Titel, string An
 
     /// <summary>Der ganze Verlauf eines Kunden, das Neuste zuerst.</summary>
     public static IReadOnlyList<Verlaufszeile> Baue(Dienste dienste, Guid kundeId, IReadOnlyList<Anlagenzeile> anlagen,
-        Func<Verlaufseintrag, Task> oeffnePdf, Action<Verlaufseintrag> loesche)
+        Func<Verlaufseintrag, Task> oeffnePdf, Action<Verlaufseintrag> loesche, Action<Erinnerung> loescheErinnerung)
     {
         var namen = anlagen.ToDictionary(z => z.Anlage.Id, z => z.Name);
         var zeilen = dienste.Verlauf.Kunde(kundeId).Select(e => new Verlaufszeile(e.Zeit, Name(e.Art), e.AnlageId is { } id ? namen.GetValueOrDefault(id, "") : "", e.Text)
@@ -51,6 +51,12 @@ public sealed record Verlaufszeile(DateTimeOffset? Zeit, string Titel, string An
                 OeffnePdf = e.Art == Verlaufsart.Besuch ? null : new AsyncRelayCommand(() => oeffnePdf(e)),
                 Loesche = new RelayCommand(() => loesche(e)),
             }).ToList();
+        // Offene Erinnerungen stehen bei den Erinnerungen, in den Verlauf kommt nur, was erledigt ist.
+        zeilen.AddRange(dienste.Erinnerungen.Kunde(kundeId).Where(e => e.Erledigt is not null).Select(e =>
+            new Verlaufszeile(e.Erledigt, "Erinnerung erledigt", "", e.Text)
+            {
+                Loesche = new RelayCommand(() => loescheErinnerung(e)),
+            }));
         foreach (var anlage in anlagen)
         {
             if (anlage is { ZeigtFortschritt: true, Fortschritt.Begonnen: true }
