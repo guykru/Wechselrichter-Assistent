@@ -6,6 +6,7 @@ namespace WrAssistent.App.AnsichtModelle;
 public static class BereichId
 {
     public const string Anlagen = "anlagen";
+    public const string Cloud = "cloud";
     public const string Backup = "backup";
     public const string Datenschutz = "datenschutz";
     public const string Update = "update";

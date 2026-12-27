@@ -62,7 +62,10 @@ public static class Anwendungsstart
         var db = Datenbank.Oeffne(pfad);
         try
         {
-            return new HauptModell(new Dienste(db, regeln, uhr, tresor?.Invoke(db), schutz) { IstDemo = istDemo }, register);
+            // Ein fremder Tresor heisst Demo oder Test. Dort bleibt auch die Anmeldung bei der Cloud im Speicher.
+            var cloudtresor = tresor is null ? null : new Sitzungstresor();
+            return new HauptModell(new Dienste(db, regeln, uhr, tresor?.Invoke(db), schutz, cloudtresor) { IstDemo = istDemo },
+                register);
         }
         catch
         {

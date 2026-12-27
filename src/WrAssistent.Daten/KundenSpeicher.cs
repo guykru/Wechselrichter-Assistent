@@ -27,13 +27,16 @@ public class KundenSpeicher(Datenbank db)
 
     /// <summary>Speichert eine neue Anlage bei ihrem Kunden, alles oder nichts.</summary>
     /// <param name="neuer">Ein neuer Kunde, sonst muss es <paramref name="kundeId"/> schon geben.</param>
-    public void LegeAn(Anlage anlage, Kunde? neuer, Guid kundeId) => db.Transaktion(t =>
+    public void LegeAn(Anlage anlage, Kunde? neuer, Guid kundeId) =>
+        db.Transaktion(t => LegeAn(t, anlage, neuer, kundeId));
+
+    internal static bool LegeAn(SqliteTransaction t, Anlage anlage, Kunde? neuer, Guid kundeId)
     {
         if (neuer is not null)
             Schreibe(t, neuer);
         AnlagenSpeicher.Schreibe(t, anlage);
         return OrdneZu(t, anlage.Id, kundeId);
-    });
+    }
 
     // Kein REPLACE INTO: Das würde den Kunden löschen und damit seine Anlagen mitreissen.
     private static int Schreibe(SqliteTransaction t, Kunde k)

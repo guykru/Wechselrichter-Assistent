@@ -582,6 +582,12 @@ public sealed class SicherungTests : IDisposable
         var datei = File.ReadAllBytes(_ordner.Datei("sicherung.tresor"));
         Assert.Equal(-1, datei.AsSpan().IndexOf("nur-zum-Testen"u8));
 
+        // Die Anmeldung bei der Cloud liegt daneben und kommt der Sicherung nicht in die Quere.
+        var cloud = new PasswortTresor(_db, "Cloud");
+        Assert.Null(cloud.Lies());
+        cloud.Merke("anderes");
+        Assert.Equal((Passwort, "anderes"), (tresor.Lies(), cloud.Lies()));
+
         File.WriteAllBytes(_ordner.Datei("sicherung.tresor"), [1, 2, 3]);
         Assert.Null(tresor.Lies());
     }

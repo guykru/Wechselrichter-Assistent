@@ -1,6 +1,6 @@
 # Installation
 
-Der Wechselrichter-Assistent läuft auf Windows 11 (64 Bit). Administratorrechte braucht es nicht, Internet nur für Updates, die Laufzeit von .NET ist dabei.
+Der Wechselrichter-Assistent läuft auf Windows 11 (64 Bit). Administratorrechte braucht es nicht, Internet nur für Updates und den Bereich «Cloud», die Laufzeit von .NET ist dabei.
 
 ## Installieren
 
@@ -80,7 +80,7 @@ Ansicht, Ordner und Dateiname gelten nur auf diesem Laptop und sind nicht im Bac
 
 Zum Zeigen und Ausprobieren gibt es unter «Einstellungen» den Demo-Modus. Die App öffnet dann eigene Daten mit erfundenen Kunden, Anlagen und einem simulierten Wechselrichter. Oben steht auf jeder Seite ein gelbes Band.
 
-Die echten Daten bleiben unverändert. So lange macht das tägliche Backup Pause, und «Backup», «Datenschutz» und «Update» sind gesperrt. Mit «Demo-Modus beenden» im Band geht es zurück, dabei werden die Demo-Daten gelöscht. Der Modus bleibt auch nach einem Neustart an, bis du ihn beendest.
+Die echten Daten bleiben unverändert. So lange macht das tägliche Backup Pause, und «Cloud», «Backup», «Datenschutz» und «Update» sind gesperrt. Mit «Demo-Modus beenden» im Band geht es zurück, dabei werden die Demo-Daten gelöscht. Der Modus bleibt auch nach einem Neustart an, bis du ihn beendest.
 
 ## Menünamen bestätigen
 

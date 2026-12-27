@@ -197,7 +197,7 @@
         <TextBlock Classes="text" MaxWidth="860" HorizontalAlignment="Left"
                    Text="Zum Zeigen und Ausprobieren: Die App öffnet eigene Daten mit erfundenen Kunden, Anlagen und Geräten. Darin kannst du alles anklicken, ändern und löschen. Deine echten Daten bleiben unverändert." />
         <TextBlock Classes="neben" MaxWidth="860" HorizontalAlignment="Left"
-                   Text="In der Demo sind «Backup», «Datenschutz» und «Update» gesperrt, und das tägliche Backup macht Pause. Die App greift nicht auf das Netz zu. Jede Seite eines PDF trägt «DEMO». Der Modus bleibt an, bis du ihn beendest, auch nach einem Neustart." />
+                   Text="In der Demo sind «Cloud», «Backup», «Datenschutz» und «Update» gesperrt, und das tägliche Backup macht Pause. Die App greift nicht auf das Netz zu. Jede Seite eines PDF trägt «DEMO». Der Modus bleibt an, bis du ihn beendest, auch nach einem Neustart." />
         <WrapPanel ItemSpacing="12" LineSpacing="12" Margin="0,6,0,0">
           <Button Classes="primaer" Content="Demo einschalten" Command="{Binding EinschaltenCommand}" IsVisible="{Binding !IstDemo}" />
           <Button Classes="primaer" Content="Zu den echten Daten" Command="{Binding BeendenCommand}" IsVisible="{Binding IstDemo}" />
