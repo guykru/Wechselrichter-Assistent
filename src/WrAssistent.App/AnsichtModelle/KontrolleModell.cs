@@ -392,7 +392,7 @@ public sealed partial class KontrolleModell : ObservableObject, IDisposable, IUn
         {
             Hilfe = new Hilfe(e is VerbindungsFehler
                 ? "Das Gerät meldet sich, liefert aber keine Einstellungen."
-                : "Windows erlaubt gerade keinen Zugriff auf das Netz.", []);
+                : Systemtexte.Hier.KeinNetz, []);
         }
         catch (Exception e) when (HauptModell.IstSpeicherfehler(e))
         {
