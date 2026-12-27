@@ -137,6 +137,15 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
                 + $"nicht gemerkt: {merkfehler}";
         }
 
+        // Was eingestellt ist, braucht keine Erinnerung mehr. Klappt das nicht, bleibt sie stehen und lässt sich
+        // beim Kunden erledigen.
+        Versuche(() =>
+        {
+            foreach (var erinnerung in Gemerkte(schritt))
+            {
+                _haupt.Dienste.Erinnerungen.Erledige(erinnerung.Id, _haupt.Dienste.Jetzt);
+            }
+        });
         _besucht.Remove(schritt.Id);
         GeheWeiter();
     }
@@ -169,6 +178,49 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
         {
             GeheWeiter();
         }
+    }
+
+    // Erinnern
+
+    /// <summary>Der Schritt ist noch nicht erledigt und noch nicht gemerkt, und die Anlage hat einen Kunden.</summary>
+    public bool KannErinnern => _haupt.GewaehlterKunde is not null && !Zellen[Index].Erledigt && !IstGemerkt;
+
+    /// <summary>Zu diesem Schritt steht beim Kunden schon eine offene Erinnerung.</summary>
+    public bool IstGemerkt => !Zellen[Index].Erledigt && Gemerkte(Aktuell).Count > 0;
+
+    /// <summary>Stellt den Schritt zurück und merkt ihn beim Kunden. Ab morgen steht er auf der Startseite.</summary>
+    [RelayCommand]
+    public void Erinnere()
+    {
+        if (!KannErinnern || _haupt.GewaehlterKunde is not { } kunde)
+        {
+            return;
+        }
+
+        var schritt = Aktuell;
+        var morgen = DateOnly.FromDateTime(_haupt.Dienste.Jetzt.Date).AddDays(1);
+        var fehler = Versuche(() => _haupt.Dienste.Erinnerungen.Merke(kunde.Id, morgen, Erinnerungstext(schritt)));
+        if (fehler is not null)
+        {
+            schritt.Fehler = $"Nicht gemerkt: {fehler}";
+            return;
+        }
+
+        Spaeter();
+        MeldeErinnern();
+    }
+
+    private string Erinnerungstext(Einrichtungsschritt schritt) => $"{_anlage.Name}: {schritt.Titel}";
+
+    private List<Erinnerung> Gemerkte(Einrichtungsschritt schritt) => _haupt.GewaehlterKunde is { } kunde
+        ? [.. _haupt.Dienste.Erinnerungen.Kunde(kunde.Id)
+            .Where(e => e.Erledigt is null && e.Text == Erinnerungstext(schritt))]
+        : [];
+
+    private void MeldeErinnern()
+    {
+        OnPropertyChanged(nameof(KannErinnern));
+        OnPropertyChanged(nameof(IstGemerkt));
     }
 
     public void Dispose()
@@ -239,6 +291,7 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
         }
 
         ZurueckCommand.NotifyCanExecuteChanged();
+        MeldeErinnern();
     }
 
     private Einrichtungsschritt Baue(Schrittzelle zelle) => new(_schritte.First(s => s.Id == zelle.Id), _schritte.Count,

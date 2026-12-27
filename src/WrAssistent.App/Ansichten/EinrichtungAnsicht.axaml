@@ -188,6 +188,12 @@
             <Button Name="Spaeter" Grid.Column="1" Classes="sekundaer" HorizontalAlignment="Stretch" Content="Später"
                     Command="{Binding $parent[UserControl].((m:EinrichtungModell)DataContext).SpaeterCommand}" />
           </Grid>
+          <Button Name="Erinnern" Classes="link" HorizontalAlignment="Right" Content="Später, und ab morgen daran erinnern"
+                  Command="{Binding $parent[UserControl].((m:EinrichtungModell)DataContext).ErinnereCommand}"
+                  IsVisible="{Binding $parent[UserControl].((m:EinrichtungModell)DataContext).KannErinnern}" />
+          <TextBlock Name="Gemerkt" Classes="neben klein" HorizontalAlignment="Right" TextWrapping="Wrap"
+                     Text="Für diesen Schritt steht beim Kunden eine Erinnerung."
+                     IsVisible="{Binding $parent[UserControl].((m:EinrichtungModell)DataContext).IstGemerkt}" />
         </StackPanel>
       </Grid>
     </FlexPanel>
