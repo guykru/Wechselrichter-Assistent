@@ -88,10 +88,12 @@ public sealed class AuslesenModellTests : IAsyncDisposable
         var anlage = _t.Lege(Fuenfzehn);
         _t.Speicher.SpeichereIstwert(new Istwert(anlage.Id, "batterie.ladestrom", "180", _t.Haupt.Dienste.Jetzt,
             Herkunft.Abgetippt));
+        (_geraet.Register[17], _geraet.Register[18]) = (0x1001, 0xC047);
         var m = Oeffne(anlage);
         await m.SucheCommand.ExecuteAsync(null);
 
         Assert.False(m.UebernehmenCommand.CanExecute(null));
+        Assert.Empty(_t.Haupt.Dienste.Firmware.Staende());
         m.Verglichen = true;
         // Was von Hand erfasst ist, bleibt, solange man die Zeile nicht selbst anwählt.
         Assert.False(Zeile(m, "batterie.ladestrom").Uebernehmen);
@@ -103,6 +105,7 @@ public sealed class AuslesenModellTests : IAsyncDisposable
         Assert.Equal(("400", Herkunft.Ausgelesen), (ist["batterie.kapazitaet"].Wert, ist["batterie.kapazitaet"].Herkunft));
         Assert.Equal("14 Werte übernommen.", m.Uebernommen);
         Assert.Equal("TEST000001", _t.Speicher.Alle().Single().Seriennummer);
+        Assert.Equal("TEST000001", _t.Haupt.Dienste.Firmware.Staende()[anlage.Id].Seriennummer);
     }
 
     // Neue Anlagen beginnen ohne Vorauswahl. Ohne vollständige Eckdaten gibt es keinen Vergleich.

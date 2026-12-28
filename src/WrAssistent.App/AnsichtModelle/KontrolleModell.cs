@@ -103,6 +103,7 @@ public sealed partial class KontrolleModell : ObservableObject, IDisposable, IUn
     private readonly Verbindungsangaben? _angaben;
     private readonly CancellationTokenSource _ende = new();
     private Kontrollstand? _stand;
+    private Geraet? _geraet;
     private IReadOnlyDictionary<string, string> _frueher = new Dictionary<string, string>();
     private Ergebniswahl _vorschlag;
 
@@ -460,6 +461,7 @@ public sealed partial class KontrolleModell : ObservableObject, IDisposable, IUn
         Uhrvergleich = abweichung is { } a ? Kontrollvergleich.Uhr(a) : Geraeteinfo.NichtGelesen;
         Zaehler = Kontrollvergleich.Zaehler(info?.Energie ?? [], frueher?.Zaehler);
 
+        _geraet = geraet;
         _stand = new Kontrollstand(
             Zeilen.Where(z => z.Wert is not null).ToDictionary(z => z.SollwertId, z => z.Wert!, StringComparer.Ordinal),
             geraet.Firmware,
@@ -565,6 +567,11 @@ public sealed partial class KontrolleModell : ObservableObject, IDisposable, IUn
             foreach (var a in Aenderungen.Where(a => a.Entscheid == Aenderungsentscheid.Zurueckgestellt))
             {
                 werte[a.SollwertId] = _frueher[a.SollwertId];
+            }
+
+            if (_geraet is { } geraet)
+            {
+                Firmwarevergleich.Merke(dienste, daten.Anlage, geraet);
             }
 
             dienste.Kontrollen.Merke(new Kontrolle(Guid.NewGuid(), daten.Anlage.Id, daten.Erstellt,

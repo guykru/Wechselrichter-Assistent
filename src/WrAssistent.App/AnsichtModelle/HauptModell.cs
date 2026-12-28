@@ -224,6 +224,9 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
 
     public void NeuerKunde() => Verlasse(anlageBleibt: false, () => ZeigeSeite(() => new KundeModell(this, null)));
 
+    /// <summary>Die Firmware aller Anlagen.</summary>
+    public void OeffneFirmware() => Verlasse(anlageBleibt: false, () => ZeigeSeite(() => new FirmwareModell(this)));
+
     public void NeueAnlage() => NeueAnlageFuer(null);
 
     public void NeueAnlageFuer(Kunde? kunde) => Verlasse(anlageBleibt: false,

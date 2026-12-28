@@ -24,6 +24,7 @@ public static partial class Registrierung
             .Bereich<StartModell, StartAnsicht>(BereichId.Anlagen, "Kunden", 10, h => new StartModell(h))
             .Seite<KundeModell, KundeAnsicht>()
             .Seite<NeueAnlageModell, NeueAnlageAnsicht>()
+            .Seite<FirmwareModell, FirmwareAnsicht>()
             .Bereich<CloudModell, CloudAnsicht>(BereichId.Cloud, "Cloud", 15, h => new CloudModell(h, cloud), imDemo: false)
             .Bereich<SicherungModell, SicherungAnsicht>(BereichId.Backup, "Backup", 20, h => new SicherungModell(h),
                 imDemo: false)

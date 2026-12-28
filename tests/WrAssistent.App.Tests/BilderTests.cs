@@ -35,6 +35,7 @@ public sealed class BilderTests
                      "datenschutz", "datenschutz-aus", "datenschutz-unklar",
                      "update", "update-da", "update-laedt", "update-fehler",
                      "cloud", "cloud-anlagen", "cloud-fehler",
+                     "firmware", "firmware-leer", "firmware-eintragen", "firmware-anfrage",
                      "einstellungen", "einstellungen-voll", "einstellungen-demo", "demo", "demo-kunde", "demo-gesperrt", "demo-auslesen", "demo-live",
                  })
         {
@@ -194,6 +195,27 @@ public sealed class BilderTests
                 if (name != "cloud")
                 {
                     BereiteCloud(t, fehler: name == "cloud-fehler");
+                }
+
+                break;
+            case "firmware" or "firmware-leer" or "firmware-eintragen" or "firmware-anfrage":
+                if (name != "firmware-leer")
+                {
+                    FirmwareTests.LegeBeispiele(t);
+                }
+
+                t.Haupt.OeffneFirmware();
+                var firmware = (FirmwareModell)t.Haupt.Inhalt!;
+                if (name == "firmware-eintragen")
+                {
+                    firmware.EintragenCommand.Execute(null);
+                    firmware.Modell = firmware.Modelle[0];
+                    firmware.Main = "2005";
+                    firmware.SpeichernCommand.Execute(null);
+                }
+                else if (name == "firmware-anfrage")
+                {
+                    firmware.Zeilen[^1].Frage.Execute(null);
                 }
 
                 break;

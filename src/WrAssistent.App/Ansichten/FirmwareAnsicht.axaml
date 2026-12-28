@@ -1,0 +1,168 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             xmlns:k="using:WrAssistent.Kern"
+             x:Class="WrAssistent.App.Ansichten.FirmwareAnsicht"
+             x:DataType="m:FirmwareModell">
+  <StackPanel Spacing="24">
+    <StackPanel Spacing="4">
+      <Button Classes="link" HorizontalAlignment="Left" Content="Alle Kunden" Command="{Binding AlleKundenCommand}" />
+      <TextBlock Classes="titel-seite" Text="Firmware der Wechselrichter" AutomationProperties.HeadingLevel="1" />
+      <TextBlock Classes="text" MaxWidth="900" HorizontalAlignment="Left"
+                 Text="Die App merkt sich die Firmware, wenn du «Geräteinfo» öffnest, ausgelesene Werte übernimmst oder eine Kontrolle abschliesst. Sie sucht keine Updates und installiert nichts." />
+    </StackPanel>
+
+    <!-- Anfrage an Deye -->
+    <Border Name="Anfragekarte" Classes="karte" Padding="32,28" DataContext="{Binding Anfrage}"
+            IsVisible="{Binding $parent[UserControl].((m:FirmwareModell)DataContext).HatAnfrage, FallbackValue=False}">
+      <StackPanel x:DataType="m:Supportanfrage" Spacing="16">
+        <TextBlock Classes="titel-abschnitt" Text="{Binding Titel}" AutomationProperties.HeadingLevel="2" />
+        <TextBlock Classes="text" Text="Prüfe den Text und schicke ihn selbst ab. Name und Adresse des Kunden stehen nicht darin." />
+        <Border Classes="hinweis" IsVisible="{Binding Hinweis, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Classes="text" Text="{Binding Hinweis}" />
+        </Border>
+        <ItemsControl Name="Sprachen" ItemsSource="{Binding Sprachen}" AutomationProperties.Name="Sprache der Anfrage">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel ItemSpacing="8" LineSpacing="8" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="m:Wahl">
+              <RadioButton Classes="wahl" GroupName="Sprache" Padding="20,0" IsChecked="{Binding Gewaehlt}" Content="{Binding Titel}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Spacing="6">
+          <TextBlock Classes="feld" Text="An" />
+          <TextBox Name="Supportadresse" Text="{Binding Adresse}" MaxLength="120" AutomationProperties.Name="E-Mail-Adresse des Supports" />
+          <TextBlock Classes="neben klein" Text="Vorgabe aus dem Handbuch von Deye. Du kannst auch deinen Lieferanten eintragen." />
+        </StackPanel>
+        <StackPanel Spacing="6">
+          <TextBlock Classes="feld" Text="Betreff" />
+          <TextBlock Classes="text" Text="{Binding Betreff}" />
+        </StackPanel>
+        <StackPanel Spacing="6">
+          <TextBlock Classes="feld" Text="Text" />
+          <TextBox Name="Anfragetext" Classes="mehrzeilig" MaxHeight="640" Text="{Binding Text}" MaxLength="4000" AutomationProperties.Name="Text der Anfrage" />
+        </StackPanel>
+        <WrapPanel ItemSpacing="12" LineSpacing="12">
+          <Button Classes="primaer" Content="E-Mail öffnen" Command="{Binding EmailOeffnenCommand}" />
+          <Button Classes="sekundaer" Content="Text kopieren" Command="{Binding KopierenCommand}" />
+          <Button Classes="link" Content="Schliessen" Command="{Binding SchliessenCommand}" />
+        </WrapPanel>
+        <TextBlock Classes="feld" Text="{Binding Erledigt}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding Erledigt, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="fehler" Text="{Binding Fehler}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding Fehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+    </Border>
+
+    <!-- Übersicht -->
+    <Border Classes="karte" Padding="32,28">
+      <StackPanel Spacing="12">
+        <FlexPanel Wrap="Wrap" ColumnSpacing="16" RowSpacing="4" AlignItems="Center">
+          <TextBlock Classes="titel-abschnitt" Text="Anlagen" AutomationProperties.HeadingLevel="2" />
+          <TextBlock Name="Zusammenfassung" Classes="neben" Text="{Binding Zusammenfassung}" />
+        </FlexPanel>
+        <TextBlock Classes="text" Text="Noch keine Anlage erfasst." IsVisible="{Binding !HatZeilen}" />
+        <ItemsControl Name="Anlagen" Classes="tabelle" ItemsSource="{Binding Zeilen}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="m:Firmwarezeile">
+              <Border Classes="zeile" Padding="0,14">
+                <FlexPanel Wrap="Wrap" ColumnSpacing="24" RowSpacing="8" AlignItems="Center">
+                  <StackPanel Flex.Basis="250" Flex.Grow="1">
+                    <Button Classes="link dunkel" MinHeight="32" HorizontalAlignment="Left" Command="{Binding Oeffne}"
+                            AutomationProperties.Name="{Binding OeffneName}">
+                      <TextBlock Text="{Binding Name}" TextWrapping="Wrap" TextDecorations="Underline" />
+                    </Button>
+                    <TextBlock Classes="neben" Text="{Binding Kunde}" />
+                    <TextBlock Classes="neben" Text="{Binding Geraet}" />
+                  </StackPanel>
+                  <StackPanel Flex.Basis="210" Flex.Grow="0.6">
+                    <TextBlock Classes="feld" Text="{Binding Main}" />
+                    <TextBlock Classes="feld" Text="{Binding Hmi}" />
+                    <TextBlock Classes="neben klein" Text="{Binding Gelesen}" IsVisible="{Binding HatStand}" />
+                  </StackPanel>
+                  <TextBlock Classes="text" Classes.fehler="{Binding Warnt}" Flex.Basis="250" Flex.Grow="1" Text="{Binding Text}" />
+                  <Button Classes="sekundaer" Content="Deye anfragen" Command="{Binding Frage}"
+                          AutomationProperties.Name="{Binding FrageName}" />
+                </FlexPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="neben klein" Text="Die gelesenen Versionen sind noch an keinem echten Gerät bestätigt. Vergleiche sie beim ersten Mal mit «Device Info» am Display." />
+      </StackPanel>
+    </Border>
+
+    <!-- Bestätigte Versionen -->
+    <Border Classes="karte" Padding="32,28">
+      <StackPanel Spacing="14">
+        <TextBlock Classes="titel-abschnitt" Text="Von Deye bestätigte Versionen" AutomationProperties.HeadingLevel="2" />
+        <TextBlock Classes="text" MaxWidth="900" HorizontalAlignment="Left"
+                   Text="Trage hier ein, was dir Deye geantwortet hat. Weicht eine Anlage davon ab, steht oben «Update prüfen». Ob eine andere Version älter oder neuer ist, erkennt die App nicht." />
+        <ItemsControl Name="Freigaben" Classes="tabelle" ItemsSource="{Binding Freigaben}" IsVisible="{Binding HatFreigaben}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="m:Freigabezeile">
+              <Border Classes="zeile" Padding="0,12">
+                <FlexPanel Wrap="Wrap" ColumnSpacing="20" RowSpacing="2" AlignItems="Center">
+                  <StackPanel Flex.Basis="300" Flex.Grow="1">
+                    <TextBlock Classes="feld" Text="{Binding Titel}" />
+                    <TextBlock Classes="text" Text="{Binding Version}" />
+                    <TextBlock Classes="neben klein" Text="{Binding Herkunft}" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="20">
+                    <Button Classes="link" Content="Ändern" Command="{Binding Aendere}" AutomationProperties.Name="{Binding AendereName}" />
+                    <Button Classes="link gefahr" Content="Löschen" Command="{Binding Loesche}" AutomationProperties.Name="{Binding LoescheName}" />
+                  </StackPanel>
+                </FlexPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Classes="sekundaer" HorizontalAlignment="Left" Content="Version eintragen" Command="{Binding EintragenCommand}"
+                IsVisible="{Binding !Bearbeitet}" />
+        <StackPanel Name="Eintrag" Spacing="14" MaxWidth="720" HorizontalAlignment="Stretch" IsVisible="{Binding Bearbeitet}">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="feld" Text="Modell" />
+            <ComboBox Name="Modell" ItemsSource="{Binding Modelle}" SelectedItem="{Binding Modell}" PlaceholderText="Modell wählen"
+                      AutomationProperties.Name="Modell">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="k:Modell">
+                  <TextBlock Text="{Binding Name}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+          <StackPanel Spacing="6">
+            <TextBlock Classes="feld" Text="Bezeichnung laut Typenschild, wenn die Version nur für dieses Gerät gilt" />
+            <TextBox Name="Bezeichnung" Text="{Binding Geraetetyp}" MaxLength="120" PlaceholderText="leer: gilt für alle Geräte des Modells"
+                     AutomationProperties.Name="Bezeichnung laut Typenschild" />
+          </StackPanel>
+          <Grid ColumnDefinitions="1.4*,*" ColumnSpacing="12">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="feld" Text="MAIN" />
+              <TextBox Name="Main" Text="{Binding Main}" MaxLength="40" PlaceholderText="____-____-____" AutomationProperties.Name="Version MAIN" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="6">
+              <TextBlock Classes="feld" Text="HMI" />
+              <TextBox Name="Hmi" Text="{Binding Hmi}" MaxLength="40" PlaceholderText="____-____" AutomationProperties.Name="Version HMI" />
+            </StackPanel>
+          </Grid>
+          <StackPanel Spacing="6">
+            <TextBlock Classes="feld" Text="Woher die Angabe kommt" />
+            <TextBox Name="Quelle" Text="{Binding Quelle}" MaxLength="200" PlaceholderText="E-Mail vom Deye-Support mit Datum"
+                     AutomationProperties.Name="Woher die Angabe kommt" />
+          </StackPanel>
+          <TextBlock Classes="fehler" Text="{Binding Fehler}" AutomationProperties.LiveSetting="Polite"
+                     IsVisible="{Binding Fehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <WrapPanel ItemSpacing="12" LineSpacing="12">
+            <Button Classes="primaer" Content="Speichern" Command="{Binding SpeichernCommand}" />
+            <Button Classes="sekundaer" Content="Abbrechen" Command="{Binding AbbrechenCommand}" />
+          </WrapPanel>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

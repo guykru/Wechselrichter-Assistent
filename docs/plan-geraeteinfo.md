@@ -40,6 +40,8 @@ Quellen: Deye-Protokoll für dreiphasige Hybridgeräte V100 (P), ha-solarman `de
 | 598 bis 600, 609 | Netzspannung je Phase, Frequenz | 0.1 V, 0.01 Hz | P, H |
 | 672 bis 683 | Solareingänge: Leistung, Spannung, Strom | 1 W (HV 10 W), 0.1 V, 0.1 A | P, H |
 
+Die Firmware MAIN und HMI merkt sich die App für die Übersicht aller Anlagen, siehe [plan-firmware.md](plan-firmware.md).
+
 ## Bewusst weggelassen
 
 - Netzcode: Die bekannte Liste zu Register 182 ist unvollständig. Er bleibt «von Hand prüfen».

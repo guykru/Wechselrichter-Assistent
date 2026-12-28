@@ -50,8 +50,24 @@ public sealed class Testdialoge : IDateidialoge
 
     public Task<bool> OeffneAdresse(Uri adresse)
     {
-        Geoeffnet = adresse.ToString();
-        return Task.FromResult(true);
+        Geoeffnet = HatProgramm ? adresse.AbsoluteUri : null;
+        return Task.FromResult(HatProgramm);
+    }
+
+    public string? Kopiert { get; private set; }
+
+    /// <summary>Falsch: Zu keiner Adresse gibt es ein Programm.</summary>
+    public bool HatProgramm { get; set; } = true;
+
+    public Task Kopiere(string text)
+    {
+        if (Defekt)
+        {
+            return Task.FromException(new InvalidOperationException("Testfehler"));
+        }
+
+        Kopiert = text;
+        return Task.CompletedTask;
     }
 
     public Task<string?> WaehleOrdner(string titel) =>

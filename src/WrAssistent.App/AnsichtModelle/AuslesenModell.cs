@@ -364,6 +364,15 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
         MeldeSpeicherfehler();
         try
         {
+            Firmwarevergleich.Merke(_haupt.Dienste, _anlage.Gespeichert, geraet);
+        }
+        catch (Exception e) when (HauptModell.IstSpeicherfehler(e))
+        {
+            _haupt.Meldung = $"Die Firmware ist nicht gespeichert: {e.Message}";
+        }
+
+        try
+        {
             _anlage.Aktualisiere();
         }
         catch (Exception e) when (HauptModell.IstSpeicherfehler(e))
