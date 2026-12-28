@@ -4,7 +4,7 @@
     <OutputType>WinExe</OutputType>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!-- Die Version des Installers kommt von hier. Beim Anheben auch installer.yml und pruefe.ps1 anpassen. -->
-    <Version>1.10.0</Version>
+    <Version>1.10.1</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- So heisst die App im Task-Manager. -->
     <AssemblyTitle>Wechselrichter-Assistent</AssemblyTitle>
