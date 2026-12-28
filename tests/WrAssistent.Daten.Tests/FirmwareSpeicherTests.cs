@@ -82,6 +82,26 @@ public sealed class FirmwareSpeicherTests : IDisposable
         Assert.Equal([Freigabe("A"), Freigabe("B")], _firmware.Freigaben());
     }
 
+    // Der Vergleich übergeht Striche und Leerschläge. Zwei solche Einträge wären für ihn derselbe.
+    [Theory]
+    [InlineData("SUN-15K-SG05LP3-EU", "sun 15k sg05lp3 eu")]
+    [InlineData("", " - ")]
+    public void Anders_geschrieben_ist_dieselbe_Bezeichnung(string erste, string zweite)
+    {
+        _firmware.Speichere(Freigabe(erste));
+        Assert.Throws<FreigabeVorhanden>(() => _firmware.Speichere(Freigabe(zweite)));
+        Assert.Equal(Freigabe(erste), Assert.Single(_firmware.Freigaben()));
+
+        // Sich selbst darf ein Eintrag ersetzen, mit derselben oder einer anderen Schreibweise.
+        _firmware.Speichere(Freigabe(erste, "2005-1130-1807"), Freigabe(erste));
+        _firmware.Speichere(Freigabe(zweite), Freigabe(erste));
+        Assert.Equal(Freigabe(zweite), Assert.Single(_firmware.Freigaben()));
+
+        // Ein anderes Modell ist nicht betroffen.
+        _firmware.Speichere(Freigabe(erste) with { ModellId = "lv-12" });
+        Assert.Equal(2, _firmware.Freigaben().Count);
+    }
+
     [Fact]
     public void Ohne_Quelle_keine_Freigabe()
     {

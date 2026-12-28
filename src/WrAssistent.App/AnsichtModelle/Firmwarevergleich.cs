@@ -38,10 +38,10 @@ internal static class Firmwarevergleich
         }
 
         var modell = freigaben.Where(f => f.ModellId == stand.ModellId).ToList();
-        var typ = Kern(anlage.Geraetetyp);
+        var typ = Firmwarefreigabe.Kern(anlage.Geraetetyp);
         // Die genaue Bezeichnung geht vor. Derselbe Leistungstyp kann aus verschiedenen Geräten bestehen.
-        var passend = modell.FirstOrDefault(f => typ.Length > 0 && Kern(f.Geraetetyp) == typ)
-            ?? modell.FirstOrDefault(f => Kern(f.Geraetetyp).Length == 0);
+        var passend = modell.FirstOrDefault(f => typ.Length > 0 && Firmwarefreigabe.Kern(f.Geraetetyp) == typ)
+            ?? modell.FirstOrDefault(f => Firmwarefreigabe.Kern(f.Geraetetyp).Length == 0);
         if (passend is null)
         {
             return new(Firmwarelage.OhneVergleich, modell.Count > 0 && typ.Length == 0
@@ -68,7 +68,4 @@ internal static class Firmwarevergleich
     /// <summary>Gehört der Stand noch zum Gerät, das bei der Anlage steht?</summary>
     public static bool Gilt(Anlage anlage, Firmwarestand stand) =>
         Seriennummern.Warnung(anlage.Seriennummer, stand.Seriennummer) is null;
-
-    // «SUN-12K-SG04LP3-EU» und «sun 12k sg04lp3 eu» meinen dasselbe Gerät.
-    private static string Kern(string typ) => string.Concat(typ.Where(char.IsLetterOrDigit)).ToUpperInvariant();
 }

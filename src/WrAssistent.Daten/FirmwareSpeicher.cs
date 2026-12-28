@@ -13,7 +13,12 @@ public record Firmwarestand(Guid AnlageId, string ModellId, string Seriennummer,
 /// <param name="Hmi">Leer, wenn Deye nur MAIN genannt hat.</param>
 /// <param name="Quelle">Woher die Angabe kommt. Pflicht.</param>
 public record Firmwarefreigabe(string ModellId, string Geraetetyp, string Main, string Hmi, string Quelle,
-    DateTimeOffset Zeit);
+    DateTimeOffset Zeit)
+{
+    /// <summary>«SUN-12K-SG04LP3-EU» und «sun 12k sg04lp3 eu» meinen dasselbe Gerät.</summary>
+    public static string Kern(string geraetetyp) =>
+        string.Concat(geraetetyp.Where(char.IsLetterOrDigit)).ToUpperInvariant();
+}
 
 /// <summary>Für dieses Modell und diese Bezeichnung ist schon eine Version eingetragen.</summary>
 public class FreigabeVorhanden(string meldung) : Exception(meldung);
@@ -58,26 +63,24 @@ public class FirmwareSpeicher(Datenbank db)
     /// <exception cref="FreigabeVorhanden"/>
     public void Speichere(Firmwarefreigabe neu, Firmwarefreigabe? alt = null)
     {
-        const int Schluessel = 1555; // SQLITE_CONSTRAINT_PRIMARYKEY
         if (string.IsNullOrWhiteSpace(neu.Quelle))
             throw new ArgumentException("Eine bestätigte Version braucht eine Quelle.", nameof(neu));
-        try
+        db.Transaktion(t =>
         {
-            db.Transaktion(t =>
-            {
-                if (alt is not null)
-                    Loesche(t, alt);
-                return t.Fuehre(
-                    "INSERT INTO firmware_freigaben (modell_id, geraetetyp, main, hmi, quelle, zeit) " +
-                    "VALUES ($modell, $typ, $main, $hmi, $quelle, $zeit)",
-                    ("$modell", neu.ModellId), ("$typ", neu.Geraetetyp), ("$main", neu.Main), ("$hmi", neu.Hmi),
-                    ("$quelle", neu.Quelle), ("$zeit", Text(neu.Zeit)));
-            });
-        }
-        catch (SqliteException e) when (e.SqliteExtendedErrorCode == Schluessel)
-        {
-            throw new FreigabeVorhanden("Für dieses Modell und diese Bezeichnung gibt es schon einen Eintrag. Ändere jenen.");
-        }
+            if (alt is not null)
+                Loesche(t, alt);
+            // Der Schlüssel der Tabelle fängt nur Gross und Klein ab, der Vergleich übergeht auch Striche und Leerschläge.
+            var kern = Firmwarefreigabe.Kern(neu.Geraetetyp);
+            if (t.Lies(z => z.GetString(0), "SELECT geraetetyp FROM firmware_freigaben WHERE modell_id = $modell",
+                    ("$modell", neu.ModellId)).Any(typ => Firmwarefreigabe.Kern(typ) == kern))
+                throw new FreigabeVorhanden(
+                    "Für dieses Modell und diese Bezeichnung gibt es schon einen Eintrag. Ändere jenen.");
+            return t.Fuehre(
+                "INSERT INTO firmware_freigaben (modell_id, geraetetyp, main, hmi, quelle, zeit) " +
+                "VALUES ($modell, $typ, $main, $hmi, $quelle, $zeit)",
+                ("$modell", neu.ModellId), ("$typ", neu.Geraetetyp), ("$main", neu.Main), ("$hmi", neu.Hmi),
+                ("$quelle", neu.Quelle), ("$zeit", Text(neu.Zeit)));
+        });
     }
 
     public void Loesche(Firmwarefreigabe f) => db.Transaktion(t => Loesche(t, f));
