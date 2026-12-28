@@ -1,3 +1,4 @@
+using System.Globalization;
 using WrAssistent.Daten;
 using WrAssistent.DeyeLesen;
 
@@ -17,13 +18,42 @@ internal static class Firmwarevergleich
     /// <summary>Merkt sich die Firmware des Geräts, wenn es zur Anlage gehört und sie ganz genannt hat.</summary>
     public static void Merke(Dienste dienste, Anlage anlage, Geraet geraet)
     {
-        if (geraet is { Version: { } version, ModellId: { } modell }
-            && Seriennummern.Warnung(anlage.Seriennummer, geraet.Seriennummer) is null)
+        if (Stand(anlage, geraet, dienste.Jetzt) is { } stand)
         {
-            dienste.Firmware.Merke(new Firmwarestand(anlage.Id, modell, geraet.Seriennummer, version.Main, version.Hmi,
-                dienste.Jetzt));
+            dienste.Firmware.Merke(stand);
         }
     }
+
+    /// <summary>Null, wenn das Gerät nicht zur Anlage gehört oder seine Firmware nicht ganz genannt hat.</summary>
+    public static Firmwarestand? Stand(Anlage anlage, Geraet geraet, DateTimeOffset zeit) =>
+        geraet is { Version: { } version, ModellId: { } modell }
+            && Seriennummern.Warnung(anlage.Seriennummer, geraet.Seriennummer) is null
+            ? new Firmwarestand(anlage.Id, modell, geraet.Seriennummer, version.Main, version.Hmi, zeit) : null;
+
+    /// <summary>
+    /// Die Anlage, wie sie im PDF steht: mit der zuletzt gelesenen Firmware und dem Tag. Was der Installateur von
+    /// Hand eingetragen hat, bleibt davor stehen.
+    /// </summary>
+    public static Anlage FuerBericht(Anlage anlage, Firmwarestand? stand)
+    {
+        if (stand is null || !Gilt(anlage, stand))
+        {
+            return anlage;
+        }
+
+        var gelesen = $"MAIN {stand.Main}, HMI {stand.Hmi}, gelesen am "
+            + stand.Zeit.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+        return anlage with
+        {
+            Firmware = IstVonDerApp(anlage.Firmware) ? gelesen : $"{anlage.Firmware.Trim()}; {gelesen}",
+        };
+    }
+
+    /// <summary>Leer oder in der Form von <see cref="Geraet.Firmware"/>, also nicht von Hand eingetragen.</summary>
+    public static bool IstVonDerApp(string firmware) => string.IsNullOrWhiteSpace(firmware)
+        || (firmware.StartsWith("Protokoll ", StringComparison.Ordinal)
+            && firmware.Contains(", Haupt ", StringComparison.Ordinal)
+            && firmware.Contains(", Kommunikation ", StringComparison.Ordinal));
 
     public static Firmwareurteil Beurteile(Anlage anlage, Firmwarestand? stand, IReadOnlyList<Firmwarefreigabe> freigaben)
     {

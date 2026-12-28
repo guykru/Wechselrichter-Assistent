@@ -72,8 +72,10 @@ public sealed partial class SchreibenModell
         _zuSehen = test?.OffeneSicht(alle, _haupt.Vorgang?.Eintrag);
         Displayfrage = _zuSehen is { } a ? $"Zeigt das Display bei «{a.Bezeichnung}» jetzt {a.NachherText}?" : null;
         Teststopp = test?.Stoppgrund(alle) is { } grund ? Stopptext(grund, test, anfang!) : null;
-        var bestanden = Testlauf.Reihenfolge.Count(id => test?.Stand(id, alle) == Einzelstand.Bestanden);
-        Teststand = test is null ? "" : $"{bestanden} von {Testlauf.Reihenfolge.Count} Einstellungen bestanden";
+        // Was für kein Modell freigegeben ist, gehört nicht zum Test.
+        var imTest = Testlauf.Reihenfolge.Where(id => _karte.Freigaben.Any(f => f.SollwertIds.Contains(id))).ToList();
+        var bestanden = imTest.Count(id => test?.Stand(id, alle) == Einzelstand.Bestanden);
+        Teststand = test is null ? "" : $"{bestanden} von {imTest.Count} Einstellungen bestanden";
         var ende = test?.GueltigesEnde(alle) is { } id ? _haupt.Dienste.Aenderungen.Stand(id) : null;
         var unterschiede = ende is null ? null : Unterschiede(anfang!, ende);
         VergleichIstGut = unterschiede is { Count: 0 };

@@ -106,6 +106,7 @@ public sealed partial class KontrolleModell : ObservableObject, IDisposable, IUn
     private Geraet? _geraet;
     private IReadOnlyDictionary<string, string> _frueher = new Dictionary<string, string>();
     private Ergebniswahl _vorschlag;
+    private bool _meldungenFehlen;
 
     public KontrolleModell(HauptModell haupt, AnlageModell anlage, Geraetezugang zugang)
     {
@@ -266,8 +267,10 @@ public sealed partial class KontrolleModell : ObservableObject, IDisposable, IUn
     private void ZumAbschluss()
     {
         // Solange der Installateur nicht selbst gewählt hat, folgt das Ergebnis dem, was offen ist.
-        var vorschlag = !HatAenderungen && !HatFirmware && !HatMeldungen && Punkte.All(p => p.Abgehakt)
-            ? Ergebnisse[0]
+        // Was die App nicht lesen konnte, ist nicht «In Ordnung».
+        var vorschlag = Meldungen.Any(m => m.Fehler) ? Ergebnisse[2]
+            : !HatAenderungen && !HatFirmware && !HatMeldungen && !_meldungenFehlen && !UhrFalsch
+                && Punkte.All(p => p.Abgehakt) ? Ergebnisse[0]
             : Ergebnisse[1];
         if (Ergebnis == _vorschlag)
         {
@@ -453,7 +456,8 @@ public sealed partial class KontrolleModell : ObservableObject, IDisposable, IUn
 
         Unvollstaendig = info is null || info.Fehler.Count > 0;
         Meldungen = info?.Meldungen ?? [];
-        Meldungstitel = info?.Meldungen is null ? "Meldungen nicht gelesen" : Zaehle(Meldungen);
+        _meldungenFehlen = info?.Meldungen is null;
+        Meldungstitel = _meldungenFehlen ? "Meldungen nicht gelesen" : Zaehle(Meldungen);
         Batterie = info?.Gruppen.FirstOrDefault(g => g.Titel == "Batterie")?.Zeilen ?? [];
         Geraet = info?.Gruppen.FirstOrDefault(g => g.Titel == "Zustand")?.Zeilen ?? [];
         var abweichung = info?.Uhr - jetzt.DateTime;
@@ -606,7 +610,10 @@ public sealed partial class KontrolleModell : ObservableObject, IDisposable, IUn
         var e = anlage.Eckdaten;
         IEnumerable<Kontrollaenderung> firmware = Firmware is null ? []
             : [new Kontrollaenderung("Firmware", "", Firmware, Aenderungsentscheid.Kenntnis)];
-        return new KontrollDaten(anlage, dienste.Modul.Modelle.FirstOrDefault(m => m.Id == e.ModellId),
+        var gelesen = _geraet is { } geraet ? Firmwarevergleich.Stand(anlage, geraet, dienste.Jetzt) : null;
+        return new KontrollDaten(
+            Firmwarevergleich.FuerBericht(anlage, gelesen ?? dienste.Firmware.Staende().GetValueOrDefault(anlage.Id)),
+            dienste.Modul.Modelle.FirstOrDefault(m => m.Id == e.ModellId),
             dienste.Modul.Batterien.FirstOrDefault(b => b.Id == e.BatterieId), dienste.Jetzt,
             Vergleichstext[(Vergleichstext.IndexOf(". ", StringComparison.Ordinal) + 2)..], Ergebnis.Name, Bemerkung,
             [.. Aenderungen.Select(a => new Kontrollaenderung($"{a.Seite}, {a.Name}", a.Frueher, a.Heute, a.Entscheid)),

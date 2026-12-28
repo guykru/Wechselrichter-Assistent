@@ -359,7 +359,7 @@ Zuerst eine unabhängige Prüfung des ganzen Branches mit superpowers:requesting
 
 - [ ] Werte vom Display fotografieren, Testbericht speichern, Backup erstellen.
 - [ ] Mit aktivierter Sperre «Lock all changes» einen Wert schreiben. Notieren, ob das Gerät ihn annimmt.
-- [ ] Für jede der elf Einstellungen, eine nach der anderen:
+- [ ] Für jede der acht freigegebenen Einstellungen, eine nach der anderen (Entscheid vom 27.12.2026: ohne Lade-, Entlade- und Netzladestrom, die Testversion sperrt sie):
   1. Am Display leicht abweichend einstellen und neu auslesen.
   2. Mit der App den Sollwert schreiben und am Display vergleichen.
   3. Mit der App den alten Wert zurückschreiben und am Display vergleichen.

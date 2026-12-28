@@ -360,6 +360,7 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
                 Bemerkung = _dienste.Anlagen.Bemerkung(a.Id),
                 Verbindung = _dienste.Anlagen.Verbindung(a.Id),
                 Fotos = _dienste.Fotos.Fotos(a.Id).OrderBy(f => f.Id),
+                Kontrolle = _dienste.Kontrollen.Letzte(a.Id),
             }));
         }
 
@@ -370,6 +371,12 @@ public sealed partial class Backupdienst : ObservableObject, IDisposable
             Zuordnung = _dienste.Kunden.Zuordnung().OrderBy(z => z.Key),
             Verlauf = _dienste.Verlauf.Alle().OrderBy(e => e.Id),
             Aenderungen = _dienste.Aenderungen.Alle().OrderBy(a => a.Id),
+            Erinnerungen = _dienste.Erinnerungen.Alle().OrderBy(e => e.Id),
+            Freigaben = _dienste.Firmware.Freigaben(),
+            // Ohne die Zeit: Dieselbe Firmware nochmals gelesen ist nichts Neues.
+            Firmware = _dienste.Firmware.Staende().Values.Select(s => s with { Zeit = default }).OrderBy(s => s.AnlageId),
+            Cloud = _dienste.CloudAnlagen.Zuordnung().OrderBy(c => c.Value).ThenBy(c => c.Key.Anbieter, StringComparer.Ordinal)
+                .ThenBy(c => c.Key.Nummer),
         }));
         summe.AppendData(JsonSerializer.SerializeToUtf8Bytes(_dienste.Vorgaben.Alle()));
 

@@ -99,7 +99,8 @@ public static class Protokollablage
         var e = anlage.Eckdaten;
         var staende = dienste.Anlagen.Schritte(anlage.Id);
         var fotos = dienste.Fotos.Fotos(anlage.Id);
-        return new ProtokollDaten(art, anlage, satz, ist, entscheidungen, fotos, dienste.Jetzt,
+        return new ProtokollDaten(art,
+            Firmwarevergleich.FuerBericht(anlage, dienste.Firmware.Staende().GetValueOrDefault(anlage.Id)), satz, ist, entscheidungen, fotos, dienste.Jetzt,
             [.. new Menuenamen(dienste.Einstellungen).Wende(e.ModellId, Auswahl.Schritte(dienste.Modul, e)).Select(s =>
                 new SchrittMitStand(s, staende.GetValueOrDefault(s.Id, Schrittstand.Offen)))],
             dienste.Anlagen.Bemerkung(anlage.Id), nichtGeprueft, vorschlaege,

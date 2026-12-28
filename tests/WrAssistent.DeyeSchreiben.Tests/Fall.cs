@@ -15,8 +15,14 @@ internal static class Fall
 
     public static readonly Anlagenbezug Anlage = new("lv-15", Seriennummer, "lv-5", "SE-G5.1 Pro-B", 4);
 
+    // Die ausgelieferte Karte gibt die Ströme nicht frei. Ihre Regeln gelten trotzdem und bleiben geprüft.
+    public static readonly Schreibkarte MitStroemen = Schreibkarte.Eingebettet with
+    {
+        Freigaben = [new("lv-15", null, Freigabestand.ImTest, [.. Schreibkarte.Eingebettet.Register.Select(e => e.Id)], "Test")],
+    };
+
     public static Schreibplan Plan(Schreibkarte? karte = null, bool testversion = true) =>
-        new(karte ?? Schreibkarte.Eingebettet, Modelle, Batterien, testversion);
+        new(karte ?? MitStroemen, Modelle, Batterien, testversion);
 
     public static Auslesung Auslesung(IReadOnlyDictionary<ushort, ushort> register, string? modellVonHand = null)
     {

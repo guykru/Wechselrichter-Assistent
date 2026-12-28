@@ -348,14 +348,14 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
             return;
         }
 
-        // Nur ergänzen. Was im Feld steht, hat der Installateur eingegeben.
+        // Was der Installateur eingegeben hat, bleibt. Nur die eigene Angabe zur Firmware hält die App aktuell.
         var geraet = _auslesung!.Geraet;
         if (string.IsNullOrWhiteSpace(_anlage.Seriennummer))
         {
             _anlage.Seriennummer = geraet.Seriennummer;
         }
 
-        if (string.IsNullOrWhiteSpace(_anlage.Firmware))
+        if (geraet.Firmware.Length > 0 && Firmwarevergleich.IstVonDerApp(_anlage.Firmware))
         {
             _anlage.Firmware = geraet.Firmware;
         }

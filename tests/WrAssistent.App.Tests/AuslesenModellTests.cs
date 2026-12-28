@@ -169,6 +169,22 @@ public sealed class AuslesenModellTests : IAsyncDisposable
         Assert.Equal(15, _t.Speicher.Istwerte(_t.Haupt.Gewaehlt.Id).Count);
     }
 
+    // Was die App selbst eingetragen hat, hält sie aktuell. Von Hand Eingetragenes bleibt.
+    [Theory]
+    [InlineData("Protokoll 1.4, Haupt 2005-1100, Kommunikation 1001-C000", "Protokoll 1.5")]
+    [InlineData("1.0", "1.0")]
+    public async Task Nach_einem_Update_ersetzt_das_Auslesen_nur_die_eigene_Angabe(string vorher, string beginn)
+    {
+        var m = Oeffne(_t.Lege(Fuenfzehn));
+        _t.Haupt.Gewaehlt!.Firmware = vorher;
+        await m.SucheCommand.ExecuteAsync(null);
+        m.Verglichen = true;
+
+        m.UebernehmenCommand.Execute(null);
+
+        Assert.StartsWith(beginn, Gespeichert().Item2);
+    }
+
     // Beim ersetzten Gerät stimmt auch die alte Firmware nicht mehr.
     [Fact]
     public async Task Ersetztes_Geraet_bringt_seine_Firmware_mit()
