@@ -62,6 +62,25 @@ public sealed class FirmwareTests : IDisposable
 
     // Vergleich
 
+    [Theory]
+    [InlineData("", "MAIN 2005-1130-1807, HMI 1001-C047, gelesen am 28.12.2026")]
+    [InlineData("Protokoll 1.5, Haupt 2005-1128, Kommunikation 1001-C047",
+        "MAIN 2005-1130-1807, HMI 1001-C047, gelesen am 28.12.2026")]
+    [InlineData("von Hand", "von Hand; MAIN 2005-1130-1807, HMI 1001-C047, gelesen am 28.12.2026")]
+    public void Protokoll_und_Pruefbericht_nennen_die_zuletzt_gelesene_Firmware(string eingetragen, string erwartet)
+    {
+        var anlage = _t.Lege() with { Seriennummer = "TEST000001", Firmware = eingetragen };
+        _t.Speicher.Speichere(anlage);
+        _t.Haupt.Dienste.Firmware.Merke(new Firmwarestand(anlage.Id, "lv-12", "TEST000001", "2005-1130-1807",
+            "1001-C047", new DateTimeOffset(2026, 12, 28, 9, 0, 0, TimeSpan.Zero)));
+
+        Assert.Equal(erwartet, Protokollablage.Einrichtung(_t.Haupt.Dienste, anlage.Id).Anlage.Firmware);
+
+        // Nach einem Gerätetausch gilt der alte Stand nicht mehr.
+        _t.Speicher.Speichere(anlage with { Seriennummer = "TEST000002" });
+        Assert.Equal(eingetragen, Protokollablage.Einrichtung(_t.Haupt.Dienste, anlage.Id).Anlage.Firmware);
+    }
+
     [Fact]
     public void Gleich_oder_anders()
     {

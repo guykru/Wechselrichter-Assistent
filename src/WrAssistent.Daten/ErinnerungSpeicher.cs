@@ -14,6 +14,8 @@ public class ErinnerungSpeicher(Datenbank db)
     private const string Tag = "yyyy-MM-dd";
     private const string Auswahl = "SELECT id, kunde_id, faellig, text, erledigt FROM erinnerungen";
 
+    public IReadOnlyList<Erinnerung> Alle() => Lies("");
+
     /// <summary>Alle offenen, die älteste zuerst.</summary>
     public IReadOnlyList<Erinnerung> Offene() => Lies(" WHERE erledigt IS NULL");
 

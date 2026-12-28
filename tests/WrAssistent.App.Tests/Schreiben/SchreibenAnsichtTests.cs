@@ -17,11 +17,9 @@ public sealed class SchreibenAnsichtTests
     {
         await using var geraet = new DeyeAttrappe(false, Beispiel.Lv15());
         geraet.Register[117] = 9;
-        geraet.Register[108] = 60;
         geraet.Register[145] = 0;
         using var t = new Testumgebung(zugang: AuslesenModellTests.Zugang(modbus: geraet));
         var anlage = SchreibenModellTests.Lege(t);
-        t.Haupt.Dienste.Vorgaben.Speichere(new Vorgabe("lv-15", "lv-5", 4, "batterie.ladestrom", "180", t.Haupt.Dienste.Jetzt));
         t.Oeffne(anlage);
         t.Haupt.OeffneReiter("schreiben");
         var fenster = t.Zeige(breite, hoehe);
@@ -36,10 +34,10 @@ public sealed class SchreibenAnsichtTests
         Testumgebung.Ruhe();
         fenster.Finde<Button>("Ja").Command!.Execute(null);
         Testumgebung.Ruhe();
-        Assert.Equal(3, fenster.Sichtbar<Button>().Count(b => b.Content as string == "Schreiben"));
+        Assert.Equal(2, fenster.Sichtbar<Button>().Count(b => b.Content as string == "Schreiben"));
         LeseansichtenTests.Halte(fenster, "schreiben-werte");
 
-        modell.Zeilen.Single(z => z.SollwertId == "batterie.ladestrom").Schreibe.Execute(null);
+        modell.Zeilen.Single(z => z.SollwertId == "solarverkauf").Schreibe.Execute(null);
         Testumgebung.Ruhe();
         LeseansichtenTests.Halte(fenster, "schreiben-frage");
         fenster.Finde<Button>("Ja").Command!.Execute(null);

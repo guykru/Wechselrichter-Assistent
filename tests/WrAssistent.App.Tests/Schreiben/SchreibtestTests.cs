@@ -100,7 +100,7 @@ public sealed class SchreibtestTests : IAsyncDisposable
         _m.DisplayStimmtCommand.Execute(null);
 
         Assert.Equal("Schreibtest bestanden", Zeile("solar.max").Teststand);
-        Assert.StartsWith("1 von 11", _m.Teststand);
+        Assert.StartsWith("1 von 8", _m.Teststand);
         Assert.Contains("wieder 14500 W ein", Glatt(_m.Testschritt));
         await _m.VergleicheCommand.ExecuteAsync(null);
         Assert.False(_m.VergleichIstGut);

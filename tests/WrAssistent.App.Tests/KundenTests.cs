@@ -610,10 +610,17 @@ public sealed class KundenTests : IDisposable
     [InlineData("kunde")]
     [InlineData("zuordnung")]
     [InlineData("besuch")]
+    [InlineData("erinnerung")]
+    [InlineData("erledigt")]
+    [InlineData("kontrolle")]
+    [InlineData("freigabe")]
+    [InlineData("firmware")]
+    [InlineData("cloud")]
     public async Task Aenderungen_an_Kunden_gelten_als_nicht_gesichert(string was)
     {
         var kunde = _t.LegeKunde();
         var anlage = _t.Lege();
+        var alte = Haupt.Dienste.Erinnerungen.Merke(kunde.Id, new DateOnly(2030, 1, 1), "Anrufen");
         var backup = Haupt.Backup;
         backup.MerkePasswort("langes Testpasswort");
         backup.SetzeZielordner(Directory.CreateDirectory(Path.Combine(_t.Ordner, "ziel")).FullName);
@@ -628,6 +635,25 @@ public sealed class KundenTests : IDisposable
             case "zuordnung":
                 Haupt.Dienste.Kunden.OrdneZu(anlage.Id, kunde.Id);
                 break;
+            case "erinnerung":
+                Haupt.Dienste.Erinnerungen.Merke(kunde.Id, new DateOnly(2030, 1, 2), "Nochmals anrufen");
+                break;
+            case "erledigt":
+                Haupt.Dienste.Erinnerungen.Erledige(alte.Id, Haupt.Dienste.Jetzt);
+                break;
+            case "kontrolle":
+                Haupt.Dienste.Kontrollen.Merke(new Kontrolle(Guid.NewGuid(), anlage.Id, Haupt.Dienste.Jetzt, "{}"));
+                break;
+            case "freigabe":
+                Haupt.Dienste.Firmware.Speichere(
+                    new Firmwarefreigabe("lv-12", "", "2005-1130-0000", "", "Test", Haupt.Dienste.Jetzt));
+                break;
+            case "firmware":
+                Haupt.Dienste.Firmware.Merke(Stand(anlage, Haupt.Dienste.Jetzt));
+                break;
+            case "cloud":
+                Haupt.Dienste.CloudAnlagen.Uebernimm([new Clouduebernahme(new Cloudnummer("Deye", 5), anlage.Id)]);
+                break;
             default:
                 Haupt.Dienste.Verlauf.NotiereBesuch(kunde.Id, null, Haupt.Dienste.Jetzt, "Vor Ort");
                 break;
@@ -636,6 +662,28 @@ public sealed class KundenTests : IDisposable
         backup.VergleicheDaten();
         await Bis(() => backup.Daten == Datenlage.Geaendert);
     }
+
+    // Sonst gälte nach jedem Blick in die Geräteinfo alles als nicht gesichert.
+    [Fact]
+    public async Task Dieselbe_Firmware_nochmals_gelesen_ist_keine_Aenderung()
+    {
+        var anlage = _t.Lege();
+        Haupt.Dienste.Firmware.Merke(Stand(anlage, Haupt.Dienste.Jetzt));
+        var backup = Haupt.Backup;
+        backup.MerkePasswort("langes Testpasswort");
+        backup.SetzeZielordner(Directory.CreateDirectory(Path.Combine(_t.Ordner, "ziel")).FullName);
+        await backup.Sichere();
+        await Bis(() => backup.Daten == Datenlage.Aktuell);
+
+        Haupt.Dienste.Firmware.Merke(Stand(anlage, Haupt.Dienste.Jetzt.AddHours(1)));
+        backup.VergleicheDaten();
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+
+        Assert.Equal(Datenlage.Aktuell, backup.Daten);
+    }
+
+    private static Firmwarestand Stand(Anlage anlage, DateTimeOffset zeit) =>
+        new(anlage.Id, "lv-12", "TEST000001", "2005-1128-0000", "1001-C047", zeit);
 
     private static async Task Bis(Func<bool> erreicht)
     {

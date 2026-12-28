@@ -14,7 +14,7 @@
     {"id": "solar.max", "start": 340, "anzahl": 1, "einheit": "W", "min": 1, "max": 32000, "quellen": [{"dokument": "ha-solarman deye_p3", "stelle": "Register 340"}, {"dokument": "Bericht zum SUN-8K-SG05LP3-EU-SM2, deye-modbus-ha Issue 7", "stelle": "mit 0x10 geschrieben und zurückgelesen"}]}
   ],
   "freigaben": [
-    {"modellId": "lv-15", "protokoll": null, "stand": "imTest", "sollwertIds": ["batterie.kapazitaet", "batterie.ladestrom", "batterie.entladestrom", "batterie.schwach", "netzladung.strom.betrieb", "netzladung.aktiv", "solarverkauf", "wochentage", "nutzungszeiten.soc", "nutzungszeiten.netz", "solar.max"], "beleg": "Plan Etappe 3, freigegeben am 26.12.2026. Schreibtest am Gerät ausstehend."}
+    {"modellId": "lv-15", "protokoll": null, "stand": "imTest", "sollwertIds": ["batterie.kapazitaet", "batterie.schwach", "netzladung.aktiv", "solarverkauf", "wochentage", "nutzungszeiten.soc", "nutzungszeiten.netz", "solar.max"], "beleg": "Plan Etappe 3, freigegeben am 26.12.2026. Ein Schreibtest ohne die drei Ströme freigegeben am 27.12.2026, am Gerät ausstehend."}
   ],
   "batterien": [
     {"typenschild": "SE-G5.1 Pro-B", "batterieId": "lv-5", "ladenJeModulA": 50, "entladenJeModulA": 50, "quelle": {"dokument": "Datenblatt SE-G5.1 Pro-B", "stelle": "empfohlener Strom"}},

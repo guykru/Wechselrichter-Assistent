@@ -340,6 +340,62 @@ public sealed class KontrolleModellTests : IAsyncDisposable
         Assert.Equal(["In Ordnung", "In Ordnung mit Bemerkungen", "Nacharbeit nötig"], m.Ergebnisse.Select(e => e.Name));
     }
 
+    private async Task<string> Vorschlag()
+    {
+        using var m = Oeffne(Lege());
+        await m.LiesCommand.ExecuteAsync(null);
+        foreach (var punkt in m.Punkte)
+        {
+            punkt.Abgehakt = true;
+        }
+
+        m.ZumAbschlussCommand.Execute(null);
+        return m.Ergebnis.Name;
+    }
+
+    [Fact]
+    public async Task Nicht_gelesene_Meldungen_sind_nicht_einfach_in_Ordnung()
+    {
+        for (ushort a = 500; a < 700; a++)
+        {
+            _geraet.Gesperrt.Add(a);
+        }
+
+        Assert.Equal("In Ordnung mit Bemerkungen", await Vorschlag());
+    }
+
+    [Fact]
+    public async Task Eine_falsche_Uhr_ist_nicht_einfach_in_Ordnung()
+    {
+        StelleGeraeteuhr(TimeSpan.FromMinutes(7));
+
+        Assert.Equal("In Ordnung mit Bemerkungen", await Vorschlag());
+    }
+
+    [Fact]
+    public async Task Ein_Fehler_am_Geraet_schlaegt_Nacharbeit_vor()
+    {
+        _geraet.Register[557] = 4;
+
+        Assert.Equal("Nacharbeit nötig", await Vorschlag());
+    }
+
+    [Fact]
+    public async Task Der_Bericht_nennt_die_eben_gelesene_Firmware()
+    {
+        var anlage = Lege();
+        _t.Speicher.Speichere(anlage = anlage with { Firmware = "Protokoll 1.5, Haupt 2005-1100, Kommunikation 1001-C000" });
+        using var m = await BisAbschluss(anlage);
+
+        await m.SchliesseAbCommand.ExecuteAsync(null);
+
+        using var pdf = PdfDocument.Open(_dialoge.Pdf!);
+        var text = string.Join(' ', pdf.GetPages().SelectMany(s => s.GetWords()).Select(w => w.Text));
+        Assert.Contains("Firmware MAIN 2005-1128-1807, HMI 1001-C047, gelesen am 15.06.2026", text);
+        // Die Angaben der Anlage gehören dem Auslesen.
+        Assert.Contains("2005-1100", _t.Speicher.Alle().Single().Firmware);
+    }
+
     private async Task<KontrolleModell> BisAbschluss(Anlage anlage)
     {
         var m = Oeffne(anlage);

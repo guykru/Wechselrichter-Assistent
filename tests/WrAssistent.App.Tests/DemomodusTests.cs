@@ -297,9 +297,10 @@ public sealed class DemomodusTests : IDisposable
         Testumgebung.Ruhe();
     }
 
+    // Unter Windows dauert es auf den Rechnern von GitHub manchmal länger als 10 Sekunden.
     private static async Task Bis(Func<bool> erreicht)
     {
-        for (var i = 0; i < 400 && !erreicht(); i++)
+        for (var i = 0; i < 1200 && !erreicht(); i++)
         {
             Testumgebung.Ruhe();
             await Task.Delay(25, TestContext.Current.CancellationToken);

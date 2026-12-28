@@ -29,7 +29,7 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
     private readonly HauptModell _haupt;
     private readonly AnlageModell _anlage;
     private readonly Geraetezugang _zugang;
-    private readonly Schreibkarte _karte = Schreibkarte.Eingebettet;
+    private readonly Schreibkarte _karte;
     private readonly Schreibplan _plan;
     private readonly CancellationTokenSource _ende = new();
     private Auslesung? _auslesung;
@@ -37,7 +37,13 @@ public sealed partial class SchreibenModell : ObservableObject, IDisposable, IUn
     private Vorgang? _eigener;
 
     public SchreibenModell(HauptModell haupt, AnlageModell anlage, Geraetezugang zugang)
+        : this(haupt, anlage, zugang, Schreibkarte.Eingebettet)
     {
+    }
+
+    internal SchreibenModell(HauptModell haupt, AnlageModell anlage, Geraetezugang zugang, Schreibkarte karte)
+    {
+        _karte = karte;
         _haupt = haupt;
         _anlage = anlage;
         _zugang = zugang;

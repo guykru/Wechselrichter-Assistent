@@ -3,6 +3,7 @@ using WrAssistent.App.Schreiben;
 using WrAssistent.Attrappe;
 using WrAssistent.Daten;
 using WrAssistent.DeyeLesen;
+using WrAssistent.DeyeSchreiben;
 using WrAssistent.DeyeLesen.Tests;
 using WrAssistent.Kern;
 
@@ -47,15 +48,23 @@ public sealed class SchreibenModellTests : IAsyncDisposable
         return anlage;
     }
 
-    private SchreibenModell Oeffne(Eckdaten? eckdaten = null, string batterie = "SE-G5.1 Pro-B")
+    // Die ausgelieferte Karte gibt die Ströme nicht frei. Ihr Ablauf bleibt für später geprüft.
+    private static readonly Schreibkarte MitStroemen = Schreibkarte.Eingebettet with
+    {
+        Freigaben = [new("lv-15", null, Freigabestand.ImTest, [.. Schreibkarte.Eingebettet.Register.Select(e => e.Id)], "Test")],
+    };
+
+    private SchreibenModell Oeffne(Eckdaten? eckdaten = null, string batterie = "SE-G5.1 Pro-B", Schreibkarte? karte = null)
     {
         _t.Oeffne(Lege(_t, eckdaten, batterie));
-        return _modell = new SchreibenModell(_t.Haupt, _t.Haupt.Gewaehlt!, AuslesenModellTests.Zugang(modbus: _geraet));
+        return _modell = new SchreibenModell(_t.Haupt, _t.Haupt.Gewaehlt!, AuslesenModellTests.Zugang(modbus: _geraet),
+            karte ?? Schreibkarte.Eingebettet);
     }
 
-    private async Task<SchreibenModell> Lies(Eckdaten? eckdaten = null, string batterie = "SE-G5.1 Pro-B")
+    private async Task<SchreibenModell> Lies(Eckdaten? eckdaten = null, string batterie = "SE-G5.1 Pro-B",
+        Schreibkarte? karte = null)
     {
-        var m = Oeffne(eckdaten, batterie);
+        var m = Oeffne(eckdaten, batterie, karte);
         await m.AuslesenCommand.ExecuteAsync(null);
         BeginneTest(_t, m);
         return m;
@@ -280,10 +289,26 @@ public sealed class SchreibenModellTests : IAsyncDisposable
         Assert.Empty(Buch);
     }
 
+    // Auch mit belegtem Batterietyp und eigenem Wert: Der freigegebene Schreibtest gilt ohne die Ströme.
+    [Theory]
+    [InlineData("batterie.ladestrom", "batterie.ladestrom")]
+    [InlineData("batterie.entladestrom", "batterie.entladestrom")]
+    [InlineData("netzladung.strom.betrieb", "netzladung.strom.inbetriebnahme")]
+    public async Task Stroeme_sind_in_der_Testversion_gesperrt(string id, string eingabe)
+    {
+        _t.Haupt.Dienste.Vorgaben.Speichere(new Vorgabe("lv-15", "lv-5", 4, eingabe, "100", _uhr.GetUtcNow()));
+
+        var zeile = Zeile(await Lies(), id);
+
+        Assert.False(zeile.KannSchreiben);
+        Assert.Contains("nicht freigegeben", zeile.Grund);
+        Assert.Equal(0, Befehle);
+    }
+
     [Fact]
     public async Task Offener_Strom_ohne_Eingabe()
     {
-        var m = await Lies();
+        var m = await Lies(karte: MitStroemen);
 
         var zeile = Zeile(m, "batterie.ladestrom");
         Assert.False(zeile.KannSchreiben);
@@ -295,7 +320,7 @@ public sealed class SchreibenModellTests : IAsyncDisposable
     {
         RichteBackupEin();
         _t.Haupt.Dienste.Vorgaben.Speichere(new Vorgabe("lv-15", "lv-5", 4, "batterie.ladestrom", "180", _uhr.GetUtcNow()));
-        var m = await Lies();
+        var m = await Lies(karte: MitStroemen);
 
         var zeile = Zeile(m, "batterie.ladestrom");
         Assert.Equal("180 A", Glatt(zeile.Neu));
@@ -317,7 +342,7 @@ public sealed class SchreibenModellTests : IAsyncDisposable
         _t.Haupt.Dienste.Vorgaben.Speichere(new Vorgabe("lv-15", "lv-5", 4, "netzladung.strom.inbetriebnahme", "100",
             _uhr.GetUtcNow()));
 
-        var m = await Lies();
+        var m = await Lies(karte: MitStroemen);
 
         Assert.Equal("100 A", Glatt(Zeile(m, "netzladung.strom.betrieb").Neu));
         Assert.True(Zeile(m, "netzladung.strom.betrieb").KannSchreiben);
@@ -328,7 +353,7 @@ public sealed class SchreibenModellTests : IAsyncDisposable
     {
         _t.Haupt.Dienste.Vorgaben.Speichere(new Vorgabe("lv-15", "lv-5", 4, "batterie.ladestrom", "180", _uhr.GetUtcNow()));
         _geraet.Register[117] = 9;
-        var m = await Lies(batterie: "");
+        var m = await Lies(batterie: "", karte: MitStroemen);
 
         Assert.False(Zeile(m, "batterie.ladestrom").KannSchreiben);
         Assert.Contains("Typenschild", Zeile(m, "batterie.ladestrom").Grund);

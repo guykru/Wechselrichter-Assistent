@@ -57,6 +57,16 @@ public class SchreibkarteTests
         Assert.Equal(("lv-15", Freigabestand.ImTest), (freigabe.ModellId, freigabe.Stand));
     }
 
+    // Guy hat den Schreibtest ohne die drei Ströme freigegeben (27.12.2026).
+    [Fact]
+    public void Kein_Strom_ist_freigegeben()
+    {
+        var stroeme = Karte.Register.Where(e => e.Strom is not null).Select(e => e.Id).ToList();
+
+        Assert.Equal(3, stroeme.Count);
+        Assert.All(Karte.Freigaben, f => Assert.Empty(f.SollwertIds.Intersect(stroeme)));
+    }
+
     [Fact]
     public void Frei_ohne_Protokollversion_gibt_es_nicht() => Assert.Throws<InvalidDataException>(() =>
         new Modellfreigabe("lv-15", null, Freigabestand.Frei, ["batterie.schwach"], "Test"));
