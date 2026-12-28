@@ -1,10 +1,6 @@
 {
-  "version": "1.10.0",
-  "commit": "eb1c5e9625101b69a3dca98fafd20de8a5d6fb7a",
-  "artefakt": 18041040739,
-  "sha256": "5a47d4395a2b45739ec85400affb50bd1ca630e264d45abcbd569ef5708cc776",
-  "mac": {
-    "artefakt": 18039798654,
-    "sha256": "8dbefa814e1a3a073c801585fdae81fda662623e99e95169929a9581148ca974"
-  }
+  "version": "1.10.1",
+  "commit": "418776bbdecff3c9f519e238a4094ae0b3bf5788",
+  "artefakt": 18049110092,
+  "sha256": "a634b59d28595cae2876433602730be5110541d9b351562e508c684532565d84"
 }
