@@ -17,6 +17,11 @@ internal sealed class Demogeraet : IRegisterLeser
     /// <summary>Womit die Seriennummern der Beispiele beginnen, damit niemand sie für echt hält.</summary>
     public const string Seriennummer = "TEST000001";
 
+    /// <summary>Die Firmware, wie sie aus den Registern unten entsteht.</summary>
+    public const string Main = "2005-1128-0000";
+
+    public const string Hmi = "1001-C047";
+
     /// <summary>Was an einer bestehenden Anlage der Demo falsch eingestellt ist, damit die Prüfung etwas findet.</summary>
     public static readonly IReadOnlyDictionary<string, string> Abweichungen = new Dictionary<string, string>
     {

@@ -102,6 +102,7 @@
     <StackPanel Spacing="16" IsVisible="{Binding HatEintraege}">
       <FlexPanel Wrap="Wrap" ColumnSpacing="12" RowSpacing="12" AlignItems="Center">
         <TextBlock Classes="titel-abschnitt" Text="Kunden" Flex.Grow="1" AutomationProperties.HeadingLevel="2" />
+        <Button Name="Firmware" Classes="sekundaer" Content="{Binding FirmwareText}" Command="{Binding ZurFirmwareCommand}" />
         <Button Classes="sekundaer" Content="Neuer Kunde" Command="{Binding NeuerKundeCommand}" />
         <Button Classes="sekundaer" Content="Bestehende prüfen" Command="{Binding BestehendePruefenCommand}" />
         <Button Classes="primaer" Content="Neue Anlage" Command="{Binding NeueAnlageCommand}" />

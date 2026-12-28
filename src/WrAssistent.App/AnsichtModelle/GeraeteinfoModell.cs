@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Sockets;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WrAssistent.Daten;
 using WrAssistent.DeyeLesen;
 using WrAssistent.Verbindung;
 
@@ -9,7 +10,8 @@ namespace WrAssistent.App.AnsichtModelle;
 
 /// <summary>
 /// Zeigt, was der Wechselrichter über sich selbst sagt: Firmware, Zustand, Meldungen, Energie, Batterie, Netz.
-/// Liest beim Öffnen und auf Knopfdruck. Gespeichert wird nichts.
+/// Liest beim Öffnen und auf Knopfdruck. Gespeichert wird nur die
+/// Firmware, für die Übersicht aller Anlagen.
 /// </summary>
 public sealed partial class GeraeteinfoModell : ObservableObject, IDisposable
 {
@@ -113,7 +115,17 @@ public sealed partial class GeraeteinfoModell : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool UhrFalsch { get; private set; }
 
+    /// <summary>Wie die Firmware zur bestätigten Version steht. Null, wenn sie nicht gemerkt werden konnte.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FirmwareWarnt))]
+    public partial Firmwareurteil? Firmware { get; private set; }
+
+    public bool FirmwareWarnt => Firmware is { Lage: Firmwarelage.UpdatePruefen };
+
     public void Dispose() => _ende.Cancel();
+
+    [RelayCommand]
+    private void ZurFirmware() => _haupt.OeffneFirmware();
 
     [RelayCommand]
     private void ZumAuslesen() => _haupt.OeffneReiter(ReiterId.Auslesen);
@@ -189,7 +201,27 @@ public sealed partial class GeraeteinfoModell : ObservableObject, IDisposable
         var abweichung = info.Uhr - jetzt.DateTime;
         UhrFalsch = abweichung?.Duration() > Uhrgrenze;
         Uhrvergleich = abweichung is { } a ? Vergleiche(a) : "";
+        MerkeFirmware(info.Geraet);
         HatWerte = true;
+    }
+
+    private void MerkeFirmware(Geraet geraet)
+    {
+        Firmware = null;
+        try
+        {
+            var firmware = _haupt.Dienste.Firmware;
+            Firmwarevergleich.Merke(_haupt.Dienste, _anlage.Gespeichert, geraet);
+            if (Seriennummerwarnung is null && geraet.Version is not null)
+            {
+                Firmware = Firmwarevergleich.Beurteile(_anlage.Gespeichert, firmware.Staende().GetValueOrDefault(_anlage.Id),
+                    firmware.Freigaben());
+            }
+        }
+        catch (Exception e) when (HauptModell.IstSpeicherfehler(e))
+        {
+            _haupt.Meldung = $"Die Firmware ist nicht gespeichert: {e.Message}";
+        }
     }
 
     private static string Zaehle(IReadOnlyList<Geraetemeldung> meldungen)

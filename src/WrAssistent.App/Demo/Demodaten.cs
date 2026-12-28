@@ -22,6 +22,17 @@ internal static class Demodaten
         LegeFertige(dienste);
         LegeLaufende(dienste);
         LegeBestehende(dienste);
+        LegeFirmware(dienste);
+    }
+
+    // Dieselbe Version, die auch das simulierte Gerät meldet, und eine erfundene Antwort von Deye, die davon abweicht.
+    private static void LegeFirmware(Dienste d)
+    {
+        var anlage = d.Anlagen.Alle().Single(a => a.Seriennummer == Demogeraet.Seriennummer);
+        d.Firmware.Merke(new Firmwarestand(anlage.Id, anlage.Eckdaten.ModellId, anlage.Seriennummer, Demogeraet.Main,
+            Demogeraet.Hmi, d.Jetzt.AddDays(-12)));
+        d.Firmware.Speichere(new Firmwarefreigabe(anlage.Eckdaten.ModellId, "", "2005-1130-0000", Demogeraet.Hmi,
+            "Erfundenes Beispiel", d.Jetzt.AddDays(-5)));
     }
 
     // Alles eingestellt, mit Protokoll, Besuchen und einem verbundenen Gerät für «Live».

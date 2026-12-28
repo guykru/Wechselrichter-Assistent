@@ -102,6 +102,14 @@
         </StackPanel>
       </Border>
 
+      <Border Name="Firmware" Classes="karte" Classes.warnung="{Binding FirmwareWarnt}"
+              IsVisible="{Binding Firmware, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <FlexPanel Wrap="Wrap" ColumnSpacing="20" RowSpacing="4" AlignItems="Center">
+          <TextBlock Classes="text" Flex.Basis="420" Flex.Grow="1" Text="{Binding Firmware.Text, StringFormat='Firmware: {0}', FallbackValue=''}" />
+          <Button Classes="link" Content="Firmware aller Anlagen" Command="{Binding ZurFirmwareCommand}" />
+        </FlexPanel>
+      </Border>
+
       <Border Name="UhrFalsch" Classes="hinweis" IsVisible="{Binding UhrFalsch}">
         <TextBlock Classes="text" Text="{Binding Uhrvergleich, StringFormat='Die Uhr am Gerät {0}. Stelle sie am Display richtig, denn die Nutzungszeiten richten sich nach ihr.'}" />
       </Border>

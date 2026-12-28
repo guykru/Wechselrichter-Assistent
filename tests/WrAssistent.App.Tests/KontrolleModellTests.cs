@@ -364,6 +364,7 @@ public sealed class KontrolleModellTests : IAsyncDisposable
         Assert.True(m.ZeigtStart);
         Assert.Null(m.Ungespeichert);
         Assert.Contains("kontrolle.pdf", m.Abgeschlossen);
+        Assert.Equal("2005-1128-1807", Assert.Single(_t.Haupt.Dienste.Firmware.Staende()).Value.Main);
         Assert.Equal("Kontrollbericht_Haus-Beispiel_2026-06-15.pdf", _dialoge.Vorschlag);
         using (var pdf = PdfDocument.Open(_dialoge.Pdf!))
         {

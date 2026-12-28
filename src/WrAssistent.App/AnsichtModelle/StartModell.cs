@@ -55,7 +55,11 @@ public sealed partial class StartModell : ObservableObject
         ];
         Filter[0].Gewaehlt = true;
         LiesFaellige();
+        FirmwareText = FirmwareModell.Abweichende(haupt) is > 0 and var n ? $"Firmware, {n} prüfen" : "Firmware";
     }
+
+    /// <summary>Der Knopf zur Firmware-Übersicht. Er nennt, wie viele Anlagen abweichen.</summary>
+    public string FirmwareText { get; }
 
     /// <summary>Im Demo-Modus gibt es weder echte Daten zu sichern noch zu schützen.</summary>
     public bool MahntNicht { get; }
@@ -215,6 +219,9 @@ public sealed partial class StartModell : ObservableObject
 
     [RelayCommand]
     private void ZumDatenschutz() => _haupt.OeffneBereich(BereichId.Datenschutz);
+
+    [RelayCommand]
+    private void ZurFirmware() => _haupt.OeffneFirmware();
 
     [RelayCommand]
     private void NeuerKunde() => _haupt.NeuerKunde();

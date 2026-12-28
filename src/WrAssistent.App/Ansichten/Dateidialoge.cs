@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using WrAssistent.App.AnsichtModelle;
 
@@ -24,6 +25,9 @@ public sealed class Dateidialoge(TopLevel fenster) : IDateidialoge
     public Task<bool> Oeffne(string pfad) => fenster.Launcher.LaunchFileInfoAsync(new FileInfo(pfad));
 
     public Task<bool> OeffneAdresse(Uri adresse) => fenster.Launcher.LaunchUriAsync(adresse);
+
+    public Task Kopiere(string text) => fenster.Clipboard is { } ablage ? ablage.SetTextAsync(text)
+        : throw new InvalidOperationException("Es gibt keine Zwischenablage.");
 
     public static IReadOnlyList<string> Pfade(IEnumerable<IStorageItem> dateien) =>
         [.. dateien.Select(d => d.TryGetLocalPath()).OfType<string>()];

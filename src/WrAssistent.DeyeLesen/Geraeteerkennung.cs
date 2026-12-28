@@ -7,7 +7,11 @@ namespace WrAssistent.DeyeLesen;
 // AndereArt: Das Gerät meldet eine Geräteart, die diese App nicht kennt, etwa einen Mikrowechselrichter.
 // ModellVonHand: Das Gerät hat sein Modell nicht vollständig gemeldet, der Installateur hat es gewählt.
 public sealed record Geraet(Batterieart? Art, decimal? LeistungKw, string? ModellId, string Seriennummer,
-    string Firmware, bool ModellVonHand = false, string? AndereArt = null);
+    string Firmware, bool ModellVonHand = false, string? AndereArt = null)
+{
+    /// <summary>Für die Firmware-Übersicht. Null, wenn das Gerät sie nicht vollständig nennt.</summary>
+    public Firmwareversion? Version { get; init; }
+}
 
 // Register 0 bis 22, Quelle: ha-solarman deye_p3, gegengeprüft mit deye-controller. Status offen.
 public static class Geraeteerkennung
@@ -44,11 +48,11 @@ public static class Geraeteerkennung
             && (art is null || art == gewaehlt.Art) && (leistung is null || leistung == gewaehlt.LeistungKw))
         {
             return new Geraet(gewaehlt.Art, gewaehlt.LeistungKw, gewaehlt.Id, Seriennummer(register),
-                Firmware(register), ModellVonHand: true);
+                Firmware(register), ModellVonHand: true) { Version = Firmwareversion.Lies(register) };
         }
 
         return new Geraet(art, leistung, modell?.Id, Seriennummer(register), Firmware(register),
-            AndereArt: andere);
+            AndereArt: andere) { Version = Firmwareversion.Lies(register) };
     }
 
     private static string Seriennummer(IReadOnlyDictionary<ushort, ushort> register)
