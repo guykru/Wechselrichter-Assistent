@@ -159,6 +159,8 @@ public sealed class LiveModellTests : IDisposable
         m.Dispose();
         await m.Lauf.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
+        // Eine Anfrage, die beim Trennen schon unterwegs war, kann bei der Attrappe noch ankommen. Gelesen wird alle 50 ms.
+        await Task.Delay(200, TestContext.Current.CancellationToken);
         var anfragen = geraet.Anfragen.Count;
         await Task.Delay(200, TestContext.Current.CancellationToken);
         Assert.Equal(anfragen, geraet.Anfragen.Count);
