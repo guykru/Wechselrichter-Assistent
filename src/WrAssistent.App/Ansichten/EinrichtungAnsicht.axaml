@@ -125,6 +125,10 @@
 
           <TextBlock Classes="text" Text="{Binding Grund}" />
 
+          <a:Geraetepasswortansicht Name="Geraetepasswort"
+                                    DataContext="{Binding $parent[UserControl].((m:EinrichtungModell)DataContext).Geraetepasswort}"
+                                    IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
+
           <ItemsControl ItemsSource="{Binding Hinweise}" IsVisible="{Binding Hinweise.Count}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="s:String">

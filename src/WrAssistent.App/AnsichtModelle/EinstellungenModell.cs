@@ -19,6 +19,7 @@ public sealed partial class EinstellungenModell : ObservableObject, IUngespeiche
     {
         _haupt = haupt;
         Firma = new Firmenkarte(haupt);
+        Geraetepasswort = IstDemo ? null : new Geraetepasswortfeld(haupt, "Anzeigen oder ändern");
         Ansichten =
         [
             new("hell", "Hell", "für draussen", _ => Setze(l => l with { Dunkel = false })),
@@ -48,6 +49,9 @@ public sealed partial class EinstellungenModell : ObservableObject, IUngespeiche
     }
 
     public Firmenkarte Firma { get; }
+
+    /// <summary>Null in der Demo: Das echte Passwort hat dort nichts verloren.</summary>
+    public Geraetepasswortfeld? Geraetepasswort { get; }
 
     // Eigene Standardwerte
 
@@ -100,7 +104,7 @@ public sealed partial class EinstellungenModell : ObservableObject, IUngespeiche
 
     public string Stand => IstDemo ? "eingeschaltet" : "ausgeschaltet";
 
-    public string? Ungespeichert => Firma.Ungespeichert
+    public string? Ungespeichert => Firma.Ungespeichert ?? Geraetepasswort?.Ungespeichert
         ?? Standardwerte.Select(z => z.Ungespeichert).FirstOrDefault(u => u is not null);
 
     public void UebernimmEingaben() => Firma.Uebernimm();

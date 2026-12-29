@@ -45,7 +45,7 @@ Dateiname: `wra-JJJJMMTT-HHMMSS-anlagen-N.wrsicherung` (Ortszeit, N ist die Anza
 - `dateien`: jeder Eintrag des ZIP ausser `inhalt.json`, mit Länge in Byte und SHA-256.
 - `fehlend`: Fotos, die in der Datenbank stehen, deren Datei beim Sichern aber nicht mehr da war.
 
-Die Datei mit dem gespeicherten Passwort (`sicherung.tresor`) ist nie enthalten.
+Die Dateien mit gespeicherten Geheimnissen (`sicherung.tresor`, `cloud.tresor`, `geraet.tresor`) sind nie enthalten.
 
 Ausgepackt sind alle Einträge zusammen höchstens 2 147 483 591 Byte gross (rund 2 GB), `inhalt.json` allein höchstens 64 MB.
 

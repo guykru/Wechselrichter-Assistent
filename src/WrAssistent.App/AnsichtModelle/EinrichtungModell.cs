@@ -45,6 +45,9 @@ public sealed partial class Schrittzelle(Schritt schritt, Action<string> oeffne)
 /// </summary>
 public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert, IDisposable
 {
+    // Hier verlangt der Wechselrichter sein Passwort.
+    private const string Sperrschritt = "sperre";
+
     private readonly HauptModell _haupt;
     private readonly Guid _anlageId;
     private readonly Anlage _anlage;
@@ -77,6 +80,7 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
         _hoechstensA = modul.Modelle.FirstOrDefault(m => m.Id == eckdaten.ModellId)?.GeraeteMaxA ?? 0;
         _nachpruefung = new Nachpruefung(haupt.Dienste.Einstellungen);
         _menue = new Menuenamen(haupt.Dienste.Einstellungen);
+        Geraetepasswort = haupt.IstDemo ? null : new Geraetepasswortfeld(haupt, "Gerätepasswort anzeigen");
         Zellen = [.. _schritte.Select(s => new Schrittzelle(s, Oeffne))];
         LiesStand();
 
@@ -88,6 +92,12 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
 
     public IReadOnlyList<Schrittzelle> Zellen { get; }
 
+    /// <summary>
+    /// Beim ersten Schritt offen, danach auf Knopfdruck, denn das Gerät sperrt sich nach einigen Minuten wieder. Null in
+    /// der Demo: Das echte Passwort hat dort nichts verloren.
+    /// </summary>
+    public Geraetepasswortfeld? Geraetepasswort { get; }
+
     [ObservableProperty]
     public partial Einrichtungsschritt Aktuell { get; private set; } = null!;
 
@@ -95,7 +105,7 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
         _besucht.Values.FirstOrDefault(s => s.HatUngespeichertes) is { } s
             ? $"Bei «{s.Titel}» steht eine Eingabe, die du noch nicht bestätigt hast."
         : _fotos.Values.Any(f => f.Laufend > 0) ? "Ein Foto wird noch übernommen."
-        : null;
+        : Geraetepasswort?.Ungespeichert;
 
     private AnlagenSpeicher Speicher => _haupt.Dienste.Anlagen;
 
@@ -316,6 +326,7 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
         }
 
         Aktuell = schritt;
+        ZeigeGeraetepasswort(zelle.Id == Sperrschritt);
         schritt.WeiterText = Naechster(Index) is null ? "Eingestellt, zum Protokoll" : "Eingestellt, weiter";
         foreach (var z in Zellen)
         {
@@ -324,6 +335,17 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
 
         ZurueckCommand.NotifyCanExecuteChanged();
         MeldeErinnern();
+    }
+
+    private void ZeigeGeraetepasswort(bool offen)
+    {
+        // Eine halbe Eingabe bleibt beim Blättern stehen.
+        if (Geraetepasswort is not { Ungespeichert: null } feld)
+        {
+            return;
+        }
+
+        (offen ? feld.OeffnenCommand : feld.SchliessenCommand).Execute(null);
     }
 
     private Einrichtungsschritt Baue(Schrittzelle zelle) => new(_schritte.First(s => s.Id == zelle.Id), _schritte.Count,

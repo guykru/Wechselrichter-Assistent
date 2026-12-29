@@ -22,17 +22,19 @@ public sealed class Testumgebung : IDisposable
     private readonly TimeProvider? _uhr;
     private readonly IPasswortTresor _tresor;
     private readonly IFestplattenschutz _schutz;
+    private readonly IPasswortTresor _geraetetresor;
 
     /// <param name="mitEinrichtung">Falsch: nur Startseite und Eckdaten, wie in einer App ohne diese Reiter.</param>
     public Testumgebung(bool mitEinrichtung = true, TimeProvider? uhr = null, IPasswortTresor? tresor = null,
         Geraetezugang? zugang = null, IFestplattenschutz? schutz = null, Testupdates? updates = null,
-        params Testcloud[] cloud)
+        IPasswortTresor? geraetetresor = null, params Testcloud[] cloud)
     {
         Updates = updates ?? new Testupdates();
         Cloud = cloud.Length > 0 ? cloud : [new Testcloud(Cloudanbieter.Deye), new Testcloud(Cloudanbieter.Solarman)];
         _uhr = uhr;
         // Nie der echte Tresor von Windows, sonst hinge ein Test am anderen.
         _tresor = tresor ?? new Testtresor();
+        _geraetetresor = geraetetresor ?? new Testtresor();
         // Auch nicht der echte Zustand der Festplatte, auf der die Tests laufen.
         _schutz = schutz ?? new Testschutz(Plattenschutz.Geschuetzt);
         Register = mitEinrichtung
@@ -127,7 +129,8 @@ public sealed class Testumgebung : IDisposable
     }
 
     // Startet die App nicht, soll der Test sagen, warum.
-    private HauptModell Starte() => Anwendungsstart.Starte(Pfad, Register, uhr: _uhr, tresor: _ => _tresor, schutz: _schutz) switch
+    private HauptModell Starte() => Anwendungsstart.Starte(Pfad, Register, uhr: _uhr, tresor: _ => _tresor, schutz: _schutz,
+        geraetetresor: _ => _geraetetresor) switch
     {
         HauptModell haupt => haupt,
         StartfehlerModell fehler => throw new InvalidOperationException($"{fehler.Titel}: {fehler.Text} {fehler.Einzelheiten}"),

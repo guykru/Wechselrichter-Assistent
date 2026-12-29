@@ -28,7 +28,7 @@ public sealed class BilderTests
                      "loeschen", "startfehler", "startfehler-rueckfrage", "start-nochmals", "einrichtung-gelesen", "protokoll-offen", "fokus-knopf", "fokus-feld",
                      "einrichtung", "einrichtung-offen", "einrichtung-vorschlag", "pruefung-gemerkt", "einrichtung-abweichung", "einrichtung-sicherheit",
                      "einrichtung-erledigt", "einrichtung-erinnern", "einrichtung-gemerkt", "einrichtung-nachpruefen", "einrichtung-nachpruefen-offen",
-                     "einrichtung-hochvolt", "protokoll", "protokoll-fertig", "protokoll-nachpruefen",
+                     "einrichtung-hochvolt", "einrichtung-passwort", "einrichtung-passwort-leer", "einrichtung-passwort-spaeter", "protokoll", "protokoll-fertig", "protokoll-nachpruefen",
                      "pruefung", "pruefung-leer", "pruefung-ordnung", "pruefung-nochmals",
                      "backup-leer", "backup-gesichert", "backup-fehler", "backup-passwort", "backup-rueckfrage",
                      "kunden", "kunden-zuordnen", "kunden-nichts", "kunde", "kunde-bearbeiten", "kunde-neu", "neue-anlage", "neue-anlage-leer",
@@ -36,7 +36,7 @@ public sealed class BilderTests
                      "update", "update-da", "update-laedt", "update-fehler",
                      "cloud", "cloud-anlagen", "cloud-fehler",
                      "firmware", "firmware-leer", "firmware-eintragen", "firmware-anfrage",
-                     "einstellungen", "einstellungen-voll", "einstellungen-demo", "demo", "demo-kunde", "demo-gesperrt", "demo-auslesen", "demo-live",
+                     "einstellungen", "einstellungen-voll", "einstellungen-passwort", "einstellungen-demo", "demo", "demo-kunde", "demo-gesperrt", "demo-auslesen", "demo-live",
                  })
         {
             faelle.Add(name, 1360, 900);
@@ -105,6 +105,11 @@ public sealed class BilderTests
                 PruefungTests.Bereite(t, "pruefung-umstellen");
                 t.StarteNeu();
                 t.Haupt.Sicherung = new Sicherungsstand("Backup heute, 07:42", true);
+                break;
+            case "einstellungen-passwort":
+                t.Haupt.Dienste.Geraetepasswort.Merke("Beispiel");
+                t.Haupt.OeffneBereich(BereichId.Einstellungen);
+                ((EinstellungenModell)t.Haupt.Inhalt!).Geraetepasswort!.OeffnenCommand.Execute(null);
                 break;
             case "einstellungen-voll":
                 FuelleEinstellungen(t);
@@ -341,6 +346,13 @@ public sealed class BilderTests
                 var offen = Einrichtung(t, Testumgebung.Zwoelf with { ModellId = "lv-15" }, erledigt: 1);
                 offen.Aktuell.Felder[2].Eingabe = "180";
                 offen.Bestaetige();
+                break;
+            case "einrichtung-passwort-leer":
+                Einrichtung(t).Geraetepasswort!.SpeichernCommand.Execute(null);
+                break;
+            case "einrichtung-passwort" or "einrichtung-passwort-spaeter":
+                t.Haupt.Dienste.Geraetepasswort.Merke("Beispiel");
+                Einrichtung(t, erledigt: name == "einrichtung-passwort" ? 0 : 1);
                 break;
             case "einrichtung-abweichung":
                 var anders = Einrichtung(t, erledigt: 3).Aktuell;

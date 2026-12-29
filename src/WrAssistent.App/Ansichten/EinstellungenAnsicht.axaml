@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             xmlns:a="using:WrAssistent.App.Ansichten"
              x:Class="WrAssistent.App.Ansichten.EinstellungenAnsicht"
              x:DataType="m:EinstellungenModell">
   <StackPanel Spacing="24">
@@ -107,6 +108,17 @@
       </StackPanel>
 
       <StackPanel Flex.Basis="380" Flex.Grow="1" Spacing="24">
+
+        <!-- Gerätepasswort -->
+        <Border Name="Passwortkarte" Classes="karte" Padding="32,28"
+                IsVisible="{Binding Geraetepasswort, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <StackPanel Spacing="14">
+            <TextBlock Classes="titel-abschnitt" Text="Gerätepasswort" AutomationProperties.HeadingLevel="2" />
+            <TextBlock Classes="text"
+                       Text="Der Wechselrichter verlangt es, bevor sich etwas einstellen lässt. Einmal eingetippt, zeigt es die App in der Einrichtung." />
+            <a:Geraetepasswortansicht DataContext="{Binding Geraetepasswort}" MitLoeschen="True" />
+          </StackPanel>
+        </Border>
 
         <!-- Ansicht -->
         <Border Classes="karte" Padding="32,28">
