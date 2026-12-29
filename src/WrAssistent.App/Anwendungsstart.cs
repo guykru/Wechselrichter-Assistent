@@ -19,7 +19,7 @@ public static class Anwendungsstart
     /// </summary>
     public static object Starte(string pfad, Ansichtsregister register, Func<IHerstellerModul>? modul = null,
         TimeProvider? uhr = null, Func<Datenbank, IPasswortTresor>? tresor = null,
-        IFestplattenschutz? schutz = null)
+        IFestplattenschutz? schutz = null, Func<Datenbank, IPasswortTresor>? geraetetresor = null)
     {
         try
         {
@@ -33,7 +33,7 @@ public static class Anwendungsstart
                 try
                 {
                     // Ein eigener Tresor: Das echte Passwort hat in der Demo nichts verloren.
-                    return Oeffne(demo.Pfad, register, regeln, uhr, _ => new Sitzungstresor(), schutz, istDemo: true);
+                    return Oeffne(demo.Pfad, register, regeln, uhr, _ => new Sitzungstresor(), schutz, null, istDemo: true);
                 }
                 // Eine kaputte Demo darf nie den Weg zu den echten Daten versperren.
                 catch (Exception e)
@@ -45,7 +45,7 @@ public static class Anwendungsstart
 
             // Hat ein Stromausfall eine Wiederherstellung unterbrochen, muss sie vor dem Öffnen fertig werden.
             Wiederherstellung.SetzeFort(ordner);
-            var haupt = Oeffne(pfad, register, regeln, uhr, tresor, schutz, istDemo: false);
+            var haupt = Oeffne(pfad, register, regeln, uhr, tresor, schutz, geraetetresor, istDemo: false);
             haupt.Meldung ??= demofehler;
             return haupt;
         }
@@ -57,15 +57,20 @@ public static class Anwendungsstart
     }
 
     private static HauptModell Oeffne(string pfad, Ansichtsregister register, IHerstellerModul regeln, TimeProvider? uhr,
-        Func<Datenbank, IPasswortTresor>? tresor, IFestplattenschutz? schutz, bool istDemo)
+        Func<Datenbank, IPasswortTresor>? tresor, IFestplattenschutz? schutz, Func<Datenbank, IPasswortTresor>? geraetetresor,
+        bool istDemo)
     {
         var db = Datenbank.Oeffne(pfad);
         try
         {
-            // Ein fremder Tresor heisst Demo oder Test. Dort bleibt auch die Anmeldung bei der Cloud im Speicher.
+            // Ein fremder Tresor heisst Demo oder Test. Dort bleiben auch die Anmeldung bei der Cloud und das
+            // Gerätepasswort im Speicher.
             var cloudtresor = tresor is null ? null : new Sitzungstresor();
-            return new HauptModell(new Dienste(db, regeln, uhr, tresor?.Invoke(db), schutz, cloudtresor) { IstDemo = istDemo },
-                register);
+            var geraet = geraetetresor?.Invoke(db) ?? (tresor is null ? null : new Sitzungstresor());
+            return new HauptModell(new Dienste(db, regeln, uhr, tresor?.Invoke(db), schutz, cloudtresor, geraet)
+            {
+                IstDemo = istDemo,
+            }, register);
         }
         catch
         {

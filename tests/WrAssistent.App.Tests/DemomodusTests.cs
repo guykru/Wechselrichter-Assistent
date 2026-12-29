@@ -276,7 +276,7 @@ public sealed class DemomodusTests : IDisposable
         Assert.True(_t.Haupt.IstDemo, _t.Haupt.Meldung);
     }
 
-    private static Task Schalte(Testumgebung t, Demoschritt schritt)
+    internal static Task Schalte(Testumgebung t, Demoschritt schritt)
     {
         t.Haupt.FrageDemo(schritt);
         return Bestaetige(t);

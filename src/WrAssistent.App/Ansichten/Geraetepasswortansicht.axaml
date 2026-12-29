@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:WrAssistent.App.AnsichtModelle"
+             xmlns:a="using:WrAssistent.App.Ansichten"
+             x:Class="WrAssistent.App.Ansichten.Geraetepasswortansicht"
+             x:DataType="m:Geraetepasswortfeld">
+  <Panel>
+    <Button Name="PasswortAnzeigen" Classes="link" HorizontalAlignment="Left" Content="{Binding KnopfText}"
+            Command="{Binding OeffnenCommand}" IsVisible="{Binding !Offen}" />
+
+    <Border Classes="hinweis" IsVisible="{Binding Offen}">
+      <StackPanel Spacing="10">
+        <StackPanel Spacing="2" IsVisible="{Binding ZeigtWert}">
+          <TextBlock Classes="feld" Text="Gerätepasswort" />
+          <TextBlock Name="Passwortwert" Classes="wert" FontSize="30" TextWrapping="Wrap" Text="{Binding Gespeichert}" />
+          <WrapPanel ItemSpacing="20" LineSpacing="4">
+            <Button Classes="link" Content="Ausblenden" Command="{Binding SchliessenCommand}"
+                    AutomationProperties.Name="Gerätepasswort ausblenden" />
+            <Button Classes="link" Content="Ändern" Command="{Binding AendernCommand}"
+                    AutomationProperties.Name="Gerätepasswort ändern" />
+            <Button Classes="link gefahr" Content="Löschen" Command="{Binding LoeschenCommand}"
+                    IsVisible="{Binding $parent[a:Geraetepasswortansicht].MitLoeschen}"
+                    AutomationProperties.Name="Gerätepasswort löschen" />
+          </WrapPanel>
+        </StackPanel>
+
+        <StackPanel Spacing="8" IsVisible="{Binding ZeigtEingabe}">
+          <TextBlock Classes="feld" Text="Gerätepasswort einmal eintippen" />
+          <TextBlock Classes="text klein" IsVisible="{Binding !HatPasswort}"
+                     Text="Es steht in der Anleitung. Danach zeigt es dir die App bei jeder Anlage." />
+          <TextBox Name="Geraetepasswort" Text="{Binding Eingabe}" MaxLength="60"
+                   Classes.ungueltig="{Binding Fehler, Converter={x:Static ObjectConverters.IsNotNull}}"
+                   AutomationProperties.Name="Gerätepasswort" />
+          <WrapPanel ItemSpacing="10" LineSpacing="10">
+            <Button Classes="sekundaer" Content="Passwort speichern" Command="{Binding SpeichernCommand}" />
+            <Button Classes="link" Content="Abbrechen" Command="{Binding AbbrechenCommand}" IsVisible="{Binding HatPasswort}" />
+          </WrapPanel>
+        </StackPanel>
+
+        <TextBlock Classes="fehler" Text="{Binding Fehler}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding Fehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="text klein" Text="{Binding Hinweis}" />
+      </StackPanel>
+    </Border>
+  </Panel>
+</UserControl>

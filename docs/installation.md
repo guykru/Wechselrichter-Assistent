@@ -29,11 +29,11 @@ Für den Mac gibt es ein DMG, für Apple-Prozessoren (M1 oder neuer) ab macOS 14
 3. In den Systemeinstellungen unter «Datenschutz & Sicherheit» nach unten scrollen, beim Wechselrichter-Assistenten auf «Dennoch öffnen» klicken und bestätigen. Mach das nur, wenn du die Datei selbst aus der vereinbarten Quelle hast.
 4. Fragt macOS nach dem lokalen Netzwerk, erlauben. Sonst findet die App keinen Wechselrichter.
 
-Kunden, Anlagen und Fotos liegen in `~/Library/Application Support/Wechselrichter-Assistent`, das Backup-Passwort und die Anmeldung bei «Cloud» im Schlüsselbund. Unter «Datenschutz» prüft die App FileVault statt der Geräteverschlüsselung.
+Kunden, Anlagen und Fotos liegen in `~/Library/Application Support/Wechselrichter-Assistent`, das Backup-Passwort, die Anmeldung bei «Cloud» und das Gerätepasswort im Schlüsselbund. Unter «Datenschutz» prüft die App FileVault statt der Geräteverschlüsselung.
 
 Ab Version 1.9.0 geht ein Update in der App unter «Update», wie unter Windows. Die App muss dafür im Ordner «Programme» liegen. Von Hand: die App beenden und die neue Version aus dem DMG auf «Programme» ziehen, «Ersetzen», danach Schritt 2 und 3 nochmals.
 
-Nach einem Update fragt macOS nach dem Schlüsselbund, je einmal für das Backup-Passwort und die Anmeldung bei «Cloud»: Mac-Passwort eingeben und «Immer erlauben». Lehnst du ab, verlangt die App die Angabe neu.
+Nach einem Update fragt macOS nach dem Schlüsselbund, je einmal für das Backup-Passwort, die Anmeldung bei «Cloud» und das Gerätepasswort: Mac-Passwort eingeben und «Immer erlauben». Lehnst du ab, verlangt die App die Angabe neu.
 
 ## Erster Start
 
@@ -63,6 +63,12 @@ Backups sind immer mit deinem Passwort verschlüsselt. Die Daten auf dem Laptop 
 Fehlt «Geräteverschlüsselung», kann dieser Laptop es nicht oder es wird an anderer Stelle verwaltet. Dann hilft, wer den Rechner eingerichtet hat.
 
 Ein gespeichertes PDF hat kein Passwort. Prüfe vor dem Weitergeben, an wen es geht.
+
+## Gerätepasswort
+
+Der Wechselrichter verlangt ein Passwort, bevor sich etwas einstellen lässt. Es steht in der Anleitung, die App bringt es nicht mit. Tippe es einmal ein, entweder in der Einrichtung bei Schritt 1 oder unter «Einstellungen». Danach zeigt es die App bei Schritt 1 jeder Anlage. Bei den anderen Schritten hilft «Gerätepasswort anzeigen», falls sich das Gerät inzwischen wieder gesperrt hat.
+
+Es liegt geschützt auf diesem Laptop und nicht im Backup. Auf einem neuen Rechner tippst du es darum nochmals ein.
 
 ## Offene Werte
 

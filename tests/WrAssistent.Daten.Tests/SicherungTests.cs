@@ -621,6 +621,14 @@ public sealed class SicherungTests : IDisposable
         cloud.Merke("anderes");
         Assert.Equal((Passwort, "anderes"), (tresor.Lies(), cloud.Lies()));
 
+        // Ebenso das Gerätepasswort. Leer heisst vergessen.
+        var geraet = new PasswortTresor(_db, "Geraet");
+        geraet.Merke("drittes");
+        Assert.Equal((Passwort, "anderes", "drittes"), (tresor.Lies(), cloud.Lies(), geraet.Lies()));
+        Assert.Equal(-1, File.ReadAllBytes(_ordner.Datei("geraet.tresor")).AsSpan().IndexOf("drittes"u8));
+        geraet.Merke("");
+        Assert.Equal("", geraet.Lies());
+
         File.WriteAllBytes(_ordner.Datei("sicherung.tresor"), [1, 2, 3]);
         Assert.Null(tresor.Lies());
     }
