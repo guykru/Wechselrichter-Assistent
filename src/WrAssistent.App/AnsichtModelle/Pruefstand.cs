@@ -19,8 +19,10 @@ public sealed record Pruefstand(IReadOnlyDictionary<string, string> Ist, IReadOn
     /// <summary>Null, solange die Eckdaten unvollständig sind. Leer hiesse, es sei alles in Ordnung.</summary>
     public static Pruefstand? Lies(Dienste dienste, Anlage anlage)
     {
+        // Was nur bei der Anlage eingetippt ist, hat niemand am Gerät abgelesen.
+        var vorgesehen = dienste.Vorgesehen.Werte(anlage.Id);
         var ist = dienste.Anlagen.Istwerte(anlage.Id)
-            .Where(i => i.SollwertId != Sperre)
+            .Where(i => i.SollwertId != Sperre && !vorgesehen.ContainsKey(i.SollwertId))
             .ToDictionary(i => i.SollwertId, i => i.Wert, StringComparer.Ordinal);
         if (Auswahl.Pruefe(dienste.Modul, anlage.Eckdaten, ist) is not { } ergebnis)
         {
@@ -32,7 +34,7 @@ public sealed record Pruefstand(IReadOnlyDictionary<string, string> Ist, IReadOn
         var felder = Pruefziele.Baue(Auswahl.Schritte(modul, anlage.Eckdaten), Auswahl.Berechne(modul, anlage.Eckdaten))
             .SelectMany(g => g.Ziele).Select(z => z.Id);
         var nochmals = dienste.Eckdatenwechsel.Nochmals(anlage.Id, anlage.Eckdaten);
-        nochmals = nochmals.Intersect(felder).ToHashSet(StringComparer.Ordinal);
+        nochmals = nochmals.Intersect(felder).Except(vorgesehen.Keys).ToHashSet(StringComparer.Ordinal);
         return new Pruefstand(ist, ergebnis.Vorschlaege,
             [.. ergebnis.NichtGeprueft, .. nochmals.Except(ergebnis.NichtGeprueft)], nochmals);
     }

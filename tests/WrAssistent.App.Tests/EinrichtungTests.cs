@@ -185,6 +185,22 @@ public sealed class EinrichtungTests : IDisposable
     }
 
     [Fact]
+    public void Strom_ueber_der_Empfehlung_bekommt_Hinweis()
+    {
+        var anlage = _t.Lege(Testumgebung.Zwoelf with { ModellId = "lv-15" }, erledigt: 1);
+        var m = Einrichtung(anlage);
+        var feld = Feld(m, "Max A Charge");
+        Assert.Null(feld.Hinweis);
+
+        feld.Eingabe = "280";
+        Assert.Contains("Deye empfiehlt 0.5 C, also 200 A", feld.Hinweis);
+        Assert.Null(feld.Fehler);
+
+        feld.Eingabe = "200";
+        Assert.Null(feld.Hinweis);
+    }
+
+    [Fact]
     public void Offener_Sollwert_braucht_Eingabe_oder_Spaeter()
     {
         var anlage = _t.Lege(Testumgebung.Zwoelf with { ModellId = "lv-15" }, erledigt: 1);

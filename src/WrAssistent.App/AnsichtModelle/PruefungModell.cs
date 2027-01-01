@@ -32,11 +32,13 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
         _schritte = Auswahl.Schritte(_dienste.Modul, _anlage.Eckdaten);
         _satz = Auswahl.Berechne(_dienste.Modul, _anlage.Eckdaten);
 
-        var ist = _dienste.Anlagen.Istwerte(_anlage.Id).ToDictionary(i => i.SollwertId, StringComparer.Ordinal);
+        var vorgesehen = _dienste.Vorgesehen.Werte(_anlage.Id);
+        var ist = _dienste.Anlagen.Istwerte(_anlage.Id).Where(i => !vorgesehen.ContainsKey(i.SollwertId))
+            .ToDictionary(i => i.SollwertId, StringComparer.Ordinal);
         var vorgaben = Vorgabewerte.Lies(_dienste, _anlage.Eckdaten, _satz);
         var gruppen = Pruefziele.Baue(_schritte, _satz)
             .Select(g => (g.Schritt, Felder: g.Ziele
-                .Select(z => new Pruefwert(z, ist.GetValueOrDefault(z.Id), Hinweis(z, ist, vorgaben), Speichere, PruefeNeu)).ToList()))
+                .Select(z => new Pruefwert(z, ist.GetValueOrDefault(z.Id), Hinweis(z, ist, vorgaben, vorgesehen), Speichere, PruefeNeu)).ToList()))
             .ToList();
         Felder = [.. gruppen.SelectMany(g => g.Felder)];
         Wichtigste = [.. Pruefziele.Wichtigste.SelectMany(id => Felder.Where(f => f.Ziel.Id == id))];
@@ -168,6 +170,13 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
     private string? Speichere(Pruefziel ziel, string? wert) => Versuche(() =>
     {
         var bisher = _dienste.Anlagen.Istwerte(_anlage.Id).FirstOrDefault(i => i.SollwertId == ziel.Id);
+        var vorgesehen = bisher is not null && _dienste.Vorgesehen.Werte(_anlage.Id).ContainsKey(ziel.Id);
+        // Ein leeres Feld heisst hier nur «nicht abgelesen». Was bei der Anlage steht, bleibt.
+        if (vorgesehen && wert is null)
+        {
+            return;
+        }
+
         // «10.0» statt «10» ist derselbe Wert, ein Entscheid dazu bleibt.
         if (wert is not null && bisher is not null && Werteingabe.Gleich(wert, bisher.Wert))
         {
@@ -183,10 +192,11 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
         {
             _dienste.Anlagen.LoescheIstwert(_anlage.Id, ziel.Id);
         }
-        else if (wert != bisher?.Wert || bisher.Herkunft != Herkunft.Abgetippt)
+        else if (wert != bisher?.Wert || bisher.Herkunft != Herkunft.Abgetippt || vorgesehen)
         {
             _dienste.Anlagen.SpeichereIstwert(
                 new Istwert(_anlage.Id, ziel.Id, wert, _dienste.Jetzt, Herkunft.Abgetippt));
+            _dienste.Vorgesehen.Vergiss(_anlage.Id, ziel.Id);
         }
 
         _dienste.Eckdatenwechsel.Bestaetigt(_anlage.Id, ziel.Id);
@@ -194,8 +204,11 @@ public sealed partial class PruefungModell : ObservableObject, IUngespeichert, I
 
     // Bei Niedervolt ist es am Gerät dasselbe Feld. Geprüft ist es trotzdem erst, wenn es jemand abliest.
     private static string Hinweis(Pruefziel ziel, Dictionary<string, Istwert> ist,
-        IReadOnlyDictionary<string, Vorgabe> vorgaben) => string.Join(" ", new[]
+        IReadOnlyDictionary<string, Vorgabe> vorgaben, IReadOnlyDictionary<string, Istwert> vorgesehen) => string.Join(" ", new[]
         {
+            vorgesehen.GetValueOrDefault(ziel.Id) is { } geplant
+                ? $"Bei der Anlage eingetragen: {Anzeige.Wert(geplant.Wert, ziel.Einheit)}. Lies den Wert am Gerät ab."
+                : "",
             ziel.Id == Pruefziele.Betriebsstrom && ist.GetValueOrDefault(Pruefziele.Inbetriebnahmestrom) is { } i
                 ? $"Bei der Inbetriebnahme gespeichert: {Anzeige.Wert(i.Wert, ziel.Einheit)}. Lies den heutigen Wert ab."
                 : "",

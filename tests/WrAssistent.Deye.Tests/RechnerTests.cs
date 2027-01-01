@@ -268,6 +268,29 @@ public class RechnerTests
         Assert.Equal(3, modul.Batterien.Count);
     }
 
+    [Theory]
+    [InlineData("lv-12", "lv-5", 3, "batterie.ladestrom", "240", "150")]
+    [InlineData("lv-12", "lv-5", 3, "batterie.entladestrom", "150.5", "150")]
+    [InlineData("lv-12", "lv-16", 1, "netzladung.strom.betrieb", "200", "157")]
+    [InlineData("lv-15", "lv-5", 4, "netzladung.strom.inbetriebnahme", "280", "200")]
+    public void Eingetippter_Strom_ueber_der_Empfehlung_gibt_Hinweis(string modell, string batterie, int module,
+        string id, string wert, string empfohlen)
+    {
+        var hinweis = Modul.PruefeEingabe(Eckdaten(modell, batterie, module), id, wert);
+
+        Assert.Equal("STROM_UEBER_EMPFEHLUNG", hinweis?.Code);
+        Assert.Contains($"Deye empfiehlt 0.5 C, also {empfohlen} A", hinweis!.Text);
+    }
+
+    [Theory]
+    [InlineData("lv-12", "lv-5", 3, "batterie.ladestrom", "150")]
+    [InlineData("lv-12", "lv-5", 3, "batterie.ladestrom", "abc")]
+    [InlineData("lv-12", "lv-5", 3, "batterie.schwach", "100")]
+    [InlineData("lv-12", "gibt-es-nicht", 3, "batterie.ladestrom", "240")]
+    [InlineData("hv-30", "hv-5", 8, "batterie.ladestrom", "50")]
+    public void Eingabe_ohne_Hinweis(string modell, string batterie, int module, string id, string wert) =>
+        Assert.Null(Modul.PruefeEingabe(Eckdaten(modell, batterie, module), id, wert));
+
     private static Eckdaten Eckdaten(string modell, string batterie, int module) =>
         new(modell, batterie, module, Wp: 9800, CosPhi: 0.92m,
             WeitererWechselrichter: false, Generator: false);
