@@ -578,7 +578,8 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
             Sollwerte.FirstOrDefault(z => z.Inhalt == i && z.HoechstensA == hoechstensA
                 && (i.Offen is null || (z.IstAlt, z.IstGelesen) == Lage(i.Offen.Id)))
             ?? new SollwertZeile(i, i.Offen is { } o ? istwerte.GetValueOrDefault(o.Id) : null, hoechstensA,
-                i.Offen is { } a && alte.Contains(a.Id), SpeichereIstwert))];
+                i.Offen is { } a && alte.Contains(a.Id), SpeichereIstwert,
+                (id, wert) => _dienste.Modul.PruefeEingabe(Eckdaten, id, wert)?.Text))];
 
         (bool Alt, bool Gelesen) Lage(string id) => (alte.Contains(id),
             istwerte.GetValueOrDefault(id)?.Herkunft == Herkunft.Ausgelesen);
@@ -596,10 +597,14 @@ public sealed partial class AnlageModell : ObservableObject, IUngespeichert, IMi
         if (wert is null)
         {
             _dienste.Anlagen.LoescheIstwert(Id, sollwertId);
+            _dienste.Vorgesehen.Vergiss(Id, sollwertId);
         }
         else
         {
-            _dienste.Anlagen.SpeichereIstwert(new Istwert(Id, sollwertId, wert, _dienste.Jetzt, Herkunft.Abgetippt));
+            // Hier steht, was eingestellt werden soll. Abgelesen ist es damit noch nicht.
+            var ist = new Istwert(Id, sollwertId, wert, _dienste.Jetzt, Herkunft.Abgetippt);
+            _dienste.Anlagen.SpeichereIstwert(ist);
+            _dienste.Vorgesehen.Merke(Id, sollwertId, ist.Zeit);
         }
 
         _dienste.Eckdatenwechsel.Bestaetigt(Id, sollwertId);

@@ -185,6 +185,8 @@
                                        AutomationProperties.LiveSetting="Polite" />
                           </WrapPanel>
                           <TextBlock Classes="text klein" Text="{Binding AlterWert}" IsVisible="{Binding ZeigtAlterWert}" />
+                          <TextBlock Classes="text klein" Text="{Binding Hinweis}" IsVisible="{Binding HatHinweis}"
+                                     AutomationProperties.LiveSetting="Polite" />
                           <TextBlock Classes="fehler" Text="{Binding Fehler}" IsVisible="{Binding HatFehler}"
                                      AutomationProperties.LiveSetting="Polite" />
                         </StackPanel>

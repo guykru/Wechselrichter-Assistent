@@ -12,6 +12,32 @@ public static class Rechner
     // Deye empfiehlt 0.5 C.
     private const decimal EmpfohleneCRate = 0.5m;
 
+    // Alle Ströme, mit denen die Batterie geladen oder entladen wird.
+    private static readonly string[] Batteriestroeme =
+        [Ladestrom, "batterie.entladestrom", "netzladung.strom.inbetriebnahme", "netzladung.strom.betrieb"];
+
+    /// <summary>
+    /// Beurteilt einen Wert, den der Installateur selbst festlegt. Ein Hinweis verbietet nichts, er steht daneben.
+    /// </summary>
+    /// <param name="wert">Eine Zahl mit Punkt.</param>
+    public static Hinweis? PruefeEingabe(Regelwerk werk, Eckdaten e, string sollwertId, string wert)
+    {
+        if (!Batteriestroeme.Contains(sollwertId)
+            || werk.Batterien.FirstOrDefault(b => b.Id == e.BatterieId) is not { } batterie
+            || !decimal.TryParse(wert, NumberStyles.Number, CultureInfo.InvariantCulture, out var strom))
+        {
+            return null;
+        }
+
+        var empfohlen = Empfohlen(batterie, e);
+        return strom <= empfohlen ? null : new Hinweis("STROM_UEBER_EMPFEHLUNG", string.Create(
+            CultureInfo.InvariantCulture,
+            $"Deye empfiehlt 0.5 C, also {empfohlen:0.##} A. Eingetippt sind {strom:0.##} A."));
+    }
+
+    private static decimal Empfohlen(DeyeBatterie batterie, Eckdaten e) =>
+        EmpfohleneCRate * (batterie.Art == Batterieart.Niedervolt ? e.Module : 1) * batterie.KapazitaetAh;
+
     public static Sollwertsatz Berechne(Regelwerk werk, Eckdaten e)
     {
         if (e.Module < 1)
@@ -148,8 +174,7 @@ public static class Rechner
         }
         else if (strom is not null)
         {
-            var module = batterie.Art == Batterieart.Niedervolt ? e.Module : 1;
-            var empfohlen = EmpfohleneCRate * module * batterie.KapazitaetAh;
+            var empfohlen = Empfohlen(batterie, e);
             if (int.Parse(strom.Wert!, CultureInfo.InvariantCulture) > empfohlen)
             {
                 hinweise.Add(new Hinweis("STROM_UEBER_EMPFEHLUNG", string.Create(

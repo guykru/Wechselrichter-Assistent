@@ -168,6 +168,26 @@ public sealed class AnlageModellTests : IDisposable
         Assert.Equal(new Kern.Eckdaten("lv-12", "lv-5", 5, 12400, 0.92m, true, true), a.Eckdaten);
     }
 
+    [Fact]
+    public void Eigener_Strom_ueber_der_Empfehlung_bekommt_Hinweis_und_wird_gespeichert()
+    {
+        var anlage = _t.Lege(Testumgebung.Zwoelf with { Module = 3 });
+        var zeile = _t.Oeffne(anlage).Sollwerte.First(z => z.Feld == "Max A Charge");
+        Assert.False(zeile.HatHinweis);
+
+        zeile.Eingabe = "240";
+        Assert.Contains("Deye empfiehlt 0.5 C, also 150 A", zeile.Hinweis);
+        zeile.Uebernimm();
+
+        Assert.Null(zeile.Fehler);
+        Assert.True(zeile.HatHinweis);
+        Assert.Equal("240", _t.Speicher.Istwerte(anlage.Id).Single().Wert);
+        Assert.Contains("150 A", _t.Oeffne(anlage).Sollwerte.First(z => z.Feld == "Max A Charge").Hinweis);
+
+        zeile.Eingabe = "150";
+        Assert.False(zeile.HatHinweis);
+    }
+
     [Theory]
     [InlineData("abc")]
     [InlineData("9.6")]

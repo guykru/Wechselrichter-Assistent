@@ -17,13 +17,16 @@ public sealed partial class Feldeingabe : ObservableObject
     private readonly bool _warAbgelehnt;
     private readonly bool _veraltet;
     private readonly Istwert? _gelesen;
+    private readonly Func<string, string, string?>? _hinweis;
     private readonly (bool Abweichend, string Eingabe, string Begruendung) _anfang;
 
     /// <param name="veraltet">Der Istwert gehört zu früheren Eckdaten.</param>
     /// <param name="vorgabe">Was er bei derselben Kombination zuletzt eingestellt hat.</param>
+    /// <param name="hinweis">Bekommt Sollwert-Id und Wert und liefert, was gegen den Wert spricht, oder null.</param>
     public Feldeingabe(Feld feld, Sollwert? soll, Istwert? ist, Entscheidung? entscheidung, int hoechstensA, bool veraltet,
-        Vorgabe? vorgabe = null)
+        Vorgabe? vorgabe = null, Func<string, string, string?>? hinweis = null)
     {
+        _hinweis = hinweis;
         Id = feld.SollwertId;
         Name = feld.Name;
         Soll = soll;
@@ -89,14 +92,19 @@ public sealed partial class Feldeingabe : ObservableObject
         : null;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Anzeigewert), nameof(Groesse), nameof(Zusatz), nameof(ZeigtAbweichen))]
+    [NotifyPropertyChangedFor(nameof(Anzeigewert), nameof(Groesse), nameof(Zusatz), nameof(ZeigtAbweichen), nameof(Hinweis))]
     public partial bool Abweichend { get; private set; }
 
     public bool ZeigtAbweichen => KannAbweichen && !Abweichend;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Anzeigewert), nameof(Groesse), nameof(ZeigtOffen), nameof(ZeigtVorgabe), nameof(ZeigtGelesen))]
+    [NotifyPropertyChangedFor(nameof(Anzeigewert), nameof(Groesse), nameof(ZeigtOffen), nameof(ZeigtVorgabe), nameof(ZeigtGelesen),
+        nameof(Hinweis))]
     public partial string Eingabe { get; set; }
+
+    /// <summary>Was gegen den getippten Wert spricht. Bestätigen lässt er sich trotzdem.</summary>
+    public string? Hinweis =>
+        (IstOffen || Abweichend) && Getippt.Wert is { } wert ? _hinweis?.Invoke(Id, wert) : null;
 
     [ObservableProperty]
     public partial string Begruendung { get; set; }

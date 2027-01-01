@@ -83,6 +83,8 @@
                                      AutomationProperties.Name="{Binding Beschriftung, StringFormat='{}{0}, eingestellter Wert'}" />
                             <TextBlock Classes="feld" VerticalAlignment="Center" Text="{Binding Einheit}" />
                           </WrapPanel>
+                          <TextBlock Classes="text klein" Text="{Binding Hinweis}" AutomationProperties.LiveSetting="Polite"
+                                     IsVisible="{Binding Hinweis, Converter={x:Static ObjectConverters.IsNotNull}}" />
                           <TextBlock Classes="fehler" Text="{Binding Fehler}" AutomationProperties.LiveSetting="Polite"
                                      IsVisible="{Binding Fehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
                         </StackPanel>
@@ -174,6 +176,8 @@
                       </FlexPanel>
                       <TextBlock Classes="text klein" Text="{Binding OffenerHinweis}"
                                  IsVisible="{Binding OffenerHinweis, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      <TextBlock Classes="text klein" Text="{Binding Hinweis}" AutomationProperties.LiveSetting="Polite"
+                                 IsVisible="{Binding Hinweis, Converter={x:Static ObjectConverters.IsNotNull}}" />
                       <TextBlock Classes="fehler" Text="{Binding Fehler}" AutomationProperties.LiveSetting="Polite"
                                  IsVisible="{Binding Fehler, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     </StackPanel>
