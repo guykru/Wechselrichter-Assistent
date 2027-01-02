@@ -18,10 +18,11 @@ public sealed partial class Einrichtungsschritt : ObservableObject
     private readonly Schritt _schritt;
 
     /// <param name="nochmals">Sollwerte, zu denen etwas für andere Eckdaten eingetippt ist.</param>
+    /// <param name="hinweis">Siehe <see cref="Feldeingabe"/>.</param>
     public Einrichtungsschritt(Schritt schritt, int anzahl, Sollwertsatz satz, IReadOnlyList<Istwert> istwerte,
         IReadOnlyList<Entscheidung> entscheidungen, int hoechstensA, bool erledigt, bool nachpruefen,
         IReadOnlySet<string> nochmals, IReadOnlyDictionary<string, Vorgabe> vorgaben, Fotoliste fotos,
-        DateTimeOffset? menueBestaetigtAm = null)
+        DateTimeOffset? menueBestaetigtAm = null, Func<string, string, string?>? hinweis = null)
     {
         _schritt = schritt;
         MenueBestaetigtAm = menueBestaetigtAm;
@@ -30,7 +31,7 @@ public sealed partial class Einrichtungsschritt : ObservableObject
         var ist = istwerte.ToDictionary(i => i.SollwertId);
         Felder = [.. schritt.Felder.Select(f => new Feldeingabe(f, satz.Werte.FirstOrDefault(w => w.Id == f.SollwertId),
             ist.GetValueOrDefault(f.SollwertId), entscheidungen.FirstOrDefault(e => e.SollwertId == f.SollwertId),
-            hoechstensA, IstVeraltet(f.SollwertId), vorgaben.GetValueOrDefault(f.SollwertId)))];
+            hoechstensA, IstVeraltet(f.SollwertId), vorgaben.GetValueOrDefault(f.SollwertId), hinweis))];
         OffeneFelder = [.. Felder.Where(f => f.IstOffen)];
 
         Kopf = $"Schritt {schritt.Nr} von {anzahl}";

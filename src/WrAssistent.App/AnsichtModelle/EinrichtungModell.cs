@@ -291,6 +291,12 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
                 .Select(f => new Istwert(_anlageId, f.Id, f.Istwert!, jetzt, Herkunft.Abgetippt))],
             [.. schritt.Felder.Where(f => f.Entscheidung is not null).Select(f =>
                 new Entscheidung(_anlageId, f.Id, f.Entscheidung!.Value.Entscheid, f.Entscheidung.Value.Begruendung))]);
+        // Was der Schritt bestätigt, steht am Gerät.
+        foreach (var feld in schritt.Felder.Where(f => f.Istwert is not null))
+        {
+            _haupt.Dienste.Vorgesehen.Vergiss(_anlageId, feld.Id);
+        }
+
         _nachpruefung.Bestaetigt(_anlageId, _schritte.First(s => s.Id == schritt.Id), _satz, Speicher.Schritte(_anlageId));
     }
 
@@ -352,7 +358,8 @@ public sealed partial class EinrichtungModell : ObservableObject, IUngespeichert
         _satz, _istwerte, _entscheidungen, _hoechstensA, zelle.Stand == Schrittstand.Erledigt, zelle.Nachpruefen,
         _haupt.Dienste.Eckdatenwechsel.Nochmals(_anlageId, _anlage.Eckdaten, auchLeistung: true),
         Vorgabewerte.Lies(_haupt.Dienste, _anlage.Eckdaten, _satz), Fotos(zelle.Id),
-        _menue.BestaetigtAm(_anlage.Eckdaten.ModellId, _schritte.First(s => s.Id == zelle.Id)));
+        _menue.BestaetigtAm(_anlage.Eckdaten.ModellId, _schritte.First(s => s.Id == zelle.Id)),
+        (id, wert) => _haupt.Dienste.Modul.PruefeEingabe(_anlage.Eckdaten, id, wert)?.Text);
 
     private Fotoliste Fotos(string schrittId) => _fotos.TryGetValue(schrittId, out var fotos) ? fotos
         : _fotos[schrittId] = new Fotoliste(_haupt, _anlageId, schrittId, f => ZeigeFotofehler(schrittId, f));

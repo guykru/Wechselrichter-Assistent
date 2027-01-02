@@ -21,6 +21,9 @@ public sealed class DeyeModul(Regelwerk werk) : IHerstellerModul
 
     public Sollwertsatz Berechne(Eckdaten e) => Rechner.Berechne(werk, e);
 
+    public Hinweis? PruefeEingabe(Eckdaten e, string sollwertId, string wert) =>
+        Rechner.PruefeEingabe(werk, e, sollwertId, wert);
+
     public IReadOnlyList<Schritt> Schritte(Eckdaten e) => Deye.Schritte.Fuer(werk, _schritte, e);
 
     public Pruefergebnis Pruefe(Eckdaten e, IReadOnlyDictionary<string, string> ist) =>

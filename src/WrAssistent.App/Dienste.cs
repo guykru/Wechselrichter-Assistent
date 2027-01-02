@@ -36,6 +36,9 @@ public sealed class Dienste(Datenbank db, IHerstellerModul modul, TimeProvider? 
 
     public Eckdatenwechsel Eckdatenwechsel { get; } = new(new AnlagenSpeicher(db), new Einstellungen(db), modul);
 
+    /// <summary>Bei der Anlage eingetippte Werte, die noch niemand am Gerät abgelesen hat.</summary>
+    public Vorgesehen Vorgesehen { get; } = new(new AnlagenSpeicher(db), new Einstellungen(db));
+
     public Pruefentscheide Entscheide { get; } = new(new AnlagenSpeicher(db), new Einstellungen(db));
 
     public IPasswortTresor Tresor { get; } = tresor ?? Sitzungstresor.Passend(db);

@@ -11,6 +11,7 @@ public sealed record Sollwertinhalt(string Feld, string Wert, string Rechnung, s
 public sealed partial class SollwertZeile : ObservableObject
 {
     private readonly Func<string, string?, string?> _speichere;
+    private readonly Func<string, string, string?>? _hinweis;
     private readonly bool _bereit;
 
     // Der zuletzt gespeicherte Wert, oder null.
@@ -20,9 +21,12 @@ public sealed partial class SollwertZeile : ObservableObject
     private string _uebernommen;
 
     /// <param name="alt">Der Istwert ist für andere Eckdaten getippt. Dann steht er nur daneben.</param>
+    /// <param name="hinweis">Bekommt Sollwert-Id und Zahl und liefert, was gegen den Wert spricht, oder null.</param>
     /// <param name="speichere">Bekommt Sollwert-Id und Zahl, null zum Löschen, und liefert eine Fehlermeldung oder null.</param>
-    public SollwertZeile(Sollwertinhalt inhalt, Istwert? ist, int hoechstensA, bool alt, Func<string, string?, string?> speichere)
+    public SollwertZeile(Sollwertinhalt inhalt, Istwert? ist, int hoechstensA, bool alt, Func<string, string?, string?> speichere,
+        Func<string, string, string?>? hinweis = null)
     {
+        _hinweis = hinweis;
         Inhalt = inhalt;
         HoechstensA = hoechstensA;
         _speichere = speichere;
@@ -74,7 +78,14 @@ public sealed partial class SollwertZeile : ObservableObject
     public bool ZeigtAlterWert => IstAlt || IstGelesen;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Hinweis), nameof(HatHinweis))]
     public partial string Eingabe { get; set; }
+
+    /// <summary>Was gegen den getippten Wert spricht. Speichern lässt er sich trotzdem.</summary>
+    public string? Hinweis => Inhalt.Offen is { } offen
+        && Werteingabe.Pruefe(Eingabe ?? "", offen, HoechstensA).Wert is { } wert ? _hinweis?.Invoke(offen.Id, wert) : null;
+
+    public bool HatHinweis => Hinweis is not null;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HatFehler))]

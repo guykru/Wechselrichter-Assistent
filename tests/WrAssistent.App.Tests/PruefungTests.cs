@@ -102,6 +102,90 @@ public sealed class PruefungTests : IDisposable
 
     private PruefungModell Pruefe(Eckdaten? eckdaten = null) => Pruefe(_t.Lege(eckdaten, art: Anlagenart.Bestand));
 
+    private (Anlage Anlage, PruefungModell Pruefung) MitVorgesehenemStrom()
+    {
+        var anlage = _t.Lege(Testumgebung.Zwoelf with { ModellId = "lv-15" }, art: Anlagenart.Bestand);
+        var zeile = _t.Oeffne(anlage).Sollwerte.First(z => z.Feld == "Max A Charge");
+        zeile.Eingabe = "180";
+        zeile.Uebernimm();
+        return (anlage, Pruefe(anlage));
+    }
+
+    [AvaloniaFact]
+    public void Bei_der_Anlage_eingetippter_Wert_gilt_nicht_als_abgelesen()
+    {
+        var (anlage, m) = MitVorgesehenemStrom();
+
+        var feld = Feld(m, "batterie.ladestrom");
+        Assert.Equal("", feld.Eingabe);
+        Assert.Contains("Bei der Anlage eingetragen: 180\u00a0A. Lies den Wert am Gerät ab.", feld.Hinweis);
+        Assert.StartsWith("0 von", m.Eingabestand);
+        Assert.DoesNotContain("batterie.ladestrom", Pruefstand.Lies(_t.Haupt.Dienste, anlage)!.Ist.Keys);
+        Assert.False(feld.Nochmals);
+    }
+
+    [AvaloniaFact]
+    public void Das_Einstellprotokoll_kennt_den_Wert_als_vorgesehen()
+    {
+        var anlage = _t.Lege(Testumgebung.Zwoelf with { ModellId = "lv-15" });
+        var zeile = _t.Oeffne(anlage).Sollwerte.First(z => z.Feld == "Max A Charge");
+        zeile.Eingabe = "180";
+        zeile.Uebernimm();
+
+        var daten = Protokollablage.Einrichtung(_t.Haupt.Dienste, anlage.Id);
+
+        Assert.Equal("180", Assert.Single(daten.Ist).Wert);
+        Assert.Equal(["batterie.ladestrom"], daten.Vorgesehen);
+    }
+
+    [AvaloniaFact]
+    public void Derselbe_Wert_in_der_Pruefung_abgelesen_zaehlt()
+    {
+        var (anlage, m) = MitVorgesehenemStrom();
+
+        Gib(m, "batterie.ladestrom", "180");
+
+        Assert.StartsWith("1 von", m.Eingabestand);
+        m = Pruefe(anlage);
+        Assert.Equal("180", Feld(m, "batterie.ladestrom").Eingabe);
+        Assert.DoesNotContain("Bei der Anlage eingetragen", Feld(m, "batterie.ladestrom").Hinweis);
+    }
+
+    [AvaloniaFact]
+    public void Leeres_Feld_in_der_Pruefung_loescht_den_vorgesehenen_Wert_nicht()
+    {
+        var (anlage, m) = MitVorgesehenemStrom();
+        var feld = Feld(m, "batterie.ladestrom");
+
+        feld.Eingabe = "17";
+        feld.Eingabe = "";
+        feld.Uebernimm();
+
+        Assert.Null(feld.Fehler);
+        Assert.Equal("180", _t.Speicher.Istwerte(anlage.Id).Single().Wert);
+        Assert.Equal("180", _t.Oeffne(anlage).Sollwerte.First(z => z.Feld == "Max A Charge").Eingabe);
+        Assert.StartsWith("0 von", Pruefe(anlage).Eingabestand);
+    }
+
+    [AvaloniaFact]
+    public void In_der_Einrichtung_bestaetigter_Wert_zaehlt()
+    {
+        var anlage = _t.Lege(Testumgebung.Zwoelf with { ModellId = "lv-15" }, erledigt: 1);
+        var zeile = _t.Oeffne(anlage).Sollwerte.First(z => z.Feld == "Max A Charge");
+        zeile.Eingabe = "180";
+        zeile.Uebernimm();
+        Assert.DoesNotContain("batterie.ladestrom", Pruefstand.Lies(_t.Haupt.Dienste, anlage)!.Ist.Keys);
+
+        _t.Haupt.OeffneAnlage(anlage.Id, ReiterId.Einrichtung);
+        var e = Assert.IsType<EinrichtungModell>(_t.Haupt.Inhalt);
+        Assert.Equal("batterie", e.Aktuell.Id);
+        Assert.Equal("180", e.Aktuell.Felder.Single(f => f.Name == "Max A Charge").Eingabe);
+        e.Aktuell.Felder.Single(f => f.Name == "Max A Discharge").Eingabe = "180";
+        e.Bestaetige();
+
+        Assert.Equal("180", Pruefstand.Lies(_t.Haupt.Dienste, anlage)!.Ist["batterie.ladestrom"]);
+    }
+
     [AvaloniaFact]
     public void Eingabe_mit_Komma()
     {

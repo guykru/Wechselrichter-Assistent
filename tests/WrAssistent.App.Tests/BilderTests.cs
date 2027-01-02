@@ -24,7 +24,7 @@ public sealed class BilderTests
         var faelle = new TheoryData<string, int, int>();
         foreach (var name in new[]
                  {
-                     "start", "leer", "anlage", "anlage-offen", "anlage-warnung", "anlage-gemerkt", "neu", "neu-gewaehlt", "hochvolt", "unbekannt",
+                     "start", "leer", "anlage", "anlage-offen", "anlage-hinweis", "einrichtung-hinweis", "pruefung-vorgesehen", "anlage-warnung", "anlage-gemerkt", "neu", "neu-gewaehlt", "hochvolt", "unbekannt",
                      "loeschen", "startfehler", "startfehler-rueckfrage", "start-nochmals", "einrichtung-gelesen", "protokoll-offen", "fokus-knopf", "fokus-feld",
                      "einrichtung", "einrichtung-offen", "einrichtung-vorschlag", "pruefung-gemerkt", "einrichtung-abweichung", "einrichtung-sicherheit",
                      "einrichtung-erledigt", "einrichtung-erinnern", "einrichtung-gemerkt", "einrichtung-nachpruefen", "einrichtung-nachpruefen-offen",
@@ -251,6 +251,21 @@ public sealed class BilderTests
                 m.Sollwerte.First(z => z.Feld == "Max A Charge").Eingabe = "180";
                 m.Sollwerte.First(z => z.Feld == "Max A Discharge").Eingabe = "400";
                 t.Haupt.UebernimmEingaben();
+                break;
+            case "anlage-hinweis" or "pruefung-vorgesehen":
+                var drei = t.Lege(Testumgebung.Zwoelf with { Module = 3 }, art: Anlagenart.Bestand);
+                var mitHinweis = t.Oeffne(drei);
+                mitHinweis.Sollwerte.First(z => z.Feld == "Max A Charge").Eingabe = "240";
+                mitHinweis.Sollwerte.First(z => z.Feld == "Max A Discharge").Eingabe = "150";
+                t.Haupt.UebernimmEingaben();
+                if (name == "pruefung-vorgesehen")
+                {
+                    t.Haupt.OeffneAnlage(drei.Id, ReiterId.Pruefung);
+                }
+
+                break;
+            case "einrichtung-hinweis":
+                Einrichtung(t, Testumgebung.Zwoelf with { ModellId = "lv-15" }, erledigt: 1).Aktuell.Felder[2].Eingabe = "280";
                 break;
             case "anlage-gemerkt" or "einrichtung-vorschlag" or "pruefung-gemerkt":
                 foreach (var (id, wert) in new[] { ("batterie.ladestrom", "180"), ("batterie.entladestrom", "200") })

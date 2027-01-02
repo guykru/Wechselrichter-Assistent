@@ -429,8 +429,11 @@ public sealed partial class KontrolleModell : ObservableObject, IDisposable, IUn
 
         var letzte = dienste.Kontrollen.Letzte(anlage.Id);
         var frueher = letzte is null ? null : Kontrollstand.Lies(letzte.Stand);
+        // Was nur bei der Anlage eingetippt ist, stand nie am Gerät und ist kein früherer Stand.
+        var vorgesehen = dienste.Vorgesehen.Werte(anlage.Id);
         var gespeichert = frueher?.Werte
-            ?? dienste.Anlagen.Istwerte(anlage.Id).ToDictionary(i => i.SollwertId, i => i.Wert, StringComparer.Ordinal);
+            ?? dienste.Anlagen.Istwerte(anlage.Id).Where(i => !vorgesehen.ContainsKey(i.SollwertId))
+                .ToDictionary(i => i.SollwertId, i => i.Wert, StringComparer.Ordinal);
 
         _frueher = gespeichert;
         var urteile = Aenderungen.Where(a => a.IstBeurteilt).ToDictionary(a => (a.SollwertId, a.Wert), a => a.Entscheid);

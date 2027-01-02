@@ -392,6 +392,7 @@ public sealed partial class HauptModell : ObservableObject, IDisposable
         new Nachpruefung(Dienste.Einstellungen).Vergiss(anlageId);
         Dienste.Eckdatenwechsel.Vergiss(anlageId);
         Dienste.Entscheide.Vergiss(anlageId);
+        Dienste.Vorgesehen.Vergiss(anlageId);
     }
 
     // Fragt nach, wenn auf der Seite noch etwas Ungespeichertes steht.
