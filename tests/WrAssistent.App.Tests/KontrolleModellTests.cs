@@ -102,6 +102,24 @@ public sealed class KontrolleModellTests : IAsyncDisposable
         Assert.False(m.HatSeither);
     }
 
+    // Was nur bei der Anlage eingetippt ist, stand nie am Gerät. Es ist kein früherer Stand.
+    [Fact]
+    public async Task Ein_nur_vorgesehener_Wert_ist_kein_frueherer_Stand()
+    {
+        var anlage = Lege();
+        Ist(anlage, "batterie.kapazitaet", "400");
+        var zeile = _t.Oeffne(anlage).Sollwerte.First(z => z.Feld == "Max A Charge");
+        zeile.Eingabe = "180";
+        zeile.Uebernimm();
+        using var m = Oeffne(anlage);
+
+        await m.LiesCommand.ExecuteAsync(null);
+
+        Assert.Empty(m.Aenderungen);
+        Assert.Contains(m.Zeilen, z => z is { Name: "Max A Charge", Ergebnis: Zeilenergebnis.OhneFrueheren, Frueher: "" });
+        Assert.Contains(m.Zeilen, z => z is { Name: "Batt Capacity", Ergebnis: Zeilenergebnis.Gleich });
+    }
+
     [Fact]
     public async Task Die_Kontrolle_liest_nur()
     {

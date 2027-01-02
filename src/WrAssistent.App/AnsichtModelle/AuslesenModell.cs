@@ -333,13 +333,15 @@ public sealed partial class AuslesenModell : ObservableObject, IDisposable
                 }
                 else if (ist!.Herkunft == Herkunft.Abgetippt)
                 {
-                    // Das Gerät bestätigt die Eingabe, ersetzt sie aber nicht.
+                    // Das Gerät bestätigt die Eingabe, ersetzt sie aber nicht. Nur vorgesehen ist sie damit nicht mehr.
+                    _haupt.Dienste.Vorgesehen.Vergiss(_anlage.Id, zeile.SollwertId);
                     continue;
                 }
 
                 // «10.0» statt «10» ist derselbe Wert, ein Entscheid dazu bleibt.
                 _haupt.Dienste.Anlagen.SpeichereIstwert(new Istwert(_anlage.Id, zeile.SollwertId,
                     Gleich(ist, zeile.Wert) ? ist!.Wert : zeile.Wert!, _haupt.Dienste.Jetzt, Herkunft.Ausgelesen));
+                _haupt.Dienste.Vorgesehen.Vergiss(_anlage.Id, zeile.SollwertId);
             }
         }
         catch (Exception e) when (HauptModell.IstSpeicherfehler(e))

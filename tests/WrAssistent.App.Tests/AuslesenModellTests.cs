@@ -82,6 +82,42 @@ public sealed class AuslesenModellTests : IAsyncDisposable
             (zeile.Zustand, zeile.Gelesen, zeile.Soll));
     }
 
+    // Der Vermerk «nur vorgesehen» gilt, bis jemand den Wert am Gerät sieht. Hier sieht ihn die App selbst.
+    [Fact]
+    public async Task Bestaetigt_das_Geraet_einen_vorgesehenen_Wert_gilt_er_als_abgelesen()
+    {
+        var anlage = _t.Lege(Fuenfzehn, art: Anlagenart.Bestand);
+        var zeile = _t.Oeffne(anlage).Sollwerte.First(z => z.Feld == "Max A Charge");
+        zeile.Eingabe = "200";
+        zeile.Uebernimm();
+        Assert.Contains("batterie.ladestrom", _t.Haupt.Dienste.Vorgesehen.Werte(anlage.Id).Keys);
+        var m = Oeffne(anlage);
+        await m.SucheCommand.ExecuteAsync(null);
+        m.Verglichen = true;
+
+        m.UebernehmenCommand.Execute(null);
+
+        Assert.Empty(_t.Haupt.Dienste.Vorgesehen.Werte(anlage.Id));
+        Assert.Equal("200", Pruefstand.Lies(_t.Haupt.Dienste, _t.Speicher.Alle().Single())!.Ist["batterie.ladestrom"]);
+    }
+
+    // Die Zeile ist nicht angewählt, das Gerät hat etwas anderes: Der Wert bleibt, was er war.
+    [Fact]
+    public async Task Weicht_das_Geraet_ab_bleibt_der_Wert_vorgesehen()
+    {
+        var anlage = _t.Lege(Fuenfzehn, art: Anlagenart.Bestand);
+        var zeile = _t.Oeffne(anlage).Sollwerte.First(z => z.Feld == "Max A Charge");
+        zeile.Eingabe = "180";
+        zeile.Uebernimm();
+        var m = Oeffne(anlage);
+        await m.SucheCommand.ExecuteAsync(null);
+        m.Verglichen = true;
+
+        m.UebernehmenCommand.Execute(null);
+
+        Assert.Contains("batterie.ladestrom", _t.Haupt.Dienste.Vorgesehen.Werte(anlage.Id).Keys);
+    }
+
     [Fact]
     public async Task Uebernehmen_erst_nach_dem_Vergleich_am_Display()
     {

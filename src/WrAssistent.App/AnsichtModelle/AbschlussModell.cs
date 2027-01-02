@@ -118,7 +118,8 @@ public sealed partial class AbschlussModell : ObservableObject, IUngespeichert
                 && daten.Ist.FirstOrDefault(i => i.SollwertId == feld.SollwertId) is { } ist)
             {
                 yield return (soll.Wert is null ? "Kein Sollwert für " : "Sollwert unbestätigt: ") + feld.Name
-                    + (ist.Herkunft == Herkunft.Ausgelesen ? ", ausgelesen " : ", von Hand ")
+                    + (ist.Herkunft == Herkunft.Ausgelesen ? ", ausgelesen "
+                        : daten.Vorgesehen.Contains(feld.SollwertId) ? ", vorgesehen " : ", von Hand ")
                     + Anzeige.Feldwert(feld.Name, ist.Wert, soll.Einheit);
             }
         }

@@ -125,6 +125,20 @@ public sealed class PruefungTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void Das_Einstellprotokoll_kennt_den_Wert_als_vorgesehen()
+    {
+        var anlage = _t.Lege(Testumgebung.Zwoelf with { ModellId = "lv-15" });
+        var zeile = _t.Oeffne(anlage).Sollwerte.First(z => z.Feld == "Max A Charge");
+        zeile.Eingabe = "180";
+        zeile.Uebernimm();
+
+        var daten = Protokollablage.Einrichtung(_t.Haupt.Dienste, anlage.Id);
+
+        Assert.Equal("180", Assert.Single(daten.Ist).Wert);
+        Assert.Equal(["batterie.ladestrom"], daten.Vorgesehen);
+    }
+
+    [AvaloniaFact]
     public void Derselbe_Wert_in_der_Pruefung_abgelesen_zaehlt()
     {
         var (anlage, m) = MitVorgesehenemStrom();

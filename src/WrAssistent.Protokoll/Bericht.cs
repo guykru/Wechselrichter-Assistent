@@ -200,12 +200,14 @@ internal sealed class Bericht
         var gezeigt = Zeilen().SelectMany(g => g.Werte).Where(_soll.ContainsKey).ToList();
         punkte.AddRange(gezeigt.Where(id => _soll[id].Wert is null).Select(id =>
             _ist.TryGetValue(id, out var ist)
-                ? $"Kein Sollwert für {Name(id)}: {Herkunftstext(ist)} {MitEinheit(ist.Wert, _soll[id].Einheit)}."
+                ? NurVorgesehen(id)
+                    ? $"Kein Sollwert für {Name(id)}: vorgesehen {MitEinheit(ist.Wert, _soll[id].Einheit)}, am Gerät noch nicht bestätigt."
+                    : $"Kein Sollwert für {Name(id)}: {Herkunftstext(ist)} {MitEinheit(ist.Wert, _soll[id].Einheit)}."
                 : $"Kein Sollwert für {Name(id)}, noch kein Wert eingetragen."));
         punkte.AddRange(gezeigt.Where(id => _soll[id] is { Wert: not null, Status: RegelStatus.Offen })
             .Select(id => $"Sollwert unbestätigt: {Name(id)}"));
 
-        var unbestaetigt = gezeigt.Count(id => !_ist.ContainsKey(id));
+        var unbestaetigt = gezeigt.Count(id => !_ist.ContainsKey(id) || NurVorgesehen(id));
         if (unbestaetigt > 0)
             punkte.Add($"Ohne Istwert und damit nicht bestätigt: {unbestaetigt} von {gezeigt.Count} Werten.");
 
@@ -382,6 +384,8 @@ internal sealed class Bericht
 
         if (ist is null)
             Absatz(zeile.Cells[2].AddParagraph(), "–");
+        else if (NurVorgesehen(id))
+            Absatz(zeile.Cells[2].AddParagraph(), $"vorgesehen: {MitEinheit(ist.Wert, soll?.Einheit)}");
         else if (soll is { Status: RegelStatus.Offen })
             Absatz(zeile.Cells[2].AddParagraph(), $"offen, {Herkunftstext(ist)}: {MitEinheit(ist.Wert, soll.Einheit)}");
         else
@@ -398,7 +402,7 @@ internal sealed class Bericht
 
         // Felder wie die Änderungssperre haben nie einen Sollwert, da gibt es nichts zu bestätigen.
         var status = soll is null && feld is not null ? "ohne Sollwert"
-            : ist is null ? "nicht bestätigt"
+            : ist is null || NurVorgesehen(id) ? "nicht bestätigt"
             : ueberholt ? Nochmals
             : soll is null ? "eingetragen"
             : soll.Wert is null ? "offen"
@@ -426,9 +430,14 @@ internal sealed class Bericht
             ? _vorschlaege.ContainsKey(id)
             : _soll.GetValueOrDefault(id) is { Wert: not null, Status: RegelStatus.Bestaetigt } soll
                 && _ist.TryGetValue(id, out var ist)
+                && !NurVorgesehen(id)
                 && !_nichtGeprueft.Contains(id)
                 && !BestaetigungUeberholt(id)
                 && !Vergleich.Gleich(soll, ist.Wert);
+
+    // Bei der Anlage eingetippt: ein Plan, am Gerät hat ihn niemand bestätigt.
+    private bool NurVorgesehen(string id) =>
+        _daten.Vorgesehen.Contains(id) && _ist.GetValueOrDefault(id) is { Herkunft: Herkunft.Abgetippt };
 
     // Von Hand bestätigt, aber für andere Eckdaten. Das ist weder richtig noch eine Abweichung.
     private bool BestaetigungUeberholt(string id) =>

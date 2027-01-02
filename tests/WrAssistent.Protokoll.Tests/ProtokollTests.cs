@@ -510,6 +510,29 @@ public sealed class ProtokollTests : IDisposable
         Assert.Contains("Sollwert unbestätigt", text);
     }
 
+    // Bei der Anlage eingetippt und nie am Gerät bestätigt: Das ist ein Plan, kein Istwert.
+    [Fact]
+    public void Nur_vorgesehener_Wert_steht_als_vorgesehen_da()
+    {
+        var d = Daten(module: 3);
+        d = d with { Ist = [Ist(d, "batterie.ladestrom", "180")] };
+        var ohne = Text(d);
+        Assert.Contains("offen, von Hand:", ohne);
+
+        var text = Text(d with { Vorgesehen = new HashSet<string> { "batterie.ladestrom" } });
+
+        Assert.Contains("vorgesehen:", text);
+        Assert.Contains("180 A", text);
+        Assert.DoesNotContain("offen, von Hand:", text);
+        Assert.DoesNotContain("von Hand 180", text);
+        Assert.Contains("vorgesehen 180 A, am Gerät noch nicht bestätigt.", text);
+        // Er zählt zu den Werten ohne Istwert.
+        Assert.Equal(Unbestaetigt(ohne) + 1, Unbestaetigt(text));
+
+        static int Unbestaetigt(string t) => int.Parse(System.Text.RegularExpressions.Regex.Match(t,
+            "Ohne Istwert und damit nicht bestätigt: ([0-9]+) von").Groups[1].Value);
+    }
+
     [Theory]
     [InlineData(Herkunft.Abgetippt, "offen, von Hand:")]
     [InlineData(Herkunft.Ausgelesen, "offen, ausgelesen:")]

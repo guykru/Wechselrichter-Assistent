@@ -30,6 +30,7 @@ public static class Protokollablage
             [], []);
         return daten with
         {
+            Vorgesehen = dienste.Vorgesehen.Werte(anlageId).Keys.Where(gezeigt.Contains).ToHashSet(StringComparer.Ordinal),
             Schritte = [.. daten.Schritte.Select(s => s with { Nachpruefen = betroffen.Contains(s.Schritt.Id) })],
         };
     }
